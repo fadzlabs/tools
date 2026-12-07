@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F12_20261207_80_LOST_KOLI -->
+<!-- CARGO_BUILD_F13_20261207_81_CLAIM_NOT_IN -->
 
 <html lang="id">
 
@@ -3943,7 +3943,9 @@
 
       const totBal = details.reduce((s, d) => s + (Number(d.balanceQty) || 0), 0);
 
-      if (totMan > 0 && totIn >= totMan && totOut >= totMan && totBal <= 0) return true;
+      const totClaimIn = claimLostInQtyForSin(clean);
+
+      if (totMan > 0 && (totIn + totClaimIn) >= totMan && totOut >= (totMan - totClaimIn) && totBal <= 0) return true;
 
     }
 
@@ -6152,6 +6154,8 @@
 
       if (a.activity !== 'IN') return;
 
+      if (isLostInClaimRemark(a.remark)) return;
+
       const clean = normalizeSinNum(a.sin);
 
       if (clean === '') return;
@@ -6168,9 +6172,11 @@
 
       const inQty = inQtyBySin[Number(normalizeSinNum(n))] || 0;
 
-      if (inQty <= 0) ranks[n] = 2;
+      if (isSinDoneStatus(n)) ranks[n] = 1;
 
-      else ranks[n] = isSinDoneStatus(n) ? 1 : 0;
+      else if (inQty <= 0) ranks[n] = 2;
+
+      else ranks[n] = 0;
 
     });
 
@@ -6222,9 +6228,13 @@
 
         const lostQty = (typeof ensureCargoIndex === 'function') ? (ensureCargoIndex().lostQtyBySin[cargoIdxSinKey(n)] || 0) : 0;
 
-        const statusText = rank === 0 ? 'Partial' : (rank === 1 ? (lostQty > 0 ? 'Done • Hilang ' + lostQty : 'Done') : 'Belum masuk');
+        const claimQty = claimLostInQtyForSin(n);
 
-        const statusColor = rank === 0 ? 'var(--warn)' : ((rank === 1 && lostQty > 0) ? 'var(--warn)' : 'var(--muted)');
+        const totalLoss = lostQty + claimQty;
+
+        const statusText = rank === 0 ? 'Partial' : (rank === 1 ? (totalLoss > 0 ? 'Done • Hilang ' + totalLoss : 'Done') : 'Belum masuk');
+
+        const statusColor = rank === 0 ? 'var(--warn)' : ((rank === 1 && totalLoss > 0) ? 'var(--warn)' : 'var(--muted)');
 
         const statusTag = `<span style="color:${statusColor}; font-weight:600;"> • ${statusText}</span>`;
 
@@ -11960,6 +11970,22 @@
       .markActivityLostQty(rowNum, n, generateRequestId('HILANG'), 'Cargo Warehouse WebApp', getAuthToken());
   }
 
+  function promptClaimLostFromBtn(btn) {
+    const sin = btn.getAttribute('data-sin') || '';
+    const mark = btn.getAttribute('data-mark') || '';
+    const max = Number(btn.getAttribute('data-max')) || 0;
+    const cur = Number(btn.getAttribute('data-cur')) || 0;
+    const raw = window.prompt('Jumlah koli TIDAK PERNAH IN (dianggap hilang & sudah diklaim), 0-' + max + '. Isi 0 untuk membatalkan klaim.', String(cur));
+    if (raw === null) return;
+    const n = Number(String(raw).trim());
+    if (!Number.isInteger(n) || n < 0 || n > max) return showToast('Jumlah tidak valid (0-' + max + ').');
+    if (n === cur) return;
+    google.script.run
+      .withSuccessHandler(() => { showToast(n > 0 ? 'Klaim hilang ' + n + ' koli dicatat' : 'Klaim hilang dibatalkan'); loadData(); })
+      .withFailureHandler(err => showToast('Gagal: ' + (err && err.message ? err.message : err)))
+      .setSinLostNotIn(sin, mark, n, generateRequestId('KLAIM'), 'Cargo Warehouse WebApp', getAuthToken());
+  }
+
 
 
   function submitPettyCash() {
@@ -12258,8 +12284,30 @@ const KAS_PER_PAGE = 20;
     return m ? (Number(m[1]) || 0) : 0;
   }
 
+  function parseLostInQty(remark) {
+    const m = String(remark == null ? '' : remark).match(/\[HILANG-IN:(\d+)\]/i);
+    return m ? (Number(m[1]) || 0) : 0;
+  }
+
+  function isLostInClaimRemark(remark) {
+    return String(remark == null ? '' : remark).indexOf('[VOID]') !== 0 && parseLostInQty(remark) > 0;
+  }
+
+  function claimLostInQtyForSin(sinNum) {
+    const key = String(sinNum == null ? '' : sinNum).replace(/^SIN[\s-]*/i, '').replace(/^0+/, '').trim();
+    if (!key) return 0;
+    try {
+      if (typeof ensureCargoIndex === 'function') {
+        const ix = ensureCargoIndex();
+        if (ix && ix.lostInQtyBySin) return Number(ix.lostInQtyBySin[key]) || 0;
+      }
+    } catch (e) {}
+    const aggs = (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.activityAggregates) || null;
+    return (aggs && aggs.lostInQtyBySin && Number(aggs.lostInQtyBySin[key])) || 0;
+  }
+
   function stripLossTag(remark) {
-    return String(remark == null ? '' : remark).replace(/\s*\[HILANG:\d+\]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+    return String(remark == null ? '' : remark).replace(/\s*\[HILANG(?:-IN)?:\d+\]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   }
 
   function lostBadgeHtml(n) {
@@ -12268,10 +12316,12 @@ const KAS_PER_PAGE = 20;
 
   function remarkDisplayHtml(remark) {
     const n = parseLostQty(remark);
+    const nIn = parseLostInQty(remark);
     const t = stripLossTag(remark);
     const parts = [];
     if (t) parts.push(escapeHtml(t));
     if (n > 0) parts.push(lostBadgeHtml(n));
+    if (nIn > 0) parts.push(lostBadgeHtml(nIn));
     return parts.length ? parts.join(' ') : '-';
   }
 
@@ -13477,6 +13527,8 @@ const KAS_PER_PAGE = 20;
       hasInBySin: {},
       lostQtyBySin: {},
       lostQtyBySinMark: {},
+      lostInQtyBySin: {},
+      lostInQtyBySinMark: {},
       outBySin: {},
       outNoPodCount: 0,
       outNoPodKoli: 0,
@@ -13497,11 +13549,17 @@ const KAS_PER_PAGE = 20;
       var qty = Number(a.actualPackages) || 0;
       var activity = String(a.activity || '').toUpperCase();
       if (activity === 'IN') {
-        ix.inBySinMark[key] = (ix.inBySinMark[key] || 0) + qty;
-        ix.inBySin[sin] = (ix.inBySin[sin] || 0) + qty;
-        ix.hasInBySin[sin] = true;
-        var bNum = parseInt(a.batch, 10);
-        if (!isNaN(bNum) && bNum > (ix.maxBatchBySin[sin] || 0)) ix.maxBatchBySin[sin] = bNum;
+        var claimInQty = isLostInClaimRemark(a.remark) ? parseLostInQty(a.remark) : 0;
+        if (claimInQty > 0) {
+          ix.lostInQtyBySin[sin] = (ix.lostInQtyBySin[sin] || 0) + claimInQty;
+          if (markUp) ix.lostInQtyBySinMark[key] = (ix.lostInQtyBySinMark[key] || 0) + claimInQty;
+        } else {
+          ix.inBySinMark[key] = (ix.inBySinMark[key] || 0) + qty;
+          ix.inBySin[sin] = (ix.inBySin[sin] || 0) + qty;
+          ix.hasInBySin[sin] = true;
+          var bNum = parseInt(a.batch, 10);
+          if (!isNaN(bNum) && bNum > (ix.maxBatchBySin[sin] || 0)) ix.maxBatchBySin[sin] = bNum;
+        }
       } else if (activity === 'OUT') {
         ix.outBySinMark[key] = (ix.outBySinMark[key] || 0) + qty;
         ix.outBySin[sin] = (ix.outBySin[sin] || 0) + qty;
@@ -13530,7 +13588,7 @@ const KAS_PER_PAGE = 20;
       }
       var tn = cargoIdxTn(a);
       if (tn) {
-        if (activity === 'IN') {
+        if (activity === 'IN' && !isLostInClaimRemark(a.remark)) {
           ix.inTnBySin[sin] = tn;
           if (markUp) ix.inTnBySinMark[key] = tn;
         }
@@ -13539,7 +13597,7 @@ const KAS_PER_PAGE = 20;
           if (markUp) ix.tnBySinMark[key] = tn;
         }
       }
-      if (activity !== 'OUT' && a.partai && markUp) ix.partaiBySinMark[key] = String(a.partai);
+      if (activity !== 'OUT' && !isLostInClaimRemark(a.remark) && a.partai && markUp) ix.partaiBySinMark[key] = String(a.partai);
     });
     return ix;
   }
@@ -13575,6 +13633,8 @@ const KAS_PER_PAGE = 20;
         outNoPodKoliBySinMark: aggs.outNoPodKoliBySinMark || {},
         lostQtyBySin: aggs.lostQtyBySin || {},
         lostQtyBySinMark: aggs.lostQtyBySinMark || {},
+        lostInQtyBySin: aggs.lostInQtyBySin || {},
+        lostInQtyBySinMark: aggs.lostInQtyBySinMark || {},
         lastDateBySin: aggs.lastDateBySin || {},
         lastTypeBySin: aggs.lastTypeBySin || {},
         lastDateBySinMark: aggs.lastDateBySinMark || {},
@@ -13698,8 +13758,9 @@ const KAS_PER_PAGE = 20;
     var ranks = {};
     (nums || []).forEach(function (n) {
       var inQty = ix.inBySin[cargoIdxSinKey(n)] || 0;
-      if (inQty <= 0) ranks[n] = 2;
-      else ranks[n] = isSinDoneStatus(n) ? 1 : 0;
+      if (isSinDoneStatus(n)) ranks[n] = 1;
+      else if (inQty <= 0) ranks[n] = 2;
+      else ranks[n] = 0;
     });
     return ranks;
   };
@@ -13727,11 +13788,12 @@ const KAS_PER_PAGE = 20;
       var manQty = masterRows.reduce(function (s, m) { return s + (Number(m.manifestQty) || 0); }, 0);
 
       var keySin = cargoIdxSinKey(sinNum);
-      var inQty = 0, outQty = 0, lostQty = 0, lastDate = '-', lastType = '';
+      var inQty = 0, outQty = 0, lostQty = 0, claimQty = 0, lastDate = '-', lastType = '';
       if (!clientFilter) {
         inQty = ix.inBySin[keySin] || 0;
         outQty = ix.outBySin[keySin] || 0;
         lostQty = ix.lostQtyBySin[keySin] || 0;
+        claimQty = ix.lostInQtyBySin[keySin] || 0;
         lastDate = ix.lastDateBySin[keySin] ? String(ix.lastDateBySin[keySin]).slice(0, 10) : '-';
         lastType = ix.lastTypeBySin[keySin] || '';
       } else {
@@ -13741,6 +13803,7 @@ const KAS_PER_PAGE = 20;
           inQty += ix.inBySinMark[k] || 0;
           outQty += ix.outBySinMark[k] || 0;
           lostQty += ix.lostQtyBySinMark[k] || 0;
+          claimQty += ix.lostInQtyBySinMark[k] || 0;
           var dk = cargoIdxDateKey(ix.lastDateBySinMark[k]);
           if (dk && dk >= bestKey) {
             bestKey = dk;
@@ -13759,6 +13822,7 @@ const KAS_PER_PAGE = 20;
         if (cargoIdxSinKey(a.sin) !== keySin) return;
         if (clientFilter && !allowedMarks[cargoIdxMark(a.client)]) return;
         if (a.activity !== 'IN') return;
+        if (isLostInClaimRemark(a.remark)) return;
         windowIn += Number(a.actualPackages) || 0;
         inSessions['IN||' + String(a.date || '').slice(0, 10) + '||' + (a.batch || '1') + '||' + getActivityTn(a)] = true;
       });
@@ -13766,12 +13830,13 @@ const KAS_PER_PAGE = 20;
 
       var status = 'Partial Receiving';
       var badgeCls = 'badge-kurang';
-      if (inQty <= 0 && outQty <= 0) {
-        status = 'Belum Masuk';
-        badgeCls = 'badge-idle';
-      } else if (manQty > 0 && inQty >= manQty && outQty >= manQty && balQty <= 0) {
+      var totalLossQty = lostQty + claimQty;
+      if (manQty > 0 && (inQty + claimQty) >= manQty && outQty >= (manQty - claimQty) && balQty <= 0) {
         status = 'Done';
         badgeCls = 'badge-klop';
+      } else if (inQty <= 0 && outQty <= 0) {
+        status = 'Belum Masuk';
+        badgeCls = 'badge-idle';
       } else if (balQty < 0 || (manQty > 0 && inQty > manQty)) {
         status = 'Stock Mismatch';
         badgeCls = 'badge-lebih';
@@ -13780,8 +13845,8 @@ const KAS_PER_PAGE = 20;
         badgeCls = 'badge-accent';
       }
 
-      if (status === 'Done' && lostQty > 0) {
-        status = 'Done • Hilang ' + lostQty;
+      if (status === 'Done' && totalLossQty > 0) {
+        status = 'Done • Hilang ' + totalLossQty;
         badgeCls = 'badge-done-hilang';
       }
 
@@ -13819,7 +13884,7 @@ const KAS_PER_PAGE = 20;
     var masterRows = (APP_DATA.master || []).filter(function (m) { return String(m.sinNum || '').trim() === sinNum && (!cf || String(m.client || '').toUpperCase() === cf); });
     var allowedMarks = new Set(masterRows.map(function (m) { return String(m.mark || '').toUpperCase(); }));
     var keySin = cargoIdxSinKey(sinNum);
-    var acts = (APP_DATA.activities || []).filter(function (a) { return cargoIdxSinKey(a.sin) === keySin && (!cf || allowedMarks.has(String(a.client || '').toUpperCase())); });
+    var acts = (APP_DATA.activities || []).filter(function (a) { return cargoIdxSinKey(a.sin) === keySin && (!cf || allowedMarks.has(String(a.client || '').toUpperCase())) && !isLostInClaimRemark(a.remark); });
     var marks = {};
     acts.forEach(function (a) { if (a.client) marks[String(a.client).trim()] = true; });
     masterRows.forEach(function (m) { if (m.mark) marks[String(m.mark).trim()] = true; });
@@ -13827,13 +13892,14 @@ const KAS_PER_PAGE = 20;
     var manQty = masterRows.reduce(function (s, m) { return s + (Number(m.manifestQty) || 0); }, 0);
 
     var ix = ensureCargoIndex();
-    var inQty = 0, outQty = 0, podRows = 0, podKoli = 0, lostKoli = 0, lastDate = '-', lastType = '';
+    var inQty = 0, outQty = 0, podRows = 0, podKoli = 0, lostKoli = 0, claimedKoli = 0, lastDate = '-', lastType = '';
     if (!cf) {
       inQty = ix.inBySin[keySin] || 0;
       outQty = ix.outBySin[keySin] || 0;
       podRows = ix.outNoPodCountBySin[keySin] || 0;
       podKoli = ix.outNoPodKoliBySin[keySin] || 0;
       lostKoli = ix.lostQtyBySin[keySin] || 0;
+      claimedKoli = ix.lostInQtyBySin[keySin] || 0;
       lastDate = ix.lastDateBySin[keySin] ? String(ix.lastDateBySin[keySin]).slice(0, 10) : '-';
       lastType = ix.lastTypeBySin[keySin] || '';
     } else {
@@ -13845,6 +13911,7 @@ const KAS_PER_PAGE = 20;
         podRows += ix.outNoPodCountBySinMark[k] || 0;
         podKoli += ix.outNoPodKoliBySinMark[k] || 0;
         lostKoli += ix.lostQtyBySinMark[k] || 0;
+        claimedKoli += ix.lostInQtyBySinMark[k] || 0;
         var dk = cargoIdxDateKey(ix.lastDateBySinMark[k]);
         if (dk && dk >= bestKey) {
           bestKey = dk;
@@ -13957,7 +14024,7 @@ const KAS_PER_PAGE = 20;
       var raw = String(name || '').trim();
       if (!raw) return null;
       var k = raw.toUpperCase();
-      if (!markAgg[k]) { markAgg[k] = { key: k, name: raw, man: 0, inQty: 0, outQty: 0, podKoli: 0, lastDate: '' }; markKeyOrder.push(k); }
+      if (!markAgg[k]) { markAgg[k] = { key: k, name: raw, man: 0, inQty: 0, outQty: 0, podKoli: 0, claimIn: 0, lastDate: '' }; markKeyOrder.push(k); }
       return markAgg[k];
     };
     masterRows.forEach(function (m) { var g = ensureMarkAgg(m.mark); if (g) g.man += Number(m.manifestQty) || 0; });
@@ -13968,6 +14035,7 @@ const KAS_PER_PAGE = 20;
       g.inQty = ix.inBySinMark[ik] || 0;
       g.outQty = ix.outBySinMark[ik] || 0;
       g.podKoli = ix.outNoPodKoliBySinMark[ik] || 0;
+      g.claimIn = ix.lostInQtyBySinMark[ik] || 0;
       g.lastDate = ix.lastDateBySinMark[ik] ? String(ix.lastDateBySinMark[ik]).slice(0, 10) : '';
     });
 
@@ -13978,11 +14046,21 @@ const KAS_PER_PAGE = 20;
     else if (SIN_MARK_SORT === 'pod') markRowsDetail.sort(function (a, b) { return (b.podKoli - a.podKoli) || (sisaOf(b) - sisaOf(a)) || byMarkName(a, b); });
     else markRowsDetail.sort(function (a, b) { return (sisaOf(b) - sisaOf(a)) || (b.podKoli - a.podKoli) || byMarkName(a, b); });
 
+    var fullManByMark = {};
+    (APP_DATA.master || []).forEach(function (m) {
+      if (String(m.sinNum || '').trim() !== String(sinNum).trim()) return;
+      var mk = String(m.mark || '').trim().toUpperCase();
+      if (!mk) return;
+      fullManByMark[mk] = (fullManByMark[mk] || 0) + (Number(m.manifestQty) || 0);
+    });
+
     var markStatusHtml = function (g) {
-      if (g.man <= 0) return '<span class="badge badge-idle">Non-Man</span>';
-      var d = g.inQty - g.man;
-      if (d === 0) return '<span class="badge badge-klop">Klop</span>';
-      return d > 0 ? ('<span class="badge badge-lebih">+' + d + '</span>') : ('<span class="badge badge-kurang">' + d + '</span>');
+      var claimBadge = (g.claimIn > 0) ? ' <span class="badge badge-done-hilang">Hilang ' + g.claimIn + '</span>' : '';
+      var fullMan = fullManByMark[String(g.name).trim().toUpperCase()] || g.man;
+      if (fullMan <= 0) return '<span class="badge badge-idle">Non-Man</span>' + claimBadge;
+      var d = g.inQty + (g.claimIn || 0) - fullMan;
+      if (d === 0) return (g.claimIn > 0 ? '<span class="badge badge-done-hilang">Klop • Hilang ' + g.claimIn + '</span>' : '<span class="badge badge-klop">Klop</span>');
+      return (d > 0 ? ('<span class="badge badge-lebih">+' + d + '</span>') : ('<span class="badge badge-kurang">' + d + '</span>')) + claimBadge;
     };
 
     var markListHtml = markRowsDetail.length === 0
@@ -14004,6 +14082,31 @@ const KAS_PER_PAGE = 20;
           }).join('') + '</tbody>' +
         '</table>';
 
+    var claimList = markRowsDetail.map(function (g) {
+      var fullMan = fullManByMark[String(g.name).trim().toUpperCase()] || 0;
+      var maxClaim = Math.max(0, fullMan - g.inQty);
+      var curClaim = g.claimIn || 0;
+      return { mark: g.name, man: fullMan, inQty: g.inQty, claim: curClaim, max: maxClaim, sisa: Math.max(0, maxClaim - curClaim) };
+    }).filter(function (r) { return r.man > 0 && (r.max > 0 || r.claim > 0); });
+    var claimCardHtml = claimList.length === 0 ? '' :
+      '<div class="card sin-dense-card">' +
+        '<div class="card-title"><span>Klaim Hilang (Belum IN)</span><span class="badge' + (claimedKoli > 0 ? ' badge-done-hilang' : '') + '">' + claimedKoli + ' Koli</span></div>' +
+        '<div style="font-size:11px; color:var(--muted); margin-bottom:6px;">Koli yang tidak pernah IN dan sudah diklaim. Tidak dihitung sebagai stok; dipakai untuk menutup SIN menjadi Done.</div>' +
+        '<div class="sin-table-scroll"><table>' +
+          '<thead><tr><th>Mark</th><th class="col-num" style="text-align:right;">Man</th><th class="col-num" style="text-align:right;">In</th><th class="col-num" style="text-align:right;">Klaim</th><th class="col-num" style="text-align:right;">Belum</th><th></th></tr></thead>' +
+          '<tbody>' + claimList.map(function (r) {
+            return '<tr>' +
+              '<td><b>' + escapeHtml(r.mark) + '</b></td>' +
+              '<td class="col-num" style="text-align:right;">' + r.man + '</td>' +
+              '<td class="col-num" style="text-align:right; color:var(--ok); font-weight:700;">' + r.inQty + '</td>' +
+              '<td class="col-num" style="text-align:right;">' + (r.claim > 0 ? '<span class="badge badge-done-hilang">' + r.claim + '</span>' : '-') + '</td>' +
+              '<td class="col-num" style="text-align:right; font-weight:800;">' + r.sisa + '</td>' +
+              '<td>' + (r.max > 0 && (r.sisa > 0 || r.claim > 0) ? '<button type="button" class="btn btn-outline btn-sm" data-sin="' + escapeHtml(sinNum) + '" data-mark="' + escapeHtml(r.mark) + '" data-max="' + r.max + '" data-cur="' + r.claim + '" onclick="promptClaimLostFromBtn(this)">' + (r.claim > 0 ? 'Ubah' : 'Klaim') + '</button>' : '') + '</td>' +
+            '</tr>';
+          }).join('') + '</tbody>' +
+        '</table></div>' +
+      '</div>';
+
     return '' +
       '<div class="card sin-dense-card" style="border-left:4px solid ' + col.hex + ';">' +
         '<div style="display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;">' +
@@ -14019,6 +14122,7 @@ const KAS_PER_PAGE = 20;
           '<span class="sin-chip">POD <b style="color:var(--warn);">' + podKoli + '</b></span>' +
           (podRows > 0 ? '<span class="sin-chip sin-chip-warn">POD belum: ' + podRows + ' baris / ' + podKoli + ' Koli</span>' : '') +
           (lostKoli > 0 ? '<span class="sin-chip sin-chip-warn">Hilang ' + lostKoli + ' Koli</span>' : '') +
+          (claimedKoli > 0 ? '<span class="sin-chip sin-chip-warn">Klaim belum IN: ' + claimedKoli + ' Koli</span>' : '') +
         '</div>' +
       '</div>' +
       '<div class="card sin-dense-card">' +
@@ -14031,6 +14135,7 @@ const KAS_PER_PAGE = 20;
         '</span></div>' +
         '<div class="sin-table-scroll">' + markListHtml + '</div>' +
       '</div>' +
+      claimCardHtml +
       '<div class="sin-dense-grid">' +
         '<div class="card sin-dense-card">' +
           '<div class="card-title"><span>Riwayat Batch &amp; Sesi</span><span class="badge">' + sessionRows.length + ' sesi</span></div>' +
