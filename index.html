@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F11_20261207_79_OLDDATE_NOMARK -->
+<!-- CARGO_BUILD_F12_20261207_80_LOST_KOLI -->
 
 <html lang="id">
 
@@ -699,6 +699,8 @@
     .badge-klop { background: var(--ok-bg); color: var(--ok); }
 
     .badge-kurang { background: var(--warn-bg); color: var(--warn); }
+
+    .badge-done-hilang { background: #fde68a; color: #92400e; font-weight: 800; }
 
     .badge-lebih { background: var(--over-bg); color: var(--over); }
 
@@ -1828,7 +1830,7 @@
 
           <table>
 
-            <thead><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th>Qty</th><th>POD</th></tr></thead>
+            <thead><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th>Qty</th><th>POD</th><th>Hilang</th></tr></thead>
 
             <tbody id="podTableBody"></tbody>
 
@@ -6218,9 +6220,11 @@
 
         const rowStyle = checked ? `background:${col.bg}; color:${col.hex};` : (rank === 2 ? 'color:var(--muted);' : '');
 
-        const statusText = rank === 0 ? 'Partial' : (rank === 1 ? 'Done' : 'Belum masuk');
+        const lostQty = (typeof ensureCargoIndex === 'function') ? (ensureCargoIndex().lostQtyBySin[cargoIdxSinKey(n)] || 0) : 0;
 
-        const statusColor = rank === 0 ? 'var(--warn)' : 'var(--muted)';
+        const statusText = rank === 0 ? 'Partial' : (rank === 1 ? (lostQty > 0 ? 'Done • Hilang ' + lostQty : 'Done') : 'Belum masuk');
+
+        const statusColor = rank === 0 ? 'var(--warn)' : ((rank === 1 && lostQty > 0) ? 'var(--warn)' : 'var(--muted)');
 
         const statusTag = `<span style="color:${statusColor}; font-weight:600;"> • ${statusText}</span>`;
 
@@ -6649,7 +6653,7 @@
           <td><b>${cargoMarkHtml(a.client)}</b></td>
           <td>${getSinColoredHtml(a.sin)}</td>
           <td>${escapeHtml(a.actualPackages)}</td>
-          <td>${escapeHtml(a.remark || '-')}</td>
+          <td>${remarkDisplayHtml(a.remark)}</td>
         </tr>`;
       }).join('');
     }
@@ -7153,11 +7157,12 @@
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
             <span style="font-weight:800;">${voided ? '<s>' + qty + '</s>' : qty} koli</span>
+            ${(!voided && isOut && a.returnProof) ? ('<button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px; color:#b45309; border-color:#f59e0b;" onclick="promptLost(' + (Number(a.rowNumber) || 0) + ')">Hilang' + (parseLostQty(a.remark) > 0 ? ' ' + parseLostQty(a.remark) : '') + '</button>') : ''}
             <button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px;" onclick="openActivityEdit(${Number(a.rowNumber) || 0})" ${voided ? 'disabled' : ''}>Edit</button>
             <button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px;" onclick="openActivityVoid(${Number(a.rowNumber) || 0})" ${voided ? 'disabled' : ''}>Void</button>
           </div>
         </div>
-        <div style="font-size:11px; color:var(--muted); margin-top:3px; overflow-wrap:anywhere;">${extras.join(' • ')}${extras.length ? ' • ' : ''}${escapeHtml(a.remark || '-')}</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:3px; overflow-wrap:anywhere;">${extras.join(' • ')}${extras.length ? ' • ' : ''}${remarkDisplayHtml(a.remark)}</div>
       </div>`;
     }).join('');
   }
@@ -7492,6 +7497,7 @@
       const q = Number(a.actualPackages) || 0;
       g.koli += q;
       if (!isIn && !a.returnProof && q > 0) g.podKoli += q;
+      if (!isIn) g.lost += parseLostQty(a.remark);
       g.maxRow = Math.max(g.maxRow, Number(a.rowNumber) || 0);
       const note = String(a.remark || '').trim().replace(/\s+/g, ' ');
       if (note && !g.noteSet[note.toLowerCase()]) { g.noteSet[note.toLowerCase()] = true; g.notes.push(note); }
@@ -7628,7 +7634,7 @@
               <td><b>${cargoMarkHtml(a.client)}</b></td>
               <td>${getSinColoredHtml(a.sin)}</td>
               <td>${Number(a.actualPackages) || 0}</td>
-              <td>${escapeHtml(a.remark || '-')}</td>
+              <td>${remarkDisplayHtml(a.remark)}</td>
             </tr>`;
           }).join('')}</tbody>
         </table>
@@ -10527,7 +10533,7 @@
 
         grp.items.push(`${a.client || 'Mark kosong'} (${a.actualPackages})`);
 
-        if (a.remark) grp.notes.push(`${a.client || 'Mark kosong'}: ${a.remark}`);
+        const rmtxt = stripLossTag(a.remark); if (rmtxt) grp.notes.push(`${a.client || 'Mark kosong'}: ${rmtxt}`);
 
       });
 
@@ -11916,6 +11922,8 @@
 
         </td>
 
+        <td>${!o.returnProof ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang" style="cursor:pointer;" onclick="promptLost(' + o.rowNumber + ')">Hilang ' + parseLostQty(o.remark) + '</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="promptLost(' + o.rowNumber + ')">Tandai</button>')}</td>
+
       </tr>
 
     `).join('');
@@ -11928,12 +11936,28 @@
 
     google.script.run
 
-      .withSuccessHandler(() => showToast('POD tersimpan'))
+      .withSuccessHandler(() => { showToast('POD tersimpan'); loadData(); })
 
       .withFailureHandler(err => alert('Gagal update POD: ' + err.message))
 
       .togglePodStatus(rowNum, checked, getAuthToken());
 
+  }
+
+  function promptLost(rowNum) {
+    const a = findActivityByRow(rowNum);
+    if (!a) return showToast('Baris aktivitas tidak ditemukan.');
+    const max = Number(a.actualPackages) || 0;
+    const cur = parseLostQty(a.remark);
+    const raw = window.prompt('Jumlah koli TIDAK DITERIMA (0-' + max + '). Isi 0 untuk menghapus tanda.', String(cur));
+    if (raw === null) return;
+    const n = Number(String(raw).trim());
+    if (!Number.isInteger(n) || n < 0 || n > max) return showToast('Jumlah tidak valid (0-' + max + ').');
+    if (n === cur) return;
+    google.script.run
+      .withSuccessHandler(() => { showToast(n > 0 ? 'Hilang ' + n + ' koli dicatat' : 'Tanda hilang dihapus'); loadData(); })
+      .withFailureHandler(err => showToast('Gagal: ' + (err && err.message ? err.message : err)))
+      .markActivityLostQty(rowNum, n, generateRequestId('HILANG'), 'Cargo Warehouse WebApp', getAuthToken());
   }
 
 
@@ -12227,6 +12251,28 @@ const KAS_PER_PAGE = 20;
   function cargoMarkHtml(v) {
     const t = String(v == null ? '' : v).trim();
     return t ? escapeHtml(t) : '<span class="badge badge-kurang">Mark kosong</span>';
+  }
+
+  function parseLostQty(remark) {
+    const m = String(remark == null ? '' : remark).match(/\[HILANG:(\d+)\]/i);
+    return m ? (Number(m[1]) || 0) : 0;
+  }
+
+  function stripLossTag(remark) {
+    return String(remark == null ? '' : remark).replace(/\s*\[HILANG:\d+\]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function lostBadgeHtml(n) {
+    return Number(n) > 0 ? '<span class="badge badge-done-hilang">Hilang ' + Number(n) + '</span>' : '';
+  }
+
+  function remarkDisplayHtml(remark) {
+    const n = parseLostQty(remark);
+    const t = stripLossTag(remark);
+    const parts = [];
+    if (t) parts.push(escapeHtml(t));
+    if (n > 0) parts.push(lostBadgeHtml(n));
+    return parts.length ? parts.join(' ') : '-';
   }
 
   function fmtDateFull(v) {
@@ -13429,6 +13475,8 @@ const KAS_PER_PAGE = 20;
       partaiBySinMark: {},
       maxBatchBySin: {},
       hasInBySin: {},
+      lostQtyBySin: {},
+      lostQtyBySinMark: {},
       outBySin: {},
       outNoPodCount: 0,
       outNoPodKoli: 0,
@@ -13466,6 +13514,11 @@ const KAS_PER_PAGE = 20;
             ix.outNoPodCountBySinMark[key] = (ix.outNoPodCountBySinMark[key] || 0) + 1;
             ix.outNoPodKoliBySinMark[key] = (ix.outNoPodKoliBySinMark[key] || 0) + qty;
           }
+        }
+        var lostQty = parseLostQty(a.remark);
+        if (lostQty > 0 && String(a.remark || '').indexOf('[VOID]') !== 0) {
+          ix.lostQtyBySin[sin] = (ix.lostQtyBySin[sin] || 0) + lostQty;
+          if (markUp) ix.lostQtyBySinMark[key] = (ix.lostQtyBySinMark[key] || 0) + lostQty;
         }
       }
       var lastType = activity === 'OUT' ? 'OUT' : 'IN';
@@ -13520,6 +13573,8 @@ const KAS_PER_PAGE = 20;
         outNoPodKoliBySin: aggs.outNoPodKoliBySin || {},
         outNoPodCountBySinMark: aggs.outNoPodCountBySinMark || {},
         outNoPodKoliBySinMark: aggs.outNoPodKoliBySinMark || {},
+        lostQtyBySin: aggs.lostQtyBySin || {},
+        lostQtyBySinMark: aggs.lostQtyBySinMark || {},
         lastDateBySin: aggs.lastDateBySin || {},
         lastTypeBySin: aggs.lastTypeBySin || {},
         lastDateBySinMark: aggs.lastDateBySinMark || {},
@@ -13672,10 +13727,11 @@ const KAS_PER_PAGE = 20;
       var manQty = masterRows.reduce(function (s, m) { return s + (Number(m.manifestQty) || 0); }, 0);
 
       var keySin = cargoIdxSinKey(sinNum);
-      var inQty = 0, outQty = 0, lastDate = '-', lastType = '';
+      var inQty = 0, outQty = 0, lostQty = 0, lastDate = '-', lastType = '';
       if (!clientFilter) {
         inQty = ix.inBySin[keySin] || 0;
         outQty = ix.outBySin[keySin] || 0;
+        lostQty = ix.lostQtyBySin[keySin] || 0;
         lastDate = ix.lastDateBySin[keySin] ? String(ix.lastDateBySin[keySin]).slice(0, 10) : '-';
         lastType = ix.lastTypeBySin[keySin] || '';
       } else {
@@ -13684,6 +13740,7 @@ const KAS_PER_PAGE = 20;
           var k = keySin + '||' + mk;
           inQty += ix.inBySinMark[k] || 0;
           outQty += ix.outBySinMark[k] || 0;
+          lostQty += ix.lostQtyBySinMark[k] || 0;
           var dk = cargoIdxDateKey(ix.lastDateBySinMark[k]);
           if (dk && dk >= bestKey) {
             bestKey = dk;
@@ -13721,6 +13778,11 @@ const KAS_PER_PAGE = 20;
       } else if (manQty > 0 && inQty >= manQty && outQty > 0 && balQty > 0) {
         status = 'On Progress';
         badgeCls = 'badge-accent';
+      }
+
+      if (status === 'Done' && lostQty > 0) {
+        status = 'Done • Hilang ' + lostQty;
+        badgeCls = 'badge-done-hilang';
       }
 
       return { sinNum: sinNum, sinCode: sinCode, tn: tn, manQty: manQty, inQty: inQty, outQty: outQty, balQty: balQty, status: status, badgeCls: badgeCls, inBatchTxt: inBatchTxt, lastDate: lastDate, lastType: lastType };
@@ -13765,12 +13827,13 @@ const KAS_PER_PAGE = 20;
     var manQty = masterRows.reduce(function (s, m) { return s + (Number(m.manifestQty) || 0); }, 0);
 
     var ix = ensureCargoIndex();
-    var inQty = 0, outQty = 0, podRows = 0, podKoli = 0, lastDate = '-', lastType = '';
+    var inQty = 0, outQty = 0, podRows = 0, podKoli = 0, lostKoli = 0, lastDate = '-', lastType = '';
     if (!cf) {
       inQty = ix.inBySin[keySin] || 0;
       outQty = ix.outBySin[keySin] || 0;
       podRows = ix.outNoPodCountBySin[keySin] || 0;
       podKoli = ix.outNoPodKoliBySin[keySin] || 0;
+      lostKoli = ix.lostQtyBySin[keySin] || 0;
       lastDate = ix.lastDateBySin[keySin] ? String(ix.lastDateBySin[keySin]).slice(0, 10) : '-';
       lastType = ix.lastTypeBySin[keySin] || '';
     } else {
@@ -13781,6 +13844,7 @@ const KAS_PER_PAGE = 20;
         outQty += ix.outBySinMark[k] || 0;
         podRows += ix.outNoPodCountBySinMark[k] || 0;
         podKoli += ix.outNoPodKoliBySinMark[k] || 0;
+        lostKoli += ix.lostQtyBySinMark[k] || 0;
         var dk = cargoIdxDateKey(ix.lastDateBySinMark[k]);
         if (dk && dk >= bestKey) {
           bestKey = dk;
@@ -13815,7 +13879,7 @@ const KAS_PER_PAGE = 20;
     var noteMap = {};
     var noNoteRows = 0;
     acts.forEach(function (a) {
-      var raw = String(a.remark || '').trim().replace(/\s+/g, ' ');
+      var raw = stripLossTag(a.remark);
       if (!raw) { noNoteRows += 1; return; }
       var k = raw.toLowerCase();
       if (!noteMap[k]) noteMap[k] = { text: raw, count: 0, labels: [], labelSet: {} };
@@ -13849,7 +13913,7 @@ const KAS_PER_PAGE = 20;
       var key = isIn
         ? ('IN||' + dt + '||' + (a.batch || '1') + '||' + getActivityTn(a))
         : ('OUT||' + dt + '||' + extractOutSessionNum(a) + '||' + String(a.armada || '').trim());
-      if (!grp[key]) grp[key] = { key: key, dt: dt, isIn: isIn, batch: a.batch || '1', tn: getActivityTn(a), sesi: extractOutSessionNum(a), armada: String(a.armada || '').trim(), inArmada: '', inArmadaMixed: false, rows: [], koli: 0, podKoli: 0, maxRow: 0, notes: [], noteSet: {} };
+      if (!grp[key]) grp[key] = { key: key, dt: dt, isIn: isIn, batch: a.batch || '1', tn: getActivityTn(a), sesi: extractOutSessionNum(a), armada: String(a.armada || '').trim(), inArmada: '', inArmadaMixed: false, rows: [], koli: 0, podKoli: 0, lost: 0, maxRow: 0, notes: [], noteSet: {} };
       var g = grp[key];
       g.rows.push(a);
       if (isIn) {
@@ -13862,6 +13926,7 @@ const KAS_PER_PAGE = 20;
       var q = Number(a.actualPackages) || 0;
       g.koli += q;
       if (!isIn && !a.returnProof && q > 0) g.podKoli += q;
+      if (!isIn) g.lost += parseLostQty(a.remark);
       g.maxRow = Math.max(g.maxRow, Number(a.rowNumber) || 0);
       var note = String(a.remark || '').trim().replace(/\s+/g, ' ');
       if (note && !g.noteSet[note.toLowerCase()]) { g.noteSet[note.toLowerCase()] = true; g.notes.push(note); }
@@ -13880,7 +13945,7 @@ const KAS_PER_PAGE = 20;
               '<td><span class="badge ' + (g.isIn ? 'badge-klop' : 'badge-accent') + '">' + (g.isIn ? 'IN' : 'OUT') + '</span></td>' +
               '<td>' + label + '</td>' +
               '<td>' + g.rows.length + '</td>' +
-              '<td>' + (g.isIn ? '+' : '&minus;') + g.koli + (!g.isIn && g.podKoli > 0 ? '<div style="font-size:9.5px; color:var(--warn); font-weight:700;">POD ' + g.podKoli + '</div>' : '') + '</td>' +
+              '<td>' + (g.isIn ? '+' : '&minus;') + g.koli + (!g.isIn && g.podKoli > 0 ? '<div style="font-size:9.5px; color:var(--warn); font-weight:700;">POD ' + g.podKoli + '</div>' : '') + (!g.isIn && g.lost > 0 ? '<div style="font-size:9.5px; color:var(--warn); font-weight:700;">Hilang ' + g.lost + '</div>' : '') + '</td>' +
               '<td>' + escapeHtml(g.notes.join(' | ') || '-') + '</td>' +
             '</tr>';
           }).join('') + '</tbody>' +
@@ -13953,6 +14018,7 @@ const KAS_PER_PAGE = 20;
           '<span class="sin-chip">SISA <b>' + saldo + '</b></span>' +
           '<span class="sin-chip">POD <b style="color:var(--warn);">' + podKoli + '</b></span>' +
           (podRows > 0 ? '<span class="sin-chip sin-chip-warn">POD belum: ' + podRows + ' baris / ' + podKoli + ' Koli</span>' : '') +
+          (lostKoli > 0 ? '<span class="sin-chip sin-chip-warn">Hilang ' + lostKoli + ' Koli</span>' : '') +
         '</div>' +
       '</div>' +
       '<div class="card sin-dense-card">' +
@@ -14255,12 +14321,36 @@ const KAS_PER_PAGE = 20;
       });
       return order.map(function (k) { return map[k]; }).sort(function (a, b) { return (b.rows - a.rows) || a.sinNum.localeCompare(b.sinNum); });
     }
+    function getLostSinSummaries(ctx) {
+      var ix = ensureCargoIndex();
+      var bySin = ix.lostQtyBySin || {};
+      var bySinMark = ix.lostQtyBySinMark || {};
+      var out = [];
+      Object.keys(bySin).forEach(function (k) {
+        var q = 0;
+        if (ctx && ctx.client) {
+          Object.keys(bySinMark).forEach(function (mk) {
+            var parts = mk.split('||');
+            if (parts[0] !== k) return;
+            if (!((ctx.allowedMarks && ctx.allowedMarks.has(parts[1])) || parts[1] === ctx.client)) return;
+            q += bySinMark[mk] || 0;
+          });
+        } else {
+          q = bySin[k] || 0;
+        }
+        if (q <= 0) return;
+        if (ctx && ctx.active && !sinOk(ctx, 'SIN-' + k)) return;
+        out.push({ sinNum: String(k), koli: q });
+      });
+      return out.sort(function (a, b) { return (b.koli - a.koli) || a.sinNum.localeCompare(b.sinNum); });
+    }
     function countFollowupSins(ctx) {
       var set = {};
       ((APP_DATA.summary && APP_DATA.summary.followUps) || []).forEach(function (f) {
         if (followOk(ctx, f)) set[normSin(f.sin)] = true;
       });
       getNoMarkSinSummaries(ctx).forEach(function (x) { set[x.sinNum] = true; });
+      getLostSinSummaries(ctx).forEach(function (x) { set[x.sinNum] = true; });
       return Object.keys(set).length;
     }
     function up(v) { return String(v || '').trim().toUpperCase(); }
@@ -14532,6 +14622,15 @@ const KAS_PER_PAGE = 20;
               '<span class="badge badge-kurang">Tanpa Mark</span>' +
             '</div>' +
             '<div style="font-size:12px; color:var(--muted); margin-top:3px;">' + x.rows + ' baris tanpa mark &bull; ' + x.koli + ' koli. Isi mark di sheet Activity Entri.</div>' +
+          '</div>';
+        });
+        getLostSinSummaries(ctx).forEach(function (x) {
+          html += '<div class="tally-item" style="margin-bottom:7px;">' +
+            '<div style="display:flex; justify-content:space-between;">' +
+              '<b>SIN-' + escapeHtml(x.sinNum.padStart(3, '0')) + '</b>' +
+              '<span class="badge badge-done-hilang">Hilang</span>' +
+            '</div>' +
+            '<div style="font-size:12px; color:var(--muted); margin-top:3px;">' + x.koli + ' koli tidak diterima. Cek POD & klaim ke ekspedisi.</div>' +
           '</div>';
         });
         if (diffMarks.length > 0) {
