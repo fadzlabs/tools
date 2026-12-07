@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F13B_20261207_82_CLAIM_POLISH -->
+<!-- CARGO_BUILD_F13C_20261207_83_CLAIM_DASHBOARD -->
 
 <html lang="id">
 
@@ -6410,7 +6410,7 @@
 
   function renderSummary() {
 
-    const followUps = (APP_DATA.summary && APP_DATA.summary.followUps) || [];
+    const followUps = ((APP_DATA.summary && APP_DATA.summary.followUps) || []).filter(f => !followUpCoveredByClaim(f));
 
     const details = APP_DATA.masterMarkDetails || [];
 
@@ -7940,7 +7940,7 @@
 
       title.textContent = 'Kendala & Selisih';
 
-      const followUps = (APP_DATA.summary && APP_DATA.summary.followUps) || [];
+      const followUps = ((APP_DATA.summary && APP_DATA.summary.followUps) || []).filter(f => !followUpCoveredByClaim(f));
 
       const diffMarks = details.filter(d => !d.isKlop && d.inQty > 0).sort((a, b) => a.mark.localeCompare(b.mark));
 
@@ -12307,6 +12307,25 @@ const KAS_PER_PAGE = 20;
     return (aggs && aggs.lostInQtyBySin && Number(aggs.lostInQtyBySin[key])) || 0;
   }
 
+  function followUpCoveredByClaim(f) {
+    const key = String((f && f.sin) || '').replace(/^SIN[\s-]*/i, '').replace(/^0+/, '').trim();
+    if (!key) return false;
+    try {
+      const ix = ensureCargoIndex();
+      const claim = (ix && ix.lostInQtyBySin && Number(ix.lostInQtyBySin[key])) || 0;
+      if (claim <= 0) return false;
+      let man = 0;
+      (APP_DATA.master || []).forEach(m => {
+        const mk = String(m.sinNum == null ? '' : m.sinNum).replace(/^SIN[\s-]*/i, '').replace(/^0+/, '').trim();
+        if (mk === key) man += Number(m.manifestQty) || 0;
+      });
+      if (man <= 0) return false;
+      const out = (ix.outBySin && Number(ix.outBySin[key])) || 0;
+      return (man - out) <= claim;
+    } catch (e) {}
+    return false;
+  }
+
   function stripLossTag(remark) {
     return String(remark == null ? '' : remark).replace(/\s*\[HILANG(?:-IN)?:\d+\]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   }
@@ -14453,7 +14472,7 @@ const KAS_PER_PAGE = 20;
     function countFollowupSins(ctx) {
       var set = {};
       ((APP_DATA.summary && APP_DATA.summary.followUps) || []).forEach(function (f) {
-        if (followOk(ctx, f)) set[normSin(f.sin)] = true;
+        if (followOk(ctx, f) && !followUpCoveredByClaim(f)) set[normSin(f.sin)] = true;
       });
       getNoMarkSinSummaries(ctx).forEach(function (x) { set[x.sinNum] = true; });
       getLostSinSummaries(ctx).forEach(function (x) { set[x.sinNum] = true; });
@@ -14708,7 +14727,7 @@ const KAS_PER_PAGE = 20;
 
       } else if (SUMMARY_DETAIL_MODE === 'ISSUE') {
         title.textContent = 'Kendala & Selisih';
-        var followUps = ((APP_DATA.summary && APP_DATA.summary.followUps) || []).filter(function (f) { return followOk(ctx, f); });
+        var followUps = ((APP_DATA.summary && APP_DATA.summary.followUps) || []).filter(function (f) { return followOk(ctx, f) && !followUpCoveredByClaim(f); });
         var diffMarks = details.filter(function (d) { return !d.isKlop && Number(d.inQty) > 0; })
           .sort(function (a, b) { return String(a.mark).localeCompare(String(b.mark)); });
         var html = followUps.map(function (f) {
@@ -14816,7 +14835,7 @@ const KAS_PER_PAGE = 20;
       var totalStock = activeMarks.reduce(function (s, d) { return s + (Number(d.balanceQty) || 0); }, 0);
       var ready = details.filter(function (d) { return d.isReadyToShip; });
       var readyKoli = ready.reduce(function (s, d) { return s + (Number(d.balanceQty) || 0); }, 0);
-      var followUps = ((APP_DATA.summary && APP_DATA.summary.followUps) || []).filter(function (f) { return followOk(ctx, f); });
+      var followUps = ((APP_DATA.summary && APP_DATA.summary.followUps) || []).filter(function (f) { return followOk(ctx, f) && !followUpCoveredByClaim(f); });
       var pod = podTotals(ctx);
       setText('kpiStock', totalStock + ' Koli');
       setText('kpiStockSub', stockSubText(activeMarks.length, age));
