@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F13_20261207_81_CLAIM_NOT_IN -->
+<!-- CARGO_BUILD_F13B_20261207_82_CLAIM_POLISH -->
 
 <html lang="id">
 
@@ -700,7 +700,7 @@
 
     .badge-kurang { background: var(--warn-bg); color: var(--warn); }
 
-    .badge-done-hilang { background: #fde68a; color: #92400e; font-weight: 800; }
+    .badge-done-hilang { background: #fecaca; color: #991b1b; font-weight: 800; }
 
     .badge-lebih { background: var(--over-bg); color: var(--over); }
 
@@ -6232,9 +6232,9 @@
 
         const totalLoss = lostQty + claimQty;
 
-        const statusText = rank === 0 ? 'Partial' : (rank === 1 ? (totalLoss > 0 ? 'Done • Hilang ' + totalLoss : 'Done') : 'Belum masuk');
+        const statusText = rank === 0 ? 'Partial' : (rank === 1 ? (totalLoss > 0 ? 'Done (–' + totalLoss + ')' : 'Done') : 'Belum masuk');
 
-        const statusColor = rank === 0 ? 'var(--warn)' : ((rank === 1 && totalLoss > 0) ? 'var(--warn)' : 'var(--muted)');
+        const statusColor = rank === 0 ? 'var(--warn)' : ((rank === 1 && totalLoss > 0) ? '#b91c1c' : 'var(--muted)');
 
         const statusTag = `<span style="color:${statusColor}; font-weight:600;"> • ${statusText}</span>`;
 
@@ -11975,14 +11975,15 @@
     const mark = btn.getAttribute('data-mark') || '';
     const max = Number(btn.getAttribute('data-max')) || 0;
     const cur = Number(btn.getAttribute('data-cur')) || 0;
-    const raw = window.prompt('Jumlah koli TIDAK PERNAH IN (dianggap hilang & sudah diklaim), 0-' + max + '. Isi 0 untuk membatalkan klaim.', String(cur));
+    const raw = window.prompt('Klaim hilang untuk ' + mark + ' di ' + sin + '.\nJumlah koli yang TIDAK PERNAH IN (0-' + max + '). Isi 0 untuk membatalkan klaim.', String(cur));
     if (raw === null) return;
     const n = Number(String(raw).trim());
     if (!Number.isInteger(n) || n < 0 || n > max) return showToast('Jumlah tidak valid (0-' + max + ').');
-    if (n === cur) return;
+    if (n === cur) return showToast('Tidak ada perubahan klaim.');
+    if (!beginSave('Menyimpan klaim ' + n + ' koli...', btn)) return;
     google.script.run
-      .withSuccessHandler(() => { showToast(n > 0 ? 'Klaim hilang ' + n + ' koli dicatat' : 'Klaim hilang dibatalkan'); loadData(); })
-      .withFailureHandler(err => showToast('Gagal: ' + (err && err.message ? err.message : err)))
+      .withSuccessHandler(() => { endSave(); showToast(n > 0 ? 'Klaim tersimpan: ' + n + ' koli untuk ' + mark : 'Klaim dibatalkan untuk ' + mark); loadData(); })
+      .withFailureHandler(err => { endSave(); showToast('Gagal klaim: ' + (err && err.message ? err.message : err)); })
       .setSinLostNotIn(sin, mark, n, generateRequestId('KLAIM'), 'Cargo Warehouse WebApp', getAuthToken());
   }
 
@@ -13846,7 +13847,7 @@ const KAS_PER_PAGE = 20;
       }
 
       if (status === 'Done' && totalLossQty > 0) {
-        status = 'Done • Hilang ' + totalLossQty;
+        status = 'Done (–' + totalLossQty + ')';
         badgeCls = 'badge-done-hilang';
       }
 
@@ -14060,7 +14061,7 @@ const KAS_PER_PAGE = 20;
       if (fullMan <= 0) return '<span class="badge badge-idle">Non-Man</span>' + claimBadge;
       var d = g.inQty + (g.claimIn || 0) - fullMan;
       if (d === 0) return (g.claimIn > 0 ? '<span class="badge badge-done-hilang">Klop • Hilang ' + g.claimIn + '</span>' : '<span class="badge badge-klop">Klop</span>');
-      return (d > 0 ? ('<span class="badge badge-lebih">+' + d + '</span>') : ('<span class="badge badge-kurang">' + d + '</span>')) + claimBadge;
+      return (d > 0 ? ('<span class="badge badge-lebih">+' + d + '</span>') : ('<span class="badge badge-kurang">Kurang ' + Math.abs(d) + '</span>')) + claimBadge;
     };
 
     var markListHtml = markRowsDetail.length === 0
