@@ -1,16 +1,17 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F10_20261207_77_ARMADA_PICKUP -->
+<!-- CARGO_BUILD_F10_20261207_78_GITHUB_PAGES_DIRECT -->
 
 <html lang="id">
 
 <head>
 <script>
-/* Fase 9: jembatan google.script.run -> API JSON Apps Script untuk hosting Netlify.
-   Urutan transport same-origin: /api (proxy rewrite) lalu /.netlify/functions/api.
+/* Fase 10: jembatan google.script.run -> API JSON Apps Script.
+   Urutan transport: /api (proxy Netlify), /.netlify/functions/api,
+   lalu URL /exec Apps Script langsung (untuk hosting statis seperti GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
   if (window.google && window.google.script && window.google.script.run) return;
-  var ENDPOINTS = ['/api', '/.netlify/functions/api'];
+  var ENDPOINTS = ['/api', '/.netlify/functions/api', 'https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
     var failPrefix = 'SYNC_FAILED: ';
     return fetch(url, {
