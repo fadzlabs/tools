@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F10_20261207_78_GITHUB_PAGES_DIRECT -->
+<!-- CARGO_BUILD_F11_20261207_79_OLDDATE_NOMARK -->
 
 <html lang="id">
 
@@ -6640,13 +6640,13 @@
       ? `Bongkar • Batch ${g.batch}${g.tn ? ' • TN:' + g.tn : ''}${g.inArmada && !g.inArmadaMixed ? ' • Armada:' + g.inArmada : ''}`
       : `Sesi Kirim #${g.sesi}${g.armada ? ' • Armada:' + g.armada : ''}`;
     document.getElementById('sessionDetailTitle').textContent = title;
-    document.getElementById('sessionDetailSub').textContent = `Tgl ${fmtDateShort(g.date)} • ${g.rows.length} mark • ${g.total} Koli`;
+    document.getElementById('sessionDetailSub').textContent = `Tgl ${cargoDateText(g.date)} • ${g.rows.length} mark • ${g.total} Koli`;
     const body = document.getElementById('sessionDetailBody');
     if (body) {
       const rows = g.rows.slice().sort((a, b) => (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0));
       body.innerHTML = rows.map(a => {
         return `<tr>
-          <td><b>${escapeHtml(a.client || '-')}</b></td>
+          <td><b>${cargoMarkHtml(a.client)}</b></td>
           <td>${getSinColoredHtml(a.sin)}</td>
           <td>${escapeHtml(a.actualPackages)}</td>
           <td>${escapeHtml(a.remark || '-')}</td>
@@ -7035,7 +7035,7 @@
         <div style="min-width:0;">
           <span class="badge ${isIn ? 'badge-klop' : 'badge-accent'}">${isIn ? 'IN' : 'OUT'}</span>
           <b style="margin-left:4px;">${label}</b>
-          <div style="font-size:11px; color:var(--muted); margin-top:2px;">Tgl ${escapeHtml(fmtDateShort(g.date))} • ${g.rows.length} mark${podTxt}</div>
+          <div style="font-size:11px; color:var(--muted); margin-top:2px;">Tgl ${escapeHtml(cargoDateText(g.date))} • ${g.rows.length} mark${podTxt}</div>
         </div>
         <div style="text-align:right;">
           <div style="font-weight:800; color:${col}; white-space:nowrap;">${isIn ? '+' : '-'}${g.total} Koli</div>
@@ -7146,9 +7146,9 @@
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
           <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; min-width:0;">
             <span class="badge ${isOut ? 'badge-accent' : 'badge-klop'}" style="font-size:9.5px;">${isOut ? 'OUT' : 'IN'}</span>
-            <b>${escapeHtml(fmtDateShort(a.date))}</b>
+            <b>${escapeHtml(cargoDateText(a.date))}</b>
             ${getSinColoredHtml(a.sin)}
-            <span>${escapeHtml(a.client || '-')}</span>
+            <span>${cargoMarkHtml(a.client)}</span>
             ${voided ? '<span class="badge badge-lebih" style="font-size:9px;">VOID</span>' : ''}
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
@@ -7177,7 +7177,7 @@
     if (isVoidedActivity(a)) return showToast('Baris void tidak bisa diedit.');
     ACTIVITY_ACTION = { mode: 'edit', rowNumber: Number(a.rowNumber), expected: buildActivityExpected(a) };
     document.getElementById('activityActionTitle').textContent = 'Edit Aktivitas';
-    document.getElementById('activityActionInfo').textContent = `${fmtDateShort(a.date)} • ${a.activity} • ${getSinDisplayRincian(a.sin)} • ${a.client || '-'} • Qty ${Number(a.actualPackages) || 0}`;
+    document.getElementById('activityActionInfo').textContent = `${cargoDateText(a.date)} • ${a.activity} • ${getSinDisplayRincian(a.sin)} • ${a.client || 'Mark kosong'} • Qty ${Number(a.actualPackages) || 0}`;
     document.getElementById('activityEditFields').style.display = '';
     document.getElementById('activityVoidFields').style.display = 'none';
     document.getElementById('activityEditQty').value = String(Number(a.actualPackages) || 0);
@@ -7194,7 +7194,7 @@
     if (isVoidedActivity(a)) return showToast('Baris ini sudah di-void.');
     ACTIVITY_ACTION = { mode: 'void', rowNumber: Number(a.rowNumber), expected: buildActivityExpected(a) };
     document.getElementById('activityActionTitle').textContent = 'Void Aktivitas';
-    document.getElementById('activityActionInfo').textContent = `${fmtDateShort(a.date)} • ${a.activity} • ${getSinDisplayRincian(a.sin)} • ${a.client || '-'} • Qty ${Number(a.actualPackages) || 0}`;
+    document.getElementById('activityActionInfo').textContent = `${cargoDateText(a.date)} • ${a.activity} • ${getSinDisplayRincian(a.sin)} • ${a.client || 'Mark kosong'} • Qty ${Number(a.actualPackages) || 0}`;
     document.getElementById('activityEditFields').style.display = 'none';
     document.getElementById('activityVoidFields').style.display = '';
     document.getElementById('activityVoidReason').value = '';
@@ -7617,7 +7617,7 @@
     return `
       <div class="card" style="margin-bottom:10px;">
         <div style="font-size:16px; font-weight:800;">${escapeHtml(sessionRincianTitle(g))}</div>
-        <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Tgl ${escapeHtml(fmtDateShort(g.date))} • ${g.rows.length} mark • ${g.total} Koli${!isIn && g.podRows > 0 ? ` • POD ${g.podKoli} Koli` : ''}</div>
+        <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Tgl ${escapeHtml(cargoDateText(g.date))} • ${g.rows.length} mark • ${g.total} Koli${!isIn && g.podRows > 0 ? ` • POD ${g.podKoli} Koli` : ''}</div>
       </div>
       <div class="card">
         <div class="card-title"><span>Daftar Mark</span><span class="badge">${rows.length} baris</span></div>
@@ -7625,7 +7625,7 @@
           <thead><tr><th>Mark</th><th>SIN</th><th>Qty</th><th>Catatan</th></tr></thead>
           <tbody>${rows.map(a => {
             return `<tr data-mark="${escapeHtml(getMarkKeyRincian(a.client))}" onclick="openMarkDetail(this.dataset.mark)" style="cursor:pointer;">
-              <td><b>${escapeHtml(a.client || '-')}</b></td>
+              <td><b>${cargoMarkHtml(a.client)}</b></td>
               <td>${getSinColoredHtml(a.sin)}</td>
               <td>${Number(a.actualPackages) || 0}</td>
               <td>${escapeHtml(a.remark || '-')}</td>
@@ -10525,9 +10525,9 @@
 
         if (a.armada) grp.armadas.add(String(a.armada).trim());
 
-        grp.items.push(`${a.client} (${a.actualPackages})`);
+        grp.items.push(`${a.client || 'Mark kosong'} (${a.actualPackages})`);
 
-        if (a.remark) grp.notes.push(`${a.client}: ${a.remark}`);
+        if (a.remark) grp.notes.push(`${a.client || 'Mark kosong'}: ${a.remark}`);
 
       });
 
@@ -10543,7 +10543,7 @@
 
             <div style="display:flex; justify-content:space-between; font-weight:700;">
 
-              <span>${escapeHtml(grp.batch)} • Tgl ${escapeHtml(fmtDateShort(grp.date))} • TN:${escapeHtml(Array.from(grp.tns).join(', ') || '-')}${grp.armadas.size ? ' • Armada:' + escapeHtml(Array.from(grp.armadas).join(', ')) : ''}</span>
+              <span>${escapeHtml(grp.batch)} • Tgl ${escapeHtml(cargoDateText(grp.date))} • TN:${escapeHtml(Array.from(grp.tns).join(', ') || '-')}${grp.armadas.size ? ' • Armada:' + escapeHtml(Array.from(grp.armadas).join(', ')) : ''}</span>
 
               <span style="color:#4ade80;">${grp.total}</span>
 
@@ -12218,6 +12218,17 @@ const KAS_PER_PAGE = 20;
     return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : s;
   }
 
+  function cargoDateText(v) {
+    const t = String(v == null ? '' : v).trim();
+    if (!t || t === '-') return 'tidak diketahui (data lama)';
+    return fmtDateShort(t);
+  }
+
+  function cargoMarkHtml(v) {
+    const t = String(v == null ? '' : v).trim();
+    return t ? escapeHtml(t) : '<span class="badge badge-kurang">Mark kosong</span>';
+  }
+
   function fmtDateFull(v) {
     const s = String(v == null ? '' : v).trim();
     if (!s || s === '-') return s || '-';
@@ -13812,8 +13823,8 @@ const KAS_PER_PAGE = 20;
       g.count += 1;
       var isIn = a.activity !== 'OUT';
       var lbl = isIn
-        ? ('B' + (a.batch || '1') + ' ' + fmtDateShort(a.date))
-        : ('S' + extractOutSessionNum(a) + ' ' + fmtDateShort(a.date));
+        ? ('B' + (a.batch || '1') + ' ' + cargoDateText(a.date))
+        : ('S' + extractOutSessionNum(a) + ' ' + cargoDateText(a.date));
       if (!g.labelSet[lbl]) { g.labelSet[lbl] = true; g.labels.push(lbl); }
     });
     var noteGroups = Object.keys(noteMap).map(function (k) { return noteMap[k]; }).sort(function (a, b) { return (b.count - a.count) || a.text.localeCompare(b.text); });
@@ -13865,7 +13876,7 @@ const KAS_PER_PAGE = 20;
               ? ('B' + escapeHtml(g.batch) + (g.tn ? ' &bull; TN:' + escapeHtml(g.tn) : '') + (g.inArmada && !g.inArmadaMixed ? ' &bull; ' + escapeHtml(g.inArmada) : ''))
               : ('S#' + escapeHtml(g.sesi) + (g.armada ? ' &bull; ' + escapeHtml(g.armada) : ''));
             return '<tr>' +
-              '<td>' + escapeHtml(g.dt) + '</td>' +
+              '<td>' + escapeHtml(cargoDateText(g.dt)) + '</td>' +
               '<td><span class="badge ' + (g.isIn ? 'badge-klop' : 'badge-accent') + '">' + (g.isIn ? 'IN' : 'OUT') + '</span></td>' +
               '<td>' + label + '</td>' +
               '<td>' + g.rows.length + '</td>' +
@@ -14029,7 +14040,7 @@ const KAS_PER_PAGE = 20;
               : ('Sesi #' + escapeHtml(extractOutSessionNum(a)) + (a.armada ? ' &bull; Armada:' + escapeHtml(a.armada) : ''));
             var note = a.remark ? ' &bull; ' + escapeHtml(a.remark) : '';
             return '<tr>' +
-              '<td>' + escapeHtml(fmtDateShort(a.date)) + '</td>' +
+              '<td>' + escapeHtml(cargoDateText(a.date)) + '</td>' +
               '<td><span class="badge ' + (isIn ? 'badge-klop' : 'badge-accent') + '">' + (isIn ? 'IN' : 'OUT') + '</span></td>' +
               (sinNorm ? '' : '<td>' + getSinColoredHtml(a.sin) + '</td>') +
               '<td>' + (isIn ? '+' : '-') + (Number(a.actualPackages) || 0) + '</td>' +
@@ -14093,9 +14104,9 @@ const KAS_PER_PAGE = 20;
         ? '<tr><td colspan="6" style="color:var(--muted);">Tidak ada POD yang belum kembali.</td></tr>'
         : rows.map(function (a) {
             return '<tr>' +
-              '<td>' + escapeHtml(fmtDateShort(a.date)) + '</td>' +
+              '<td>' + escapeHtml(cargoDateText(a.date)) + '</td>' +
               '<td>' + getSinColoredHtml(a.sin) + '</td>' +
-              '<td>' + escapeHtml(a.client || '-') + '</td>' +
+              '<td>' + cargoMarkHtml(a.client) + '</td>' +
               '<td>' + escapeHtml(a.actualPackages) + '</td>' +
               '<td>' + escapeHtml(a.armada || '-') + '</td>' +
               '<td>' + escapeHtml(a.batch || '1') + '</td>' +
@@ -14230,6 +14241,28 @@ const KAS_PER_PAGE = 20;
     window.__cargoGlobalFilterInit = true;
 
     function normSin(v) { return String(v || '').replace(/^SIN[\s-]*0*/i, '').trim(); }
+    function getNoMarkSinSummaries(ctx) {
+      var map = {}, order = [];
+      (APP_DATA.activities || []).forEach(function (a) {
+        if (String(a.client || '').trim()) return;
+        if (typeof isVoidedActivity === 'function' && isVoidedActivity(a)) return;
+        if (ctx && ctx.active && !actOk(ctx, a)) return;
+        var s = normSin(a.sin);
+        if (!s) return;
+        if (!map[s]) { map[s] = { sinNum: s, rows: 0, koli: 0 }; order.push(s); }
+        map[s].rows += 1;
+        map[s].koli += Number(a.actualPackages) || 0;
+      });
+      return order.map(function (k) { return map[k]; }).sort(function (a, b) { return (b.rows - a.rows) || a.sinNum.localeCompare(b.sinNum); });
+    }
+    function countFollowupSins(ctx) {
+      var set = {};
+      ((APP_DATA.summary && APP_DATA.summary.followUps) || []).forEach(function (f) {
+        if (followOk(ctx, f)) set[normSin(f.sin)] = true;
+      });
+      getNoMarkSinSummaries(ctx).forEach(function (x) { set[x.sinNum] = true; });
+      return Object.keys(set).length;
+    }
     function up(v) { return String(v || '').trim().toUpperCase(); }
     function setText(id, val) { var el = document.getElementById(id); if (el) el.textContent = val; }
 
@@ -14409,7 +14442,7 @@ const KAS_PER_PAGE = 20;
           <div>
             <span class="badge ${g.isIn ? 'badge-klop' : 'badge-accent'}">${g.isIn ? 'IN' : 'OUT'}</span>
             <b style="margin-left:4px;">${label}</b>
-            <div style="font-size:11px; color:var(--muted); margin-top:2px;">Tgl ${escapeHtml(fmtDateShort(g.date))} &bull; ${g.rows.length} mark</div>
+            <div style="font-size:11px; color:var(--muted); margin-top:2px;">Tgl ${escapeHtml(cargoDateText(g.date))} &bull; ${g.rows.length} mark</div>
           </div>
           <div style="text-align:right;">
             <div style="font-weight:800; color:${col}; white-space:nowrap;">${g.isIn ? '+' : '-'}${g.total} Koli</div>
@@ -14492,6 +14525,15 @@ const KAS_PER_PAGE = 20;
             <div style="font-size:12px; color:var(--muted); margin-top:3px;">${escapeHtml(String(f.actionPlan || '').replace(/\n/g, ' \u2022 '))}</div>
           </div>`;
         }).join('');
+        getNoMarkSinSummaries(ctx).forEach(function (x) {
+          html += '<div class="tally-item" style="margin-bottom:7px;">' +
+            '<div style="display:flex; justify-content:space-between;">' +
+              '<b>SIN-' + escapeHtml(x.sinNum.padStart(3, '0')) + '</b>' +
+              '<span class="badge badge-kurang">Tanpa Mark</span>' +
+            '</div>' +
+            '<div style="font-size:12px; color:var(--muted); margin-top:3px;">' + x.rows + ' baris tanpa mark &bull; ' + x.koli + ' koli. Isi mark di sheet Activity Entri.</div>' +
+          '</div>';
+        });
         if (diffMarks.length > 0) {
           html += '<table><thead><tr><th>Mark</th><th>SIN</th><th>IN/Man</th><th>Status</th></tr></thead><tbody>' +
             diffMarks.map(function (d) {
@@ -14526,7 +14568,7 @@ const KAS_PER_PAGE = 20;
             if (!batchMap[key]) batchMap[key] = { batch: bNum, date: dt, koli: 0, marks: [] };
             var q = Number(a.actualPackages) || 0;
             batchMap[key].koli += q;
-            batchMap[key].marks.push(String(a.client || '-') + ' (' + q + ')');
+            batchMap[key].marks.push(String(a.client || 'Mark kosong') + ' (' + q + ')');
           });
           return { sinNum: keySin, sinCode: sinCode, col: col, tn: tn, batches: Object.keys(batchMap).map(function (k) { return batchMap[k]; }) };
         }).filter(Boolean);
@@ -14538,7 +14580,7 @@ const KAS_PER_PAGE = 20;
             var batchSummary = c.batches.length > 0
               ? c.batches.map(function (b) {
                   var marksInfo = ctx.client ? ' [' + b.marks.join(', ') + ']' : '';
-                  return 'Batch ' + b.batch + ' (' + fmtDateShort(b.date) + ', ' + b.koli + ' koli' + marksInfo + ')';
+                  return 'Batch ' + b.batch + ' (' + cargoDateText(b.date) + ', ' + b.koli + ' koli' + marksInfo + ')';
                 }).join(' &bull; ')
               : 'Belum ada IN';
             return `
@@ -14560,7 +14602,9 @@ const KAS_PER_PAGE = 20;
       var details = ctx.details.filter(function (d) { return detailOk(ctx, d); });
       var activeMarks = details.filter(function (d) { return Number(d.balanceQty) > 0; });
       var age = maxAging(activeMarks);
+      var followUpSinCount = countFollowupSins(ctx);
       if (!ctx.active) {
+        setText('kpiActionCount', followUpSinCount + ' SIN');
         setText('kpiStockSub', stockSubText(activeMarks.length, age));
         return;
       }
@@ -14573,7 +14617,7 @@ const KAS_PER_PAGE = 20;
       setText('kpiStockSub', stockSubText(activeMarks.length, age));
       setText('kpiKlopReady', ready.length + ' Mark');
       setText('kpiKlopReadySub', readyKoli + ' Koli klop');
-      setText('kpiActionCount', followUps.length + ' SIN');
+      setText('kpiActionCount', followUpSinCount + ' SIN');
       setText('kpiPendingPodSub', 'POD: ' + pod.koli + ' Koli');
       var activeSin = getSortedAvailableSinNums().filter(function (n) {
         if (!sinOk(ctx, n)) return false;
@@ -14621,9 +14665,9 @@ const KAS_PER_PAGE = 20;
               ? '<tr><td colspan="6" style="color:var(--muted);">Tidak ada POD pada 60 hari terakhir untuk filter ini.</td></tr>'
               : rows.map(function (a) {
                   return '<tr>' +
-                    '<td>' + escapeHtml(fmtDateShort(a.date)) + '</td>' +
+                    '<td>' + escapeHtml(cargoDateText(a.date)) + '</td>' +
                     '<td>' + getSinColoredHtml(a.sin) + '</td>' +
-                    '<td>' + escapeHtml(a.client || '-') + '</td>' +
+                    '<td>' + cargoMarkHtml(a.client) + '</td>' +
                     '<td>' + escapeHtml(a.actualPackages) + '</td>' +
                     '<td>' + escapeHtml(a.armada || '-') + '</td>' +
                     '<td>' + escapeHtml(a.batch || '1') + '</td>' +
