@@ -1,16 +1,47 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F9_20261207_75_NETLIFY -->
+<!-- CARGO_BUILD_F10_20261207_77_ARMADA_PICKUP -->
 
 <html lang="id">
 
 <head>
 <script>
 /* Fase 9: jembatan google.script.run -> API JSON Apps Script untuk hosting Netlify.
+   Urutan transport same-origin: /api (proxy rewrite) lalu /.netlify/functions/api.
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  var API_URL = 'https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec';
   if (window.google && window.google.script && window.google.script.run) return;
-  var valid = /^https:[/][/]script[.]google[.]com[/]macros[/]s[/][A-Za-z0-9_-]+[/]exec/.test(API_URL);
+  var ENDPOINTS = ['/api', '/.netlify/functions/api'];
+  function postOnce(url, fn, args) {
+    var failPrefix = 'SYNC_FAILED: ';
+    return fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      credentials: 'omit',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: fn, args: args })
+    }).then(function (r) {
+      if (!r.ok) throw new Error(failPrefix + 'server merespons ' + r.status + '.');
+      return r.text();
+    }).then(function (txt) {
+      var obj;
+      try { obj = JSON.parse(txt); } catch (e) { throw new Error(failPrefix + 'respons server tidak valid.'); }
+      if (!obj || typeof obj.ok !== 'boolean') throw new Error(failPrefix + 'respons server tidak valid.');
+      return obj;
+    });
+  }
+  function post(fn, args) {
+    var i = 0;
+    function attempt() {
+      if (i >= ENDPOINTS.length) {
+        return Promise.reject(new Error('SYNC_FAILED: Tidak bisa menghubungi server. Periksa deployment Apps Script (akses Anyone) dan koneksi.'));
+      }
+      var url = ENDPOINTS[i];
+      i += 1;
+      return postOnce(url, fn, args).catch(function () { return attempt(); });
+    }
+    return attempt();
+  }
   function makeRunner(success, failure, userObject) {
     return new Proxy({}, {
       get: function (target, prop) {
@@ -20,29 +51,17 @@
         if (prop === 'withUserObject') return function (obj) { return makeRunner(success, failure, obj); };
         return function () {
           var args = Array.prototype.slice.call(arguments);
-          function fail(msg) {
-            var err = msg instanceof Error ? msg : new Error(String(msg || 'SYNC_FAILED: Permintaan gagal.'));
+          post(prop, args).then(function (obj) {
+            if (obj.ok) {
+              if (success) success(obj.result, userObject);
+              return;
+            }
+            var msg = String((obj && obj.error) || 'SYNC_FAILED: Permintaan gagal.');
+            if (failure) failure(new Error(msg), userObject);
+            else if (window.console) window.console.error(msg);
+          }, function (err) {
             if (failure) failure(err, userObject);
             else if (window.console) window.console.error(err);
-          }
-          if (!valid) { fail('SYNC_FAILED: URL API belum diisi di index.html.'); return; }
-          fetch(API_URL, {
-            method: 'POST',
-            redirect: 'follow',
-            credentials: 'omit',
-            cache: 'no-store',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ fn: prop, args: args })
-          }).then(function (r) {
-            if (!r.ok) throw new Error('SYNC_FAILED: Server merespons ' + r.status + '.');
-            return r.text();
-          }).then(function (txt) {
-            var obj;
-            try { obj = JSON.parse(txt); } catch (e) { throw new Error('SYNC_FAILED: Respons server tidak valid.'); }
-            if (obj && obj.ok) { if (success) success(obj.result, userObject); }
-            else { fail((obj && obj.error) || 'SYNC_FAILED: Permintaan gagal.'); }
-          }).catch(function (e) {
-            fail(e && e.message ? e : 'SYNC_FAILED: Koneksi ke server gagal.');
           });
         };
       }
@@ -1551,6 +1570,20 @@
             <input type="number" id="tallyBatch" value="1" min="1" onchange="onManualBatchChange()">
 
           </div>
+
+        </div>
+
+
+
+        <div style="margin-top:8px;">
+
+          <label>Armada Pickup / Plat / Ket.</label>
+
+          <input type="text" id="inVehicle" list="inVehicleOptions" placeholder="Pilih armada / ketik bebas..." oninput="renderInArmadaHint()">
+
+          <datalist id="inVehicleOptions"></datalist>
+
+          <div id="inVehicleHint" style="display:none; font-size:11px; font-weight:600; margin-top:3px;"></div>
 
         </div>
 
@@ -5065,6 +5098,28 @@
     el.style.display = 'block';
   }
 
+  function renderInArmadaHint() {
+    const el = document.getElementById('inVehicleHint');
+    const inp = document.getElementById('inVehicle');
+    if (!el) return;
+    const txt = String(inp ? inp.value : '').trim();
+    if (!txt) {
+      el.style.display = 'none';
+      el.textContent = '';
+      return;
+    }
+    const arm = findArmadaEntry(txt);
+    if (arm) {
+      const meta = getArmadaMetaText(arm);
+      el.style.color = 'var(--muted)';
+      el.textContent = 'Terdaftar: ' + arm.nama + (meta ? ' • ' + meta : '');
+    } else {
+      el.style.color = 'var(--warn)';
+      el.textContent = 'Armada tidak terdaftar di Armada_Master.';
+    }
+    el.style.display = 'block';
+  }
+
   function buildOutCapacityHtml(arm, totals) {
     if (!arm) return '';
     const capCbm = Number(arm.kapasitasCbm) || 0;
@@ -5098,12 +5153,15 @@
         : 'Belum ada armada aktif. Isi sheet Armada_Master.';
     }
     const dl = document.getElementById('outVehicleOptions');
-    if (dl) dl.innerHTML = list.map(a => `<option value="${escapeHtml(a.nama)}">${escapeHtml(getArmadaMetaText(a))}</option>`).join('');
+    const dlIn = document.getElementById('inVehicleOptions');
+    const optHtml = list.map(a => `<option value="${escapeHtml(a.nama)}">${escapeHtml(getArmadaMetaText(a))}</option>`).join('');
+    if (dl) dl.innerHTML = optHtml;
+    if (dlIn) dlIn.innerHTML = optHtml;
     if (box) {
       const used = {};
       (APP_DATA.activities || []).forEach(a => {
         const t = String(a.armada || '').trim();
-        if (t && String(a.activity || '').toUpperCase() === 'OUT') used[t] = true;
+        if (t) used[t] = true;
       });
       OUT_QUEUE.forEach(q => {
         const t = String(q.armada || '').trim();
@@ -5112,6 +5170,11 @@
       const vehEl = document.getElementById('outVehicle');
       if (vehEl) {
         const t = String(vehEl.value || '').trim();
+        if (t) used[t] = true;
+      }
+      const vehInEl = document.getElementById('inVehicle');
+      if (vehInEl) {
+        const t = String(vehInEl.value || '').trim();
         if (t) used[t] = true;
       }
       const unknown = Object.keys(used).filter(t => !findArmadaEntry(t));
@@ -6524,7 +6587,7 @@
       const idx = RECENT_ACT_GROUPS.indexOf(g);
       const col = g.isIn ? 'var(--ok)' : 'var(--accent)';
       const label = g.isIn
-        ? `Batch ${escapeHtml(g.batch)}${g.tn ? ` • TN:${escapeHtml(g.tn)}` : ''}`
+        ? `Batch ${escapeHtml(g.batch)}${g.tn ? ` • TN:${escapeHtml(g.tn)}` : ''}${g.inArmada && !g.inArmadaMixed ? ` • Armada:${escapeHtml(g.inArmada)}` : ''}`
         : `Sesi Kirim #${escapeHtml(g.sesi)}${g.armada ? ` • Armada:${escapeHtml(g.armada)}` : ''}`;
       return `
         <div class="activity-row" style="border-left:3.5px solid ${col}; cursor:pointer;" onclick="openRecentGroup(${idx})" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openRecentGroup(${idx});}">
@@ -6550,13 +6613,17 @@
       const isIn = a.activity === 'IN';
       const tn = getActivityTn(a);
       const sesi = isIn ? '' : String(extractOutSessionNum(a));
-      const armada = isIn ? '' : String(a.armada || '').trim();
+      const armada = String(a.armada || '').trim();
       const key = isIn ? `IN||${dt}||${a.batch || '1'}||${tn}` : `OUT||${dt}||${sesi}||${armada}`;
       if (!byKey[key]) {
-        byKey[key] = { key, isIn, date: dt, batch: a.batch || '1', tn, sesi, armada, rows: [], total: 0, maxRow: 0 };
+        byKey[key] = { key, isIn, date: dt, batch: a.batch || '1', tn, sesi, armada: isIn ? '' : armada, inArmada: '', inArmadaMixed: false, rows: [], total: 0, maxRow: 0 };
         groups.push(byKey[key]);
       }
       const g = byKey[key];
+      if (isIn && armada) {
+        if (!g.inArmada) g.inArmada = armada;
+        else if (g.inArmada !== armada) g.inArmadaMixed = true;
+      }
       g.rows.push(a);
       g.total += Number(a.actualPackages) || 0;
       g.maxRow = Math.max(g.maxRow, Number(a.rowNumber) || 0);
@@ -6569,7 +6636,7 @@
     if (!g) return;
     LAST_RECENT_GROUP = g;
     const title = g.isIn
-      ? `Bongkar • Batch ${g.batch}${g.tn ? ' • TN:' + g.tn : ''}`
+      ? `Bongkar • Batch ${g.batch}${g.tn ? ' • TN:' + g.tn : ''}${g.inArmada && !g.inArmadaMixed ? ' • Armada:' + g.inArmada : ''}`
       : `Sesi Kirim #${g.sesi}${g.armada ? ' • Armada:' + g.armada : ''}`;
     document.getElementById('sessionDetailTitle').textContent = title;
     document.getElementById('sessionDetailSub').textContent = `Tgl ${fmtDateShort(g.date)} • ${g.rows.length} mark • ${g.total} Koli`;
@@ -6905,8 +6972,12 @@
       const key = mode === 'IN' ? `IN||${dt}||${batch}||${tn}` : `OUT||${dt}||${sesi}||${armada}`;
       let g = byKey[key];
       if (!g) {
-        g = byKey[key] = { key, mode, date: dt, batch, tn, sesi, armada, rows: [], total: 0, podRows: 0, podKoli: 0, maxRow: 0, searchParts: [] };
+        g = byKey[key] = { key, mode, date: dt, batch, tn, sesi, armada: mode === 'IN' ? '' : armada, inArmada: '', inArmadaMixed: false, rows: [], total: 0, podRows: 0, podKoli: 0, maxRow: 0, searchParts: [] };
         list.push(g);
+      }
+      if (mode === 'IN' && armada) {
+        if (!g.inArmada) g.inArmada = armada;
+        else if (g.inArmada !== armada) g.inArmadaMixed = true;
       }
       g.rows.push(a);
       const q = Number(a.actualPackages) || 0;
@@ -6916,7 +6987,7 @@
       g.searchParts.push(String(a.client || ''), String(a.sin || ''));
     });
     list.forEach(g => {
-      g.searchText = [g.date, g.batch, g.tn, String(g.sesi), g.armada].concat(g.searchParts).join(' ').toLowerCase();
+      g.searchText = [g.date, g.batch, g.tn, String(g.sesi), g.armada, g.inArmada].concat(g.searchParts).join(' ').toLowerCase();
       delete g.searchParts;
     });
     return list.sort((a, b) => (b.maxRow - a.maxRow) || String(b.date || '').localeCompare(String(a.date || '')));
@@ -6925,7 +6996,7 @@
   function sessionRincianTitle(g) {
     if (!g) return 'Rincian Sesi';
     return g.mode === 'IN'
-      ? `Bongkar • Batch ${g.batch}${g.tn ? ' • TN:' + g.tn : ''}`
+      ? `Bongkar • Batch ${g.batch}${g.tn ? ' • TN:' + g.tn : ''}${g.inArmada && !g.inArmadaMixed ? ' • Armada:' + g.inArmada : ''}`
       : `Kirim #${g.sesi}${g.armada ? ' • Armada:' + g.armada : ''}`;
   }
 
@@ -7302,7 +7373,7 @@
           <tbody>${rows.map(a => {
             const isIn = a.activity === 'IN';
             const period = isIn
-              ? `Batch ${escapeHtml(a.batch || '1')}${getActivityTn(a) ? ` • TN:${escapeHtml(getActivityTn(a))}` : ''}`
+              ? `Batch ${escapeHtml(a.batch || '1')}${getActivityTn(a) ? ` • TN:${escapeHtml(getActivityTn(a))}` : ''}${a.armada ? ` • Armada:${escapeHtml(a.armada)}` : ''}`
               : `Sesi #${escapeHtml(extractOutSessionNum(a))}${a.armada ? ` • Armada:${escapeHtml(a.armada)}` : ''}`;
             const note = a.remark ? ` • ${escapeHtml(a.remark)}` : '';
             return `<tr>
@@ -7407,9 +7478,16 @@
       const key = isIn
         ? `IN||${dt}||${a.batch || '1'}||${getActivityTn(a)}`
         : `OUT||${dt}||${extractOutSessionNum(a)}||${String(a.armada || '').trim()}`;
-      if (!grp[key]) grp[key] = { key, dt, isIn, batch: a.batch || '1', tn: getActivityTn(a), sesi: extractOutSessionNum(a), armada: String(a.armada || '').trim(), rows: [], koli: 0, podKoli: 0, maxRow: 0, notes: [], noteSet: {} };
+      if (!grp[key]) grp[key] = { key, dt, isIn, batch: a.batch || '1', tn: getActivityTn(a), sesi: extractOutSessionNum(a), armada: String(a.armada || '').trim(), inArmada: '', inArmadaMixed: false, rows: [], koli: 0, podKoli: 0, maxRow: 0, notes: [], noteSet: {} };
       const g = grp[key];
       g.rows.push(a);
+      if (isIn) {
+        const armTxt = String(a.armada || '').trim();
+        if (armTxt) {
+          if (!g.inArmada) g.inArmada = armTxt;
+          else if (g.inArmada !== armTxt) g.inArmadaMixed = true;
+        }
+      }
       const q = Number(a.actualPackages) || 0;
       g.koli += q;
       if (!isIn && !a.returnProof && q > 0) g.podKoli += q;
@@ -7424,7 +7502,7 @@
           <thead><tr><th>Tgl</th><th>Akt</th><th>Batch/Sesi</th><th>Mark</th><th>Koli</th><th>Catatan</th></tr></thead>
           <tbody>${sessionRows.map(g => {
             const label = g.isIn
-              ? `B${escapeHtml(g.batch)}${g.tn ? ' • TN:' + escapeHtml(g.tn) : ''}`
+              ? `B${escapeHtml(g.batch)}${g.tn ? ' • TN:' + escapeHtml(g.tn) : ''}${g.inArmada && !g.inArmadaMixed ? ' • ' + escapeHtml(g.inArmada) : ''}`
               : `S#${escapeHtml(g.sesi)}${g.armada ? ' • ' + escapeHtml(g.armada) : ''}`;
             return `<tr>
               <td>${escapeHtml(g.dt)}</td>
@@ -10432,7 +10510,7 @@
 
           byBatch[bKey] = {
 
-            batch: 'Batch ' + (a.batch || '1'), date: a.date || '-', total: 0, tns: new Set(), items: [], notes: []
+            batch: 'Batch ' + (a.batch || '1'), date: a.date || '-', total: 0, tns: new Set(), armadas: new Set(), items: [], notes: []
 
           };
 
@@ -10443,6 +10521,8 @@
         grp.total += Number(a.actualPackages) || 0;
 
         if (getActivityTn(a)) grp.tns.add(getActivityTn(a));
+
+        if (a.armada) grp.armadas.add(String(a.armada).trim());
 
         grp.items.push(`${a.client} (${a.actualPackages})`);
 
@@ -10462,7 +10542,7 @@
 
             <div style="display:flex; justify-content:space-between; font-weight:700;">
 
-              <span>${escapeHtml(grp.batch)} • Tgl ${escapeHtml(fmtDateShort(grp.date))} • TN:${escapeHtml(Array.from(grp.tns).join(', ') || '-')}</span>
+              <span>${escapeHtml(grp.batch)} • Tgl ${escapeHtml(fmtDateShort(grp.date))} • TN:${escapeHtml(Array.from(grp.tns).join(', ') || '-')}${grp.armadas.size ? ' • Armada:' + escapeHtml(Array.from(grp.armadas).join(', ')) : ''}</span>
 
               <span style="color:#4ade80;">${grp.total}</span>
 
@@ -10672,6 +10752,8 @@
 
     const date = document.getElementById('tallyDate').value;
 
+    const vehicleInfo = document.getElementById('inVehicle').value.trim();
+
     const currentSinNum = LAST_EDITED_SIN_NUM || getPrimarySelectedSinNum();
 
     const targetSet = new Set(targetSinList);
@@ -10708,13 +10790,17 @@
 
 
 
-      itemsToSave.push({
+      const itemPayload = {
 
         sin: itemSin, mark: mark, partai: itemPartai, batch: itemBatch,
 
         actualQty: qty, remark: note, returnProof: false, jejak: trail
 
-      });
+      };
+
+      if (vehicleInfo) itemPayload.armada = vehicleInfo;
+
+      itemsToSave.push(itemPayload);
 
     });
 
@@ -10777,7 +10863,7 @@
 
     const primarySin = targetSinList.includes(currentSinNum) ? currentSinNum : targetSinList[0];
 
-    const requestId = getStableSaveRequestId('IN', { date, targetSinList, items: itemsToSave });
+    const requestId = getStableSaveRequestId('IN', { date, targetSinList, vehicleInfo, items: itemsToSave });
 
 
 
@@ -10798,6 +10884,9 @@
 
 
         clearStableSaveRequestId('IN', requestId);
+        const vehClearEl = document.getElementById('inVehicle');
+        if (vehClearEl) vehClearEl.value = '';
+        renderInArmadaHint();
         APP_DATA.activities = res.activities || [];
         if (typeof applyCargoAggregates === 'function') applyCargoAggregates(APP_DATA.activities, res.activityAggregates);
 
@@ -13748,9 +13837,16 @@ const KAS_PER_PAGE = 20;
       var key = isIn
         ? ('IN||' + dt + '||' + (a.batch || '1') + '||' + getActivityTn(a))
         : ('OUT||' + dt + '||' + extractOutSessionNum(a) + '||' + String(a.armada || '').trim());
-      if (!grp[key]) grp[key] = { key: key, dt: dt, isIn: isIn, batch: a.batch || '1', tn: getActivityTn(a), sesi: extractOutSessionNum(a), armada: String(a.armada || '').trim(), rows: [], koli: 0, podKoli: 0, maxRow: 0, notes: [], noteSet: {} };
+      if (!grp[key]) grp[key] = { key: key, dt: dt, isIn: isIn, batch: a.batch || '1', tn: getActivityTn(a), sesi: extractOutSessionNum(a), armada: String(a.armada || '').trim(), inArmada: '', inArmadaMixed: false, rows: [], koli: 0, podKoli: 0, maxRow: 0, notes: [], noteSet: {} };
       var g = grp[key];
       g.rows.push(a);
+      if (isIn) {
+        var armTxt = String(a.armada || '').trim();
+        if (armTxt) {
+          if (!g.inArmada) g.inArmada = armTxt;
+          else if (g.inArmada !== armTxt) g.inArmadaMixed = true;
+        }
+      }
       var q = Number(a.actualPackages) || 0;
       g.koli += q;
       if (!isIn && !a.returnProof && q > 0) g.podKoli += q;
@@ -13765,7 +13861,7 @@ const KAS_PER_PAGE = 20;
           '<thead><tr><th>Tgl</th><th>Akt</th><th>Batch/Sesi</th><th>Mark</th><th>Koli</th><th>Catatan</th></tr></thead>' +
           '<tbody>' + sessionRows.map(function (g) {
             var label = g.isIn
-              ? ('B' + escapeHtml(g.batch) + (g.tn ? ' &bull; TN:' + escapeHtml(g.tn) : ''))
+              ? ('B' + escapeHtml(g.batch) + (g.tn ? ' &bull; TN:' + escapeHtml(g.tn) : '') + (g.inArmada && !g.inArmadaMixed ? ' &bull; ' + escapeHtml(g.inArmada) : ''))
               : ('S#' + escapeHtml(g.sesi) + (g.armada ? ' &bull; ' + escapeHtml(g.armada) : ''));
             return '<tr>' +
               '<td>' + escapeHtml(g.dt) + '</td>' +
