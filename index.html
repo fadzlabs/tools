@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F13C_20261207_83_CLAIM_DASHBOARD -->
+<!-- CARGO_BUILD_F13D_20261207_84_CLAIM_AKT -->
 
 <html lang="id">
 
@@ -13568,18 +13568,17 @@ const KAS_PER_PAGE = 20;
       var key = sin + '||' + markUp;
       var qty = Number(a.actualPackages) || 0;
       var activity = String(a.activity || '').toUpperCase();
-      if (activity === 'IN') {
-        var claimInQty = isLostInClaimRemark(a.remark) ? parseLostInQty(a.remark) : 0;
-        if (claimInQty > 0) {
-          ix.lostInQtyBySin[sin] = (ix.lostInQtyBySin[sin] || 0) + claimInQty;
-          if (markUp) ix.lostInQtyBySinMark[key] = (ix.lostInQtyBySinMark[key] || 0) + claimInQty;
-        } else {
+      var claimInQty = isLostInClaimRemark(a.remark) ? parseLostInQty(a.remark) : 0;
+      if (activity === 'KLAIM' || (activity === 'IN' && claimInQty > 0)) {
+        var claimQty = claimInQty > 0 ? claimInQty : qty;
+        ix.lostInQtyBySin[sin] = (ix.lostInQtyBySin[sin] || 0) + claimQty;
+        if (markUp) ix.lostInQtyBySinMark[key] = (ix.lostInQtyBySinMark[key] || 0) + claimQty;
+      } else if (activity === 'IN') {
           ix.inBySinMark[key] = (ix.inBySinMark[key] || 0) + qty;
           ix.inBySin[sin] = (ix.inBySin[sin] || 0) + qty;
           ix.hasInBySin[sin] = true;
           var bNum = parseInt(a.batch, 10);
           if (!isNaN(bNum) && bNum > (ix.maxBatchBySin[sin] || 0)) ix.maxBatchBySin[sin] = bNum;
-        }
       } else if (activity === 'OUT') {
         ix.outBySinMark[key] = (ix.outBySinMark[key] || 0) + qty;
         ix.outBySin[sin] = (ix.outBySin[sin] || 0) + qty;
