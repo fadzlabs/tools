@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F16_20261209_87_KG_CUSTCODE -->
+<!-- CARGO_BUILD_F17_20261209_88_BONGKAR_CEPAT -->
 
 <html lang="id">
 
@@ -513,6 +513,23 @@
       border-color: var(--warn); background: #fffbeb; color: #b45309;
 
     }
+
+
+    .tally-sticky-filters {
+
+      position: sticky; top: 61px; z-index: 28;
+
+      background: var(--bg); padding: 8px 0 3px;
+
+      box-shadow: 0 10px 16px -14px rgba(15,23,42,0.55);
+
+    }
+
+
+    #tallyList .tally-item { padding: 9px 10px; margin-bottom: 7px; }
+    #tallyList .mark-name-lg { font-size: 15px; }
+    #tallyList .mark-sub { margin-top: 2px; }
+    #tallyList .thumb-stepper-row.tally-stepper-row { margin-top: 7px; }
 
 
 
@@ -1650,6 +1667,8 @@
 
 
 
+      <div class="tally-sticky-filters">
+
       <div class="search-scope-row">
 
         <input type="text" id="tallySearch" placeholder="Cari Mark / Client / TN..." oninput="renderTallyList()">
@@ -1681,6 +1700,8 @@
 
 
       <div class="chips" id="checkedSinFilterChips" style="display:none;"></div>
+
+      </div>
 
 
 
@@ -10403,17 +10424,9 @@
 
               ${clientPartai ? `<span>• P: <b>${escapeHtml(clientPartai)}</b></span>` : ''}
 
-            </div>
+              <span class="pill-lama">Lama: <b>${prevSheetQty}</b></span>
 
-            <div class="split-qty-row tally-split-row">
-
-              <div class="tally-split-tags">
-
-                <span class="pill-lama">Lama: <b>${prevSheetQty}</b></span>
-
-                <span class="pill-baru ${draftQty === 0 ? 'zero' : ''}" data-role="baru-pill" style="${draftQty > 0 ? `background:${col.hex};` : ''}">+${draftQty}</span>
-
-              </div>
+              <span class="pill-baru ${draftQty === 0 ? 'zero' : ''}" data-role="baru-pill" style="${draftQty > 0 ? `background:${col.hex};` : ''}">+${draftQty}</span>
 
               <div class="tally-quick-actions">
 
