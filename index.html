@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F14A_20261209_85_LCL_GENERIC -->
+<!-- CARGO_BUILD_F15_20261209_86_DIM_SINCODE -->
 
 <html lang="id">
 
@@ -5033,8 +5033,22 @@
 
   function getDimensionEntry(sinNum, mark) {
     const map = APP_DATA.dimensionMap || {};
-    const key = normalizeSinNum(sinNum) + '||' + String(mark || '').trim().toUpperCase();
-    return map[key] || null;
+    const sin = normalizeSinNum(sinNum);
+    const markUp = String(mark || '').trim().toUpperCase();
+    const key = sin + '||' + markUp;
+    if (map[key]) return map[key];
+    if (!sin || !markUp) return null;
+    const keys = Object.keys(map);
+    let sinOnly = null;
+    let sinOnlyCount = 0;
+    for (let i = 0; i < keys.length; i++) {
+      const p = keys[i].split('||');
+      if (p[0] !== sin) continue;
+      if (p[1] === markUp || (p[1] && (p[1].indexOf(markUp + '/') === 0 || markUp.indexOf(p[1] + '/') === 0))) return map[keys[i]];
+      sinOnly = map[keys[i]];
+      sinOnlyCount++;
+    }
+    return sinOnlyCount === 1 ? sinOnly : null;
   }
 
   function calcOutQueueTotals() {
