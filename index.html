@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F17_20261209_88_BONGKAR_CEPAT -->
+<!-- CARGO_BUILD_F19_20261209_90_SMART_PRIORITY -->
 
 <html lang="id">
 
@@ -519,11 +519,18 @@
 
       position: sticky; top: 61px; z-index: 28;
 
-      background: var(--bg); padding: 8px 0 3px;
+      background: var(--bg); padding: 6px 0 2px;
 
-      box-shadow: 0 10px 16px -14px rgba(15,23,42,0.55);
+      box-shadow: 0 6px 12px -10px rgba(15,23,42,0.35);
 
     }
+
+    .tally-sticky-filters .search-scope-row { margin-bottom: 6px; }
+    .tally-sticky-filters input { min-height: 36px; height: 36px; padding: 6px 10px; font-size: 13px; }
+    .tally-sticky-filters .scope-toggle-btn { height: 36px; min-height: 36px; padding: 0 9px; font-size: 11px; }
+    .tally-sticky-filters .chips { min-height: 26px; margin-bottom: 6px; gap: 5px; scrollbar-width: none; }
+    .tally-sticky-filters .chips::-webkit-scrollbar { display: none; }
+    .tally-sticky-filters .chip { height: 26px; padding: 0 9px; font-size: 11px; }
 
 
     #tallyList .tally-item { padding: 9px 10px; margin-bottom: 7px; }
@@ -1689,11 +1696,11 @@
 
         <div class="chip" data-f="DIFF" onclick="setTallyFilter('DIFF', this)">Selisih</div>
 
-        <div class="chip" data-f="ACTIVE" onclick="setTallyFilter('ACTIVE', this)">Baru (&gt;0)</div>
+        <div class="chip" data-f="ACTIVE" onclick="setTallyFilter('ACTIVE', this)" title="Yang sudah ada tambahan (&gt;0)">Baru</div>
 
         <div class="chip" data-f="KLOP" onclick="setTallyFilter('KLOP', this)">Klop</div>
 
-        <div class="chip active hide-klop-chip" id="chipHideKlop" onclick="toggleHideKlopInTally()">Klop tersembunyi (0)</div>
+        <div class="chip active hide-klop-chip" id="chipHideKlop" onclick="toggleHideKlopInTally()" title="Sembunyikan kartu yang sudah klop dari daftar">Sembunyi (0)</div>
 
       </div>
 
@@ -5848,9 +5855,9 @@
 
     chip.textContent = HIDE_KLOP_IN_TALLY
 
-      ? `Klop tersembunyi (${hiddenCount})`
+      ? `Sembunyi (${hiddenCount})`
 
-      : 'Sembunyikan Klop';
+      : 'Sembunyi Klop';
 
   }
 
@@ -10244,6 +10251,187 @@
 
 
 
+  // ===== Smart Priority (build 90): urutan prediktif + pendinginan sentuhan =====
+
+  let TALLY_TOUCH_LOG = {};
+
+  let TALLY_SORT_FROZEN = {};
+
+  let TALLY_IDLE_TIMER = null;
+
+  let TALLY_LAST_TOUCH_KEY = '';
+
+  const TALLY_FREEZE_MS = 3000;
+
+  const TALLY_HOT_MS = 60000;
+
+
+
+  function noteTallyTouch(key) {
+
+    TALLY_TOUCH_LOG[key] = Date.now();
+
+    TALLY_LAST_TOUCH_KEY = key;
+
+    scheduleTallyResort(TALLY_FREEZE_MS);
+
+  }
+
+
+
+  function scheduleTallyResort(delayMs) {
+
+    if (TALLY_IDLE_TIMER) clearTimeout(TALLY_IDLE_TIMER);
+
+    TALLY_IDLE_TIMER = setTimeout(applyTallyResort, delayMs);
+
+  }
+
+
+
+  function applyTallyResort() {
+
+    TALLY_IDLE_TIMER = null;
+
+    if (ACTIVE_TALLY_POPOVER) { scheduleTallyResort(TALLY_FREEZE_MS); return; }
+
+    const anchorKey = TALLY_LAST_TOUCH_KEY;
+
+    const anchorId = anchorKey ? 'tallyCard_' + encodeURIComponent(anchorKey) : '';
+
+    const anchorCard = anchorId ? document.getElementById(anchorId) : null;
+
+    const anchorTop = anchorCard ? anchorCard.getBoundingClientRect().top : 0;
+
+    const anchorVisible = Boolean(anchorCard) && anchorTop > 0 && anchorTop < window.innerHeight;
+
+    TALLY_SORT_FROZEN = Object.assign({}, TALLY_TOUCH_LOG);
+
+    renderTallyList();
+
+    if (anchorVisible) {
+
+      const moved = document.getElementById(anchorId);
+
+      if (moved) {
+
+        const delta = moved.getBoundingClientRect().top - anchorTop;
+
+        if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+
+      }
+
+    }
+
+    let soonest = 0;
+
+    Object.keys(TALLY_SORT_FROZEN).forEach(k => {
+
+      const exp = TALLY_SORT_FROZEN[k] + TALLY_HOT_MS;
+
+      if (exp > Date.now() && (soonest === 0 || exp < soonest)) soonest = exp;
+
+    });
+
+    if (soonest) scheduleTallyResort(soonest - Date.now() + 50);
+
+  }
+
+
+
+  (function bindTallySmartTouch() {
+
+    function handle(e) {
+
+      const el = e.target;
+
+      const card = el && el.closest ? el.closest('.tally-item') : null;
+
+      if (!card || !card.id || card.id.indexOf('tallyCard_') !== 0) return;
+
+      noteTallyTouch(decodeURIComponent(card.id.slice('tallyCard_'.length)));
+
+    }
+
+    document.addEventListener('pointerdown', handle, true);
+
+    document.addEventListener('keydown', handle, true);
+
+  })();
+
+
+
+  function buildTallySmartMeta(items) {
+
+    const cIdx = ensureCargoIndex();
+
+    const now = Date.now();
+
+    const meta = {};
+
+    items.forEach(item => {
+
+      const key = item.sinNum + '||' + item.mark;
+
+      const draft = DRAFT_COUNTS[key] || { count: 0 };
+
+      const draftQty = Number(draft.count || 0);
+
+      const prevSheet = cIdx.inBySinMark[cargoIdxSinKey(item.sinNum) + '||' + cargoIdxMark(item.mark)] || 0;
+
+      const manifest = Number(item.manifestQty) || 0;
+
+      const st = getMarkStatusInfo(prevSheet, draftQty, manifest);
+
+      const touchTs = TALLY_SORT_FROZEN[key] || 0;
+
+      const hot = touchTs > 0 && (now - touchTs) <= TALLY_HOT_MS;
+
+      let band = 4;
+
+      if (st.statusType === 'DIFF') band = st.currentTotal < manifest ? 1 : 3;
+
+      else if (st.statusType === 'IDLE') band = 2;
+
+      if (hot) band = 0;
+
+      meta[key] = { band: band, hot: touchTs, deficit: manifest - st.currentTotal, excess: st.currentTotal - manifest };
+
+    });
+
+    return meta;
+
+  }
+
+
+
+  function markCompare(a, b) {
+
+    return String(a.mark || '').localeCompare(String(b.mark || ''), 'id', { sensitivity: 'base' });
+
+  }
+
+
+
+  function smartTallyCompare(a, b, meta) {
+
+    const ma = meta[a.sinNum + '||' + a.mark] || { band: 4, hot: 0, deficit: 0, excess: 0 };
+
+    const mb = meta[b.sinNum + '||' + b.mark] || { band: 4, hot: 0, deficit: 0, excess: 0 };
+
+    if (ma.band !== mb.band) return ma.band - mb.band;
+
+    if (ma.band === 0) return (mb.hot - ma.hot) || markCompare(a, b);
+
+    if (ma.band === 1) return (mb.deficit - ma.deficit) || markCompare(a, b);
+
+    if (ma.band === 3) return (ma.excess - mb.excess) || markCompare(a, b);
+
+    return markCompare(a, b);
+
+  }
+
+
   function renderTallyList() {
 
     closeTallyPopover(true);
@@ -10298,7 +10486,9 @@
 
 
 
-    sourceItems.sort((a, b) => String(a.mark || '').localeCompare(String(b.mark || ''), 'id', { sensitivity: 'base' }));
+    const smartMeta = buildTallySmartMeta(sourceItems);
+
+    sourceItems.sort((a, b) => smartTallyCompare(a, b, smartMeta));
 
 
 
