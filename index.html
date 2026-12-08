@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F19_20261209_90_SMART_PRIORITY -->
+<!-- CARGO_BUILD_F20_20261209_91_COUNT_GHOST -->
 
 <html lang="id">
 
@@ -533,7 +533,9 @@
     .tally-sticky-filters .chip { height: 26px; padding: 0 9px; font-size: 11px; }
 
 
-    #tallyList .tally-item { padding: 9px 10px; margin-bottom: 7px; }
+    #tallyList .tally-item { padding: 9px 10px; margin-bottom: 7px; position: relative; }
+    #tallyList .tally-top, #tallyList .thumb-stepper-row { position: relative; z-index: 1; }
+    #tallyList .tally-rise-ghost { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 92px; font-weight: 900; letter-spacing: -4px; color: #0f172a; opacity: .08; pointer-events: none; user-select: none; z-index: 0; }
     #tallyList .mark-name-lg { font-size: 15px; }
     #tallyList .mark-sub { margin-top: 2px; }
     #tallyList .thumb-stepper-row.tally-stepper-row { margin-top: 7px; }
@@ -9529,7 +9531,7 @@
 
       renderWarehouseMap();
 
-      if (navigator.vibrate) navigator.vibrate(18);
+      countTapFeedback();
 
       showToast(`+1 ${item.mark}`);
 
@@ -9551,7 +9553,7 @@
 
       }, false);
 
-      if (navigator.vibrate) navigator.vibrate(18);
+      countTapFeedback();
 
       showToast(`-1 ${item.mark}`);
 
@@ -10213,7 +10215,7 @@
 
     persistDraft();
 
-    if (navigator.vibrate) navigator.vibrate(18);
+    countTapFeedback();
 
     refreshSingleTallyCard(key);
 
@@ -10239,7 +10241,7 @@
 
     el.value = '';
 
-    if (navigator.vibrate) navigator.vibrate(20);
+    countTapFeedback();
 
     refreshSingleTallyCard(key);
 
@@ -10265,6 +10267,14 @@
 
   const TALLY_HOT_MS = 60000;
 
+  let TALLY_RESORT_AT = 0;
+
+  let TALLY_POINTER_DOWN = false;
+
+  let TALLY_LAST_DOWN_TS = 0;
+
+  let TALLY_COUNTDOWN_UI_TIMER = null;
+
 
 
   function noteTallyTouch(key) {
@@ -10283,7 +10293,13 @@
 
     if (TALLY_IDLE_TIMER) clearTimeout(TALLY_IDLE_TIMER);
 
+    TALLY_RESORT_AT = Date.now() + delayMs;
+
     TALLY_IDLE_TIMER = setTimeout(applyTallyResort, delayMs);
+
+    if (!TALLY_COUNTDOWN_UI_TIMER) TALLY_COUNTDOWN_UI_TIMER = setInterval(updateTallyCountdownUI, 250);
+
+    updateTallyCountdownUI();
 
   }
 
@@ -10294,6 +10310,16 @@
     TALLY_IDLE_TIMER = null;
 
     if (ACTIVE_TALLY_POPOVER) { scheduleTallyResort(TALLY_FREEZE_MS); return; }
+
+    const guardNow = Date.now();
+
+    if ((TALLY_POINTER_DOWN && guardNow - TALLY_LAST_DOWN_TS < 5000) || (TALLY_LAST_DOWN_TS && guardNow - TALLY_LAST_DOWN_TS < 250)) {
+
+      scheduleTallyResort(500);
+
+      return;
+
+    }
 
     const anchorKey = TALLY_LAST_TOUCH_KEY;
 
@@ -10335,6 +10361,16 @@
 
     if (soonest) scheduleTallyResort(soonest - Date.now() + 50);
 
+    if (!TALLY_IDLE_TIMER) {
+
+      TALLY_RESORT_AT = 0;
+
+      if (TALLY_COUNTDOWN_UI_TIMER) { clearInterval(TALLY_COUNTDOWN_UI_TIMER); TALLY_COUNTDOWN_UI_TIMER = null; }
+
+      updateTallyCountdownUI();
+
+    }
+
   }
 
 
@@ -10357,7 +10393,53 @@
 
     document.addEventListener('keydown', handle, true);
 
+    document.addEventListener('pointerdown', function () { TALLY_POINTER_DOWN = true; TALLY_LAST_DOWN_TS = Date.now(); }, true);
+
+    document.addEventListener('pointerup', function () { TALLY_POINTER_DOWN = false; }, true);
+
+    document.addEventListener('pointercancel', function () { TALLY_POINTER_DOWN = false; }, true);
+
+    window.addEventListener('blur', function () { TALLY_POINTER_DOWN = false; }, true);
+
   })();
+
+
+
+  function updateTallyCountdownUI() {
+
+    const remaining = TALLY_RESORT_AT ? TALLY_RESORT_AT - Date.now() : 0;
+
+    const key = TALLY_LAST_TOUCH_KEY;
+
+    const card = key ? document.getElementById('tallyCard_' + encodeURIComponent(key)) : null;
+
+    const show = Boolean(card) && remaining > 0 && remaining <= TALLY_FREEZE_MS && !ACTIVE_TALLY_POPOVER;
+
+    document.querySelectorAll('.tally-rise-ghost').forEach(node => {
+
+      if (!show || node.parentElement !== card) node.remove();
+
+    });
+
+    if (!show) return;
+
+    let ghost = card.querySelector('.tally-rise-ghost');
+
+    if (!ghost) {
+
+      ghost = document.createElement('div');
+
+      ghost.className = 'tally-rise-ghost';
+
+      ghost.setAttribute('aria-hidden', 'true');
+
+      card.appendChild(ghost);
+
+    }
+
+    ghost.textContent = String(Math.max(1, Math.ceil(remaining / 1000)));
+
+  }
 
 
 
@@ -10846,11 +10928,63 @@
 
 
 
+  let COUNT_TAP_AUDIO_CTX = null;
+
+
+
+  function countTapFeedback() {
+
+    try {
+
+      if (navigator.vibrate) navigator.vibrate(18);
+
+    } catch (e) {}
+
+    try {
+
+      const AC = window.AudioContext || window.webkitAudioContext;
+
+      if (!AC) return;
+
+      if (!COUNT_TAP_AUDIO_CTX) COUNT_TAP_AUDIO_CTX = new AC();
+
+      const ctx = COUNT_TAP_AUDIO_CTX;
+
+      if (ctx.state === 'suspended') ctx.resume();
+
+      const osc = ctx.createOscillator();
+
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+
+      osc.frequency.value = 980;
+
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+
+      gain.gain.exponentialRampToValueAtTime(0.16, ctx.currentTime + 0.006);
+
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.07);
+
+      osc.connect(gain);
+
+      gain.connect(ctx.destination);
+
+      osc.start();
+
+      osc.stop(ctx.currentTime + 0.09);
+
+    } catch (e) {}
+
+  }
+
+
+
   function stepCount(key, delta) {
 
     appendDraftStep(key, delta, false);
 
-    if (navigator.vibrate) navigator.vibrate(18);
+    countTapFeedback();
 
     refreshSingleTallyCard(key);
 
@@ -10863,6 +10997,8 @@
 
 
   function setDirectCount(key, val) {
+
+    countTapFeedback();
 
     const nextVal = Math.max(0, Number(val) || 0);
 
@@ -11682,7 +11818,7 @@
 
     }
 
-    if (navigator.vibrate) navigator.vibrate(18);
+    countTapFeedback();
 
     refreshSingleOutCard(String(sinNum) + '||' + trk.mark);
 
@@ -11691,6 +11827,8 @@
 
 
   function setDirectOutByMark(sinNum, mark, newVal) {
+
+    countTapFeedback();
 
     const trk = getTrackingItem(sinNum, mark);
 
@@ -13737,7 +13875,6 @@ const KAS_PER_PAGE = 20;
     const balance = Number(card.dataset.balanceQty) || 0;
     if (!sinNum || !mark || balance <= 0) return;
     setDirectOutByMark(sinNum, mark, balance);
-    if (navigator.vibrate) navigator.vibrate(18);
     card.classList.remove('muat-flash');
     void card.offsetWidth;
     card.classList.add('muat-flash');
