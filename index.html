@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F13D_20261207_84_CLAIM_AKT -->
+<!-- CARGO_BUILD_F14A_20261209_85_LCL_GENERIC -->
 
 <html lang="id">
 
@@ -3028,6 +3028,26 @@
 
 <script>
 
+  function lclKey(v) {
+    var s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    var m = s.match(/^([A-Za-z]+)[\s-]*0*(\d+)$/);
+    if (m) {
+      var p = m[1].toUpperCase();
+      return p === 'SIN' ? m[2] : p + '-' + m[2].replace(/^0+/, '');
+    }
+    var d = s.match(/^0*(\d+)$/);
+    return d ? d[1] : s.toUpperCase();
+  }
+
+  function lclLabel(v) {
+    var k = lclKey(v);
+    if (!k) return '';
+    var m = k.match(/^([A-Z]+)-(\d+)$/);
+    if (m) return m[1] + '-' + m[2].padStart(3, '0');
+    return /^\d+$/.test(k) ? 'SIN-' + k.padStart(3, '0') : k;
+  }
+
   (function cargoClientGuard74b() {
     var s = null;
     try { s = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null'); } catch (e) {}
@@ -3921,9 +3941,9 @@
 
   function isSinDoneStatus(sinNum) {
 
-    const clean = String(sinNum || '').replace(/^SIN-0*/i, '');
+    const clean = lclKey(sinNum || '');
 
-    const sinCode = 'SIN-' + clean.padStart(3, '0');
+    const sinCode = lclLabel(clean);
 
     const ov = (APP_DATA.summary && APP_DATA.summary.overview || []).find(o => o.sin === sinCode);
 
@@ -3957,13 +3977,13 @@
 
   function hasPendingInDraftForSin(sinNum) {
 
-    const clean = String(sinNum || '').replace(/^SIN-0*/i, '');
+    const clean = lclKey(sinNum || '');
 
     return Object.keys(DRAFT_COUNTS).some(key => {
 
       const [rawSin] = String(key).split('||');
 
-      const kSin = String(rawSin || '').replace(/^SIN-0*/i, '');
+      const kSin = lclKey(rawSin || '');
 
       if (kSin !== clean) return false;
 
@@ -3989,7 +4009,7 @@
 
         const [rawSin] = String(key).split('||');
 
-        const clean = String(rawSin || '').replace(/^SIN-0*/i, '');
+        const clean = lclKey(rawSin || '');
 
         if (clean) set.add(clean);
 
@@ -4033,9 +4053,9 @@
 
       const [rawSin, mark] = key.split('||');
 
-      const sinNum = String(rawSin || '').replace(/^SIN-0*/i, '');
+      const sinNum = lclKey(rawSin || '');
 
-      const sinCode = 'SIN-' + sinNum.padStart(3, '0');
+      const sinCode = lclLabel(sinNum);
 
       const mdItem = (APP_DATA.master || []).find(m => m.sinNum === sinNum && m.mark === mark)
 
@@ -4203,7 +4223,7 @@
 
         const sinItems = list.filter(x => x.sinNum === sinNum);
 
-        const sinCode = 'SIN-' + sinNum.padStart(3, '0');
+        const sinCode = lclLabel(sinNum);
 
         const sinKoli = sinItems.reduce((s, x) => s + x.draftQty, 0);
 
@@ -4323,7 +4343,7 @@
 
         const sinItems = OUT_QUEUE.filter(x => String(x.sinNum) === sinNum);
 
-        const sinCode = 'SIN-' + sinNum.padStart(3, '0');
+        const sinCode = lclLabel(sinNum);
 
         const sinKoli = sinItems.reduce((s, x) => s + (Number(x.qty) || 0), 0);
 
@@ -4784,11 +4804,11 @@
 
   function getLatestRecordedBatchForSin(sinNum) {
 
-    const cleanSin = String(sinNum || '').replace(/^SIN-0*/i, '');
+    const cleanSin = lclKey(sinNum || '');
 
     const inActs = (APP_DATA.activities || []).filter(
 
-      a => String(a.sin).replace(/^SIN-0*/i, '') === cleanSin && a.activity === 'IN'
+      a => lclKey(a.sin) === cleanSin && a.activity === 'IN'
 
     );
 
@@ -4810,7 +4830,7 @@
 
   function getAutoBatchForSin(sinNum) {
 
-    const cleanSin = String(sinNum || '').replace(/^SIN-0*/i, '');
+    const cleanSin = lclKey(sinNum || '');
 
     if (SIN_BATCH_OVERRIDE[cleanSin]) return String(SIN_BATCH_OVERRIDE[cleanSin]);
 
@@ -4818,7 +4838,7 @@
 
     const hasIn = (APP_DATA.activities || []).some(
 
-      a => String(a.sin).replace(/^SIN-0*/i, '') === cleanSin && a.activity === 'IN'
+      a => lclKey(a.sin) === cleanSin && a.activity === 'IN'
 
     );
 
@@ -4830,7 +4850,7 @@
 
   function normalizeSinNum(value) {
 
-    return String(value || '').trim().replace(/^SIN[\s-]*0*/i, '');
+    return lclKey(value);
 
   }
 
@@ -4964,7 +4984,7 @@
 
   function getClientSinPartai(sinNum, mark) {
 
-    const cleanSin = String(sinNum || '').replace(/^SIN-0*/i, '');
+    const cleanSin = lclKey(sinNum || '');
 
     const markUp = String(mark || '').toUpperCase();
 
@@ -5209,7 +5229,7 @@
       const src = dim.incomplete ? 'Master (sebagian)' : escapeHtml(dim.sumber || '-');
       const canDelete = String(dim.sumber || '') !== 'Master Data';
       return `<tr>
-        <td>${escapeHtml('SIN-' + String(r.sinNum).padStart(3, '0'))}</td>
+        <td>${escapeHtml(lclLabel(r.sinNum))}</td>
         <td>${escapeHtml(r.mark)}<div style="font-size:10px; color:var(--muted);">${src}</div></td>
         <td>${cbm > 0 ? fmtDimNum(cbm, 3) : '-'}</td>
         <td>${kg > 0 ? fmtDimNum(kg, 2) : '-'}</td>
@@ -5229,7 +5249,7 @@
   }
 
   function deleteDimensionEntry(sinNum, mark) {
-    const label = 'SIN-' + String(sinNum).padStart(3, '0') + ' • ' + mark;
+    const label = lclLabel(sinNum) + ' • ' + mark;
     if (!confirm('Hapus dimensi ' + label + '?')) return;
     google.script.run
       .withSuccessHandler(res => {
@@ -5258,7 +5278,7 @@
     const body = document.getElementById('dimPromptBody');
     body.innerHTML = unique.map((it, idx) => `
       <div style="border:1px solid var(--line); border-radius:8px; padding:8px;">
-        <div style="font-size:12.5px; font-weight:700; margin-bottom:4px;">SIN-${String(normalizeSinNum(it.sin)).padStart(3, '0')} • ${escapeHtml(it.mark)} <span style="color:var(--muted); font-weight:600;">(${Number(it.actualQty) || 0} koli)</span></div>
+        <div style="font-size:12.5px; font-weight:700; margin-bottom:4px;">${lclLabel(it.sin)} • ${escapeHtml(it.mark)} <span style="color:var(--muted); font-weight:600;">(${Number(it.actualQty) || 0} koli)</span></div>
         <div style="display:flex; gap:6px;">
           <input type="number" step="0.001" min="0" data-dim-cbm="${idx}" placeholder="CBM / koli" style="flex:1; min-height:34px;">
           <input type="number" step="0.01" min="0" data-dim-kg="${idx}" placeholder="Kg / koli" style="flex:1; min-height:34px;">
@@ -5383,7 +5403,7 @@
 
   function getQueuedOutQty(sinNum, mark) {
 
-    const cleanSin = String(sinNum || '').replace(/^SIN-0*/i, '');
+    const cleanSin = lclKey(sinNum || '');
 
     return OUT_QUEUE
 
@@ -5459,7 +5479,7 @@
 
     renderTallyList();
 
-    showToast(`Fokus SIN-${target.padStart(3, '0')}`);
+    showToast(`Fokus ${lclLabel(target)}`);
 
   }
 
@@ -5481,7 +5501,7 @@
 
     grid.innerHTML = selectable.map(num => {
 
-      const code = 'SIN-' + String(num).padStart(3, '0');
+      const code = lclLabel(num);
 
       const isLocked = hasPendingInDraftForSin(num);
 
@@ -5565,19 +5585,19 @@
 
 
 
-    const codeList = missingSins.map(n => 'SIN-' + n.padStart(3, '0')).join(', ');
+    const codeList = missingSins.map(n => lclLabel(n)).join(', ');
 
     lbl.textContent = missingSins.length > 1
 
       ? `Isi TN (${codeList})`
 
-      : `Isi TN (${'SIN-' + missingSins[0].padStart(3, '0')})`;
+      : `Isi TN (${lclLabel(missingSins[0])})`;
 
 
 
     chipsEl.innerHTML = missingSins.map(n => {
 
-      const code = 'SIN-' + n.padStart(3, '0');
+      const code = lclLabel(n);
 
       const isSel = n === TARGET_MISSING_TN_SIN;
 
@@ -5677,7 +5697,7 @@
 
       renderSinChecklistGrid();
 
-      return showToast(`SIN-${sinNum.padStart(3, '0')} punya antrean IN, buang/simpan dulu`);
+      return showToast(`${lclLabel(sinNum)} punya antrean IN, buang/simpan dulu`);
 
     }
 
@@ -5739,7 +5759,7 @@
 
   function syncBatchForSin(sinNum) {
 
-    const clean = String(sinNum || '').replace(/^SIN-0*/i, '');
+    const clean = lclKey(sinNum || '');
 
     if (!clean) return;
 
@@ -6274,7 +6294,7 @@
 
   function toggleSinFilterValue(sinNum) {
 
-    const n = String(sinNum || '').replace(/^SIN-0*/i, '').trim();
+    const n = lclKey(sinNum || '').trim();
 
     if (!n) return;
 
@@ -6694,12 +6714,12 @@
   }
 
   function getSinDisplayRincian(value) {
-    const n = String(value || '').replace(/^SIN-0*/i, '').trim();
-    return n ? 'SIN-' + n.padStart(3, '0') : '';
+    const n = lclKey(value || '').trim();
+    return n ? lclLabel(n) : '';
   }
 
   function getSinColoredHtml(value, fallback) {
-    const n = String(value || '').replace(/^SIN-0*/i, '').trim();
+    const n = lclKey(value || '').trim();
     if (!n) return fallback || '-';
     return `<span style="color:${getSinColor(n).hex}; font-weight:700;">${escapeHtml(getSinDisplayRincian(n))}</span>`;
   }
@@ -6726,7 +6746,7 @@
       } else {
         r.inQty += q;
       }
-      const sinNum = String(a.sin || '').replace(/^SIN-0*/i, '').trim();
+      const sinNum = lclKey(a.sin || '').trim();
       if (sinNum) r.sins[sinNum] = true;
       const tn = getActivityTn(a);
       if (tn) r.tns[tn] = true;
@@ -6739,7 +6759,7 @@
         r = map[key] = { key, mark: String(d.mark || '').trim(), inQty: 0, outQty: 0, podRows: 0, podKoli: 0, sins: {}, tns: {}, lastRow: 0, lastDate: '' };
         map[key] = r;
       }
-      const sinNum = String(d.sinNum || '').replace(/^SIN-0*/i, '').trim();
+      const sinNum = lclKey(d.sinNum || '').trim();
       if (sinNum) r.sins[sinNum] = true;
       if (d.tn) r.tns[String(d.tn).trim()] = true;
       if (r.lastRow === 0 && !r.lastDate) {
@@ -6808,7 +6828,7 @@
       const rows = g.rows.filter(a => {
         const markKey = getMarkKeyRincian(a.client);
         return (!key || allowedMarks.has(markKey) || markKey === key) &&
-          (sins.length === 0 || sins.indexOf(String(a.sin || '').replace(/^SIN-0*/i, '').trim()) !== -1);
+          (sins.length === 0 || sins.indexOf(lclKey(a.sin || '').trim()) !== -1);
       });
       if (rows.length === 0) return null;
       const g2 = Object.assign({}, g, { rows, total: 0, podRows: 0, podKoli: 0 });
@@ -7127,7 +7147,7 @@
           const mk = getMarkKeyRincian(a.client);
           if (!(allowedMarks.has(mk) || mk === clientKey)) return false;
         }
-        if (sins.length && sins.indexOf(String(a.sin || '').replace(/^SIN-0*/i, '').trim()) === -1) return false;
+        if (sins.length && sins.indexOf(lclKey(a.sin || '').trim()) === -1) return false;
         return true;
       });
   }
@@ -7269,13 +7289,13 @@
     if (!el) return;
     const k = getMarkKeyRincian(el.dataset.mark);
     if (!k) return;
-    const sin = String(el.dataset.sin || '').replace(/^SIN-0*/i, '').trim();
+    const sin = lclKey(el.dataset.sin || '').trim();
     RINCIAN_STACK.push({ type: 'mark', key: k, sin: sin || null });
     renderRincianOverlay();
   }
 
   function openSinDetail(sinNum) {
-    const n = String(sinNum || '').replace(/^SIN-0*/i, '').trim();
+    const n = lclKey(sinNum || '').trim();
     if (!n) return;
     const clientFilter = String(getGlobalClientFilter() || '').trim();
     RINCIAN_STACK = [{ type: 'sin', key: n, title: getSinDisplayRincian(n) + (clientFilter ? ' • ' + clientFilter : ''), client: clientFilter || null }];
@@ -7349,13 +7369,13 @@
   }
 
   function buildMarkDetailHtml(key, sinFilter) {
-    const sinNorm = String(sinFilter || '').replace(/^SIN-0*/i, '').trim();
-    const acts = (APP_DATA.activities || []).filter(a => getMarkKeyRincian(a.client) === key && (!sinNorm || String(a.sin || '').replace(/^SIN-0*/i, '').trim() === sinNorm));
-    const details = (APP_DATA.masterMarkDetails || []).filter(d => getMarkKeyRincian(d.mark) === key && (!sinNorm || String(d.sinNum || '').replace(/^SIN-0*/i, '').trim() === sinNorm));
+    const sinNorm = lclKey(sinFilter || '').trim();
+    const acts = (APP_DATA.activities || []).filter(a => getMarkKeyRincian(a.client) === key && (!sinNorm || lclKey(a.sin || '').trim() === sinNorm));
+    const details = (APP_DATA.masterMarkDetails || []).filter(d => getMarkKeyRincian(d.mark) === key && (!sinNorm || lclKey(d.sinNum || '').trim() === sinNorm));
     const markName = (details[0] && details[0].mark) || (acts[0] && acts[0].client) || key;
     const sins = {};
-    details.forEach(d => { const n = String(d.sinNum || '').replace(/^SIN-0*/i, '').trim(); if (n) sins[n] = true; });
-    acts.forEach(a => { const n = String(a.sin || '').replace(/^SIN-0*/i, '').trim(); if (n) sins[n] = true; });
+    details.forEach(d => { const n = lclKey(d.sinNum || '').trim(); if (n) sins[n] = true; });
+    acts.forEach(a => { const n = lclKey(a.sin || '').trim(); if (n) sins[n] = true; });
     const sinTxtHtml = Object.keys(sins).sort().map(n => getSinColoredHtml(n)).filter(Boolean).join(', ');
     const tns = {};
     acts.forEach(a => { const t = getActivityTn(a); if (t) tns[t] = true; });
@@ -7425,7 +7445,7 @@
     const cf = String(clientFilter || '').trim().toUpperCase();
     const masterRows = (APP_DATA.master || []).filter(m => String(m.sinNum || '').trim() === sinNum && (!cf || String(m.client || '').toUpperCase() === cf));
     const allowedMarks = new Set(masterRows.map(m => String(m.mark || '').toUpperCase()));
-    const acts = (APP_DATA.activities || []).filter(a => String(a.sin || '').replace(/^SIN-0*/i, '').trim() === sinNum && (!cf || allowedMarks.has(String(a.client || '').toUpperCase())));
+    const acts = (APP_DATA.activities || []).filter(a => lclKey(a.sin || '').trim() === sinNum && (!cf || allowedMarks.has(String(a.client || '').toUpperCase())));
     const marks = {};
     acts.forEach(a => { if (a.client) marks[String(a.client).trim()] = true; });
     masterRows.forEach(m => { if (m.mark) marks[String(m.mark).trim()] = true; });
@@ -7686,7 +7706,7 @@
 
     const rows = sinNums.filter(n => sinFilters.length === 0 || sinFilters.indexOf(n) !== -1).map(sinNum => {
 
-      const sinCode = 'SIN-' + sinNum.padStart(3, '0');
+      const sinCode = lclLabel(sinNum);
 
       const masterRows = (APP_DATA.master || []).filter(m =>
 
@@ -7706,7 +7726,7 @@
 
       const sinActs = (APP_DATA.activities || []).filter(a => {
 
-        if (String(a.sin || '').replace(/^SIN-0*/i, '') !== sinNum) return false;
+        if (lclKey(a.sin || '') !== sinNum) return false;
 
         if (!clientFilter) return true;
 
@@ -8024,13 +8044,13 @@
 
       const cardsData = activeSinNums.map(sinNum => {
 
-        const sinCode = 'SIN-' + sinNum.padStart(3, '0');
+        const sinCode = lclLabel(sinNum);
 
         const col = getSinColor(sinNum);
 
         const tn = getAutoTnForSin(sinNum) || '-';
 
-        const sinActs = inActs.filter(a => String(a.sin || '').replace(/^SIN-0*/i, '') === sinNum);
+        const sinActs = inActs.filter(a => lclKey(a.sin || '') === sinNum);
 
         if (clientFilter && sinActs.length === 0) return null;
 
@@ -8134,7 +8154,7 @@
 
       enqueueOutItem({
 
-        sinNum: String(sinNum), sinCode: md.sin || ('SIN-' + String(sinNum).padStart(3, '0')),
+        sinNum: String(sinNum), sinCode: md.sin || (lclLabel(sinNum)),
 
         mark: md.mark, qty: avail, maxStock: md.balanceQty,
 
@@ -8234,7 +8254,7 @@
 
       const activeSins = getActiveCheckedSinNums();
 
-      const sinLabel = activeSins.map(n => 'SIN-' + n.padStart(3, '0')).join(', ');
+      const sinLabel = activeSins.map(n => lclLabel(n)).join(', ');
 
       const dateVal = document.getElementById('tallyDate').value || todayStr();
 
@@ -8248,11 +8268,11 @@
 
       const primarySin = getPrimarySelectedSinNum();
 
-      const sinCode = 'SIN-' + primarySin.padStart(3, '0');
+      const sinCode = lclLabel(primarySin);
 
       const inActs = (APP_DATA.activities || []).filter(
 
-        a => String(a.sin).replace(/^SIN-0*/i, '') === primarySin && a.activity === 'IN'
+        a => lclKey(a.sin) === primarySin && a.activity === 'IN'
 
       );
 
@@ -8390,7 +8410,7 @@
 
       const sinNum = normalizeSinNum(e.sinNum);
 
-      const sinShort = 'SIN ' + (Number(sinNum) || sinNum);
+      const sinShort = /^\d+$/.test(String(sinNum)) ? 'SIN ' + (Number(sinNum) || sinNum) : lclLabel(sinNum);
 
       const partaiVal = String(e.partai || '').trim() || '-';
 
@@ -8576,7 +8596,7 @@
 
 
 
-      const batchSummary = activeSins.map(n => `SIN-${n.padStart(3, '0')}: B${getLatestRecordedBatchForSin(n)}`).join(', ');
+      const batchSummary = activeSins.map(n => `${lclLabel(n)}: B${getLatestRecordedBatchForSin(n)}`).join(', ');
 
       return formatGroupedReport('*UPDATE BONGKAR*', `Tanggal: ${fmtDateFull(date)} | ${batchSummary}`, entries, 'Bongkar');
 
@@ -8590,7 +8610,7 @@
 
     const rows = (APP_DATA.activities || []).filter(
 
-      a => String(a.sin).replace(/^SIN-0*/i, '') === primarySin && a.activity === 'IN' && (a.date || '-') === dt && String(a.batch || '1') === String(bNum)
+      a => lclKey(a.sin) === primarySin && a.activity === 'IN' && (a.date || '-') === dt && String(a.batch || '1') === String(bNum)
 
     );
 
@@ -8748,7 +8768,7 @@
 
       const entries = rows.map(r => {
 
-        const sNumSin = String(r.sin || '').replace(/^SIN-0*/i, '');
+        const sNumSin = lclKey(r.sin || '');
 
         const md = (APP_DATA.masterMarkDetails || []).find(d => d.sinNum === sNumSin && d.mark.toUpperCase() === r.client.toUpperCase());
 
@@ -8786,7 +8806,7 @@
 
     const entries = rows.map(r => {
 
-      const sNumSin = String(r.sin || '').replace(/^SIN-0*/i, '');
+      const sNumSin = lclKey(r.sin || '');
 
       const sKirim = extractOutSessionNum(r);
 
@@ -8989,7 +9009,7 @@
         isKlop: man > 0 && prevQty === man
       });
     });
-    const batchSummary = (sinList || []).map(n => `SIN-${n.padStart(3, '0')}: B${getLatestRecordedBatchForSin(n)}`).join(', ');
+    const batchSummary = (sinList || []).map(n => `${lclLabel(n)}: B${getLatestRecordedBatchForSin(n)}`).join(', ');
     const sub = `Tanggal: ${fmtDateFull(date)} | ${batchSummary}${cf ? ' | Client: ' + clientFilter : ''}`;
     return formatGroupedReport('*UPDATE BONGKAR*', sub, entries, 'Bongkar');
   }
@@ -9075,7 +9095,7 @@
 
 
 
-      const sinNum = String(item.sin || '').replace(/^SIN-0*/i, '');
+      const sinNum = lclKey(item.sin || '');
 
       const col = getSinColor(sinNum);
 
@@ -9447,7 +9467,7 @@
 
 
 
-    const sinNum = String(item.sin || '').replace(/^SIN-0*/i, '');
+    const sinNum = lclKey(item.sin || '');
 
     const meta = findAutoMetaForMark(sinNum, item.mark);
 
@@ -9505,7 +9525,7 @@
 
     if (!item) return;
 
-    const sinNum = String(item.sin || '').replace(/^SIN-0*/i, '');
+    const sinNum = lclKey(item.sin || '');
 
     const meta = findAutoMetaForMark(sinNum, item.mark);
 
@@ -9555,7 +9575,7 @@
 
     const sinNum = getPrimarySelectedSinNum();
 
-    document.getElementById('spotAddSin').value = sinNum ? ('SIN-' + sinNum.padStart(3, '0')) : '';
+    document.getElementById('spotAddSin').value = sinNum ? (lclLabel(sinNum)) : '';
 
     document.getElementById('spotAddPartai').value = '';
 
@@ -9633,7 +9653,7 @@
 
     available.forEach(num => {
 
-      const code = 'SIN-' + String(num).padStart(3, '0');
+      const code = lclLabel(num);
 
       const tn = getAutoTnForSin(num);
 
@@ -9745,7 +9765,7 @@
 
     activeSins.forEach(num => {
 
-      const code = 'SIN-' + num.padStart(3, '0');
+      const code = lclLabel(num);
 
       const col = getSinColor(num);
 
@@ -9805,7 +9825,7 @@
 
     const [rawSin] = String(key).split('||');
 
-    const sNum = String(rawSin || '').replace(/^SIN-0*/i, '');
+    const sNum = lclKey(rawSin || '');
 
     if (sNum) {
 
@@ -10021,7 +10041,7 @@
 
     const sinTitle = activeSins.length > 0
 
-      ? activeSins.map(n => 'SIN-' + n.padStart(3, '0')).join(' + ')
+      ? activeSins.map(n => lclLabel(n)).join(' + ')
 
       : 'SIN';
 
@@ -10033,7 +10053,7 @@
 
         const t = getAutoTnForSin(n);
 
-        return `SIN-${n.padStart(3, '0')}: ${t || '-'}`;
+        return `${lclLabel(n)}: ${t || '-'}`;
 
       })
 
@@ -10137,7 +10157,7 @@
 
     const [rawSin] = String(key).split('||');
 
-    const sNum = String(rawSin || '').replace(/^SIN-0*/i, '');
+    const sNum = lclKey(rawSin || '');
 
     if (sNum) {
 
@@ -10259,7 +10279,7 @@
 
       const itemSinNum = item.sinNum;
 
-      const itemSinCode = item.sinCode || ('SIN-' + itemSinNum.padStart(3, '0'));
+      const itemSinCode = item.sinCode || (lclLabel(itemSinNum));
 
       const col = getSinColor(itemSinNum);
 
@@ -10493,11 +10513,11 @@
 
     const html = listSins.map(sinNum => {
 
-      const sinCode = 'SIN-' + String(sinNum).padStart(3, '0');
+      const sinCode = lclLabel(sinNum);
 
       const col = getSinColor(sinNum);
 
-      const sinActs = allIn.filter(a => String(a.sin).replace(/^SIN-0*/i, '') === sinNum);
+      const sinActs = allIn.filter(a => lclKey(a.sin) === sinNum);
 
       if (sinActs.length === 0) {
 
@@ -10637,7 +10657,7 @@
 
     const [rawSin] = String(key).split('||');
 
-    const sNum = String(rawSin || '').replace(/^SIN-0*/i, '');
+    const sNum = lclKey(rawSin || '');
 
     if (sNum) {
 
@@ -10673,7 +10693,7 @@
 
     const [rawSin] = String(key).split('||');
 
-    const sNum = String(rawSin || '').replace(/^SIN-0*/i, '');
+    const sNum = lclKey(rawSin || '');
 
     if (sNum) {
 
@@ -10721,7 +10741,7 @@
 
 
 
-    CUSTOM_MARKS.push({ sinCode: 'SIN-' + sinNum.padStart(3, '0'), sinNum, client, mark: name, manifestQty: man });
+    CUSTOM_MARKS.push({ sinCode: lclLabel(sinNum), sinNum, client, mark: name, manifestQty: man });
 
     DRAFT_COUNTS[sinNum + '||' + name] = { count: 1, steps: [{ type: 'STEP', val: 1 }], note: '' };
 
@@ -10783,7 +10803,7 @@
 
       const [rawSin, mark] = key.split('||');
 
-      const itemSin = String(rawSin || '').replace(/^SIN-0*/i, '');
+      const itemSin = lclKey(rawSin || '');
 
       if (!targetSet.has(itemSin)) return;
 
@@ -10923,7 +10943,7 @@
 
           const [rawSin] = k.split('||');
 
-          const itemSin = String(rawSin || '').replace(/^SIN-0*/i, '');
+          const itemSin = lclKey(rawSin || '');
 
           if (targetSet.has(itemSin)) delete DRAFT_COUNTS[k];
 
@@ -11111,7 +11131,7 @@
 
       const customId = 'outCardCustom_' + idx;
 
-      const sinCode = t.sin || ('SIN-' + String(t.sinNum).padStart(3, '0'));
+      const sinCode = t.sin || (lclLabel(t.sinNum));
 
       const qObj = getOutQueueItemByKey(key);
 
@@ -11429,7 +11449,7 @@
 
       enqueueOutItem({
 
-        sinNum: String(sinNum), sinCode: trk.sin || ('SIN-' + String(sinNum).padStart(3, '0')),
+        sinNum: String(sinNum), sinCode: trk.sin || (lclLabel(sinNum)),
 
         mark: trk.mark, qty: actualDelta, maxStock: trk.balanceQty,
 
@@ -11491,7 +11511,7 @@
 
       OUT_QUEUE.push({
 
-        sinNum: String(sinNum), sinCode: trk.sin || ('SIN-' + String(sinNum).padStart(3, '0')),
+        sinNum: String(sinNum), sinCode: trk.sin || (lclLabel(sinNum)),
 
         mark: trk.mark, qty: capped, maxStock: trk.balanceQty,
 
@@ -11918,7 +11938,7 @@
 
         <td><b>#${extractOutSessionNum(o)}</b></td>
 
-        <td>SIN-${String(o.sin).replace(/^SIN-0*/i, '').padStart(3,'0')}</td>
+        <td>${lclLabel(o.sin)}</td>
 
         <td><b>${escapeHtml(o.client)}</b></td>
 
@@ -12295,7 +12315,7 @@ const KAS_PER_PAGE = 20;
   }
 
   function claimLostInQtyForSin(sinNum) {
-    const key = String(sinNum == null ? '' : sinNum).replace(/^SIN[\s-]*/i, '').replace(/^0+/, '').trim();
+    const key = lclKey(sinNum == null ? '' : sinNum);
     if (!key) return 0;
     try {
       if (typeof ensureCargoIndex === 'function') {
@@ -12308,7 +12328,7 @@ const KAS_PER_PAGE = 20;
   }
 
   function followUpCoveredByClaim(f) {
-    const key = String((f && f.sin) || '').replace(/^SIN[\s-]*/i, '').replace(/^0+/, '').trim();
+    const key = lclKey((f && f.sin) || '');
     if (!key) return false;
     try {
       const ix = ensureCargoIndex();
@@ -12316,7 +12336,7 @@ const KAS_PER_PAGE = 20;
       if (claim <= 0) return false;
       let man = 0;
       (APP_DATA.master || []).forEach(m => {
-        const mk = String(m.sinNum == null ? '' : m.sinNum).replace(/^SIN[\s-]*/i, '').replace(/^0+/, '').trim();
+        const mk = lclKey(m.sinNum == null ? '' : m.sinNum);
         if (mk === key) man += Number(m.manifestQty) || 0;
       });
       if (man <= 0) return false;
@@ -12366,12 +12386,12 @@ const KAS_PER_PAGE = 20;
   }
 
   function normalizeSinNumForAi(value) {
-    return String(value == null ? '' : value).replace(/^SIN-0*/i, '').trim();
+    return lclKey(value).trim();
   }
 
   function formatSinCodeForAi(value) {
     const n = normalizeSinNumForAi(value);
-    return n ? 'SIN-' + n.padStart(3, '0') : '';
+    return n ? lclLabel(n) : '';
   }
 
   function generateRequestId(prefix) {
@@ -13055,7 +13075,7 @@ const KAS_PER_PAGE = 20;
 
 
 
-      const sinNum = String(item.sin || '').replace(/^SIN-0*/i, '');
+      const sinNum = lclKey(item.sin || '');
 
       const col = getSinColor(sinNum);
 
@@ -13394,7 +13414,7 @@ const KAS_PER_PAGE = 20;
   function quickOutFromMap(idx) {
     const item = APP_DATA.floorplan[idx];
     if (!item) return;
-    const sinNum = String(item.sin || '').replace(/^SIN-0*/i, '');
+    const sinNum = lclKey(item.sin || '');
     const meta = findAutoMetaForMark(sinNum, item.mark);
     const draftQty = (DRAFT_COUNTS[sinNum + '||' + item.mark] && Number(DRAFT_COUNTS[sinNum + '||' + item.mark].count)) || 0;
     const totalStock = (Number(item.qty) || 0) + draftQty;
@@ -13415,7 +13435,7 @@ const KAS_PER_PAGE = 20;
     const body = document.getElementById('spotPopupBody');
     const title = document.getElementById('spotPopupTitle');
     if (!item || !body) { closeSpotPopup(); return; }
-    const sinNum = String(item.sin || '').replace(/^SIN-0*/i, '');
+    const sinNum = lclKey(item.sin || '');
     const col = getSinColor(sinNum);
     const meta = findAutoMetaForMark(sinNum, item.mark);
     const queuedOut = getQueuedOutQty(sinNum, item.mark);
@@ -13518,11 +13538,11 @@ const KAS_PER_PAGE = 20;
   var CARGO_IDX_SRC = null;
 
   function cargoIdxSin(v) {
-    return String(v || '').trim().replace(/^SIN[\s-]*0*/i, '');
+    return lclKey(v);
   }
 
   function cargoIdxSinKey(v) {
-    return String(v || '').trim().replace(/^SIN[\s-]*/i, '').replace(/^0+/, '');
+    return lclKey(v || '');
   }
 
   function cargoIdxMark(v) {
@@ -13796,7 +13816,7 @@ const KAS_PER_PAGE = 20;
     var rows = sinNums.filter(function (n) {
       return sinFilters.length === 0 || sinFilters.indexOf(n) !== -1;
     }).map(function (sinNum) {
-      var sinCode = 'SIN-' + sinNum.padStart(3, '0');
+      var sinCode = lclLabel(sinNum);
       var masterRows = (APP_DATA.master || []).filter(function (m) {
         return m.sinNum === sinNum && (!clientFilter || String(m.client || '').toUpperCase() === cf);
       });
@@ -14168,7 +14188,7 @@ const KAS_PER_PAGE = 20;
   };
 
   window.buildMarkDetailHtml = function (key, sinFilter) {
-    var sinNorm = String(sinFilter || '').replace(/^SIN-0*/i, '').trim();
+    var sinNorm = lclKey(sinFilter || '').trim();
     var sinKeyNorm = sinNorm ? cargoIdxSinKey(sinNorm) : '';
     var acts = (APP_DATA.activities || []).filter(function (a) { return getMarkKeyRincian(a.client) === key && (!sinKeyNorm || cargoIdxSinKey(a.sin) === sinKeyNorm); });
     var details = (APP_DATA.masterMarkDetails || []).filter(function (d) { return getMarkKeyRincian(d.mark) === key && (!sinKeyNorm || cargoIdxSinKey(d.sinNum) === sinKeyNorm); });
@@ -14430,7 +14450,7 @@ const KAS_PER_PAGE = 20;
     if (window.__cargoGlobalFilterInit) return;
     window.__cargoGlobalFilterInit = true;
 
-    function normSin(v) { return String(v || '').replace(/^SIN[\s-]*0*/i, '').trim(); }
+    function normSin(v) { return lclKey(v); }
     function getNoMarkSinSummaries(ctx) {
       var map = {}, order = [];
       (APP_DATA.activities || []).forEach(function (a) {
@@ -14463,7 +14483,7 @@ const KAS_PER_PAGE = 20;
           q = bySin[k] || 0;
         }
         if (q <= 0) return;
-        if (ctx && ctx.active && !sinOk(ctx, 'SIN-' + k)) return;
+        if (ctx && ctx.active && !sinOk(ctx, k)) return;
         out.push({ sinNum: String(k), koli: q });
       });
       return out.sort(function (a, b) { return (b.koli - a.koli) || a.sinNum.localeCompare(b.sinNum); });
@@ -14742,7 +14762,7 @@ const KAS_PER_PAGE = 20;
         getNoMarkSinSummaries(ctx).forEach(function (x) {
           html += '<div class="tally-item" style="margin-bottom:7px;">' +
             '<div style="display:flex; justify-content:space-between;">' +
-              '<b>SIN-' + escapeHtml(x.sinNum.padStart(3, '0')) + '</b>' +
+              '<b>' + escapeHtml(lclLabel(x.sinNum)) + '</b>' +
               '<span class="badge badge-kurang">Tanpa Mark</span>' +
             '</div>' +
             '<div style="font-size:12px; color:var(--muted); margin-top:3px;">' + x.rows + ' baris tanpa mark &bull; ' + x.koli + ' koli. Isi mark di sheet Activity Entri.</div>' +
@@ -14751,7 +14771,7 @@ const KAS_PER_PAGE = 20;
         getLostSinSummaries(ctx).forEach(function (x) {
           html += '<div class="tally-item" style="margin-bottom:7px;">' +
             '<div style="display:flex; justify-content:space-between;">' +
-              '<b>SIN-' + escapeHtml(x.sinNum.padStart(3, '0')) + '</b>' +
+              '<b>' + escapeHtml(lclLabel(x.sinNum)) + '</b>' +
               '<span class="badge badge-done-hilang">Hilang</span>' +
             '</div>' +
             '<div style="font-size:12px; color:var(--muted); margin-top:3px;">' + x.koli + ' koli tidak diterima. Cek POD & klaim ke ekspedisi.</div>' +
@@ -14778,7 +14798,7 @@ const KAS_PER_PAGE = 20;
         });
         var cardsData = activeSinNums.map(function (sinNum) {
           var keySin = normSin(sinNum);
-          var sinCode = 'SIN-' + keySin.padStart(3, '0');
+          var sinCode = lclLabel(keySin);
           var col = getSinColor(keySin);
           var tn = getAutoTnForSin(keySin) || '-';
           var sinActs = inActs.filter(function (a) { return normSin(a.sin) === keySin; });
