@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F21_20261209_92_KLOP_SCROLL -->
+<!-- CARGO_BUILD_F22_20261210_93_QUEUE_CONFIRM -->
 
 <html lang="id">
 
@@ -2319,14 +2319,6 @@
 
       </div>
 
-      <button type="button" class="btn btn-outline btn-sm" style="background:rgba(255,255,255,0.14); color:#fff; border:none;" onclick="onFloatingDiscardAction()" title="Buang Antrean">
-
-        <svg class="ico" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
-
-      </button>
-
-      <button type="button" class="btn btn-ok btn-sm" id="floatBarBtn" onclick="onFloatingSaveAction()">Simpan</button>
-
     </div>
 
   </div>
@@ -2770,9 +2762,39 @@
 
       <div style="display:flex; justify-content:space-between; gap:8px; margin-top:12px;">
 
-        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalQueueSheet'); onFloatingDiscardAction();">Buang</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="confirmQueueSheetAction('discard')">Buang</button>
 
-        <button type="button" class="btn btn-ok btn-sm" onclick="closeModal('modalQueueSheet'); onFloatingSaveAction();">Simpan ke Sheet</button>
+        <button type="button" class="btn btn-ok btn-sm" onclick="confirmQueueSheetAction('save')">Simpan ke Sheet</button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- MODAL KONFIRMASI -->
+
+  <div class="modal-backdrop" id="modalConfirm" style="z-index:70;" onclick="if(event.target===this) closeConfirmPopup()">
+
+    <div class="modal-card" style="max-width:320px; text-align:center; padding:22px 18px 18px;">
+
+      <div id="confirmPopupIconWrap" style="width:46px; height:46px; border-radius:50%; margin:0 auto 10px; display:flex; align-items:center; justify-content:center; background:var(--over-bg); color:var(--over);">
+
+        <svg class="ico" viewBox="0 0 24 24" style="width:22px; height:22px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+
+      </div>
+
+      <div id="confirmPopupTitle" style="font-size:15px; font-weight:800;">Konfirmasi</div>
+
+      <div id="confirmPopupMsg" style="font-size:12.5px; color:var(--muted); margin:6px 0 16px; line-height:1.5;"></div>
+
+      <div style="display:flex; gap:8px;">
+
+        <button type="button" class="btn btn-outline btn-sm" style="flex:1;" onclick="closeConfirmPopup()">Batal</button>
+
+        <button type="button" class="btn btn-danger btn-sm" style="flex:1;" id="confirmPopupOk" onclick="acceptConfirmPopup()">Ya</button>
 
       </div>
 
@@ -4165,8 +4187,6 @@
 
     const det = document.getElementById('floatBarDetail');
 
-    const btn = document.getElementById('floatBarBtn');
-
 
 
     if (ACTIVE_TAB === 'bongkar' && inCount > 0) {
@@ -4176,10 +4196,6 @@
       lbl.textContent = sinList.length > 1 ? `Antrean Bongkar (${sinList.length} SIN)` : 'Antrean Bongkar (Ketuk rincian)';
 
       det.textContent = `${inCount} Mark • Total ${inKoli} Koli`;
-
-      btn.className = 'btn btn-ok btn-sm';
-
-      btn.textContent = sinList.length > 1 ? 'Simpan Semua' : 'Simpan';
 
       bar.classList.add('visible');
 
@@ -4204,10 +4220,6 @@
       lbl.textContent = `Antrean Sesi #${sesiNo} (Ketuk rincian)`;
 
       det.textContent = outDet;
-
-      btn.className = 'btn btn-accent btn-sm';
-
-      btn.textContent = 'Simpan';
 
       bar.classList.add('visible');
 
@@ -4533,6 +4545,118 @@
       showToast('Perubahan denah dibatalkan');
 
     }
+
+  }
+
+
+
+  var CONFIRM_POPUP_FN = null;
+
+
+
+  function showConfirmPopup(opts) {
+
+    opts = opts || {};
+
+    CONFIRM_POPUP_FN = typeof opts.onConfirm === 'function' ? opts.onConfirm : null;
+
+    document.getElementById('confirmPopupTitle').textContent = opts.title || 'Konfirmasi';
+
+    document.getElementById('confirmPopupMsg').textContent = opts.message || '';
+
+    const okBtn = document.getElementById('confirmPopupOk');
+
+    okBtn.textContent = opts.confirmLabel || 'Ya';
+
+    okBtn.className = opts.danger ? 'btn btn-danger btn-sm' : 'btn btn-ok btn-sm';
+
+    const iconWrap = document.getElementById('confirmPopupIconWrap');
+
+    iconWrap.style.background = opts.danger ? 'var(--over-bg)' : 'var(--ok-bg)';
+
+    iconWrap.style.color = opts.danger ? 'var(--over)' : 'var(--ok)';
+
+    iconWrap.innerHTML = opts.danger
+
+      ? '<svg class="ico" viewBox="0 0 24 24" style="width:22px; height:22px;"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>'
+
+      : '<svg class="ico" viewBox="0 0 24 24" style="width:22px; height:22px;"><path d="M20 6L9 17l-5-5"/></svg>';
+
+    document.getElementById('modalConfirm').classList.add('open');
+
+  }
+
+
+
+  function closeConfirmPopup() {
+
+    CONFIRM_POPUP_FN = null;
+
+    closeModal('modalConfirm');
+
+  }
+
+
+
+  function acceptConfirmPopup() {
+
+    const fn = CONFIRM_POPUP_FN;
+
+    CONFIRM_POPUP_FN = null;
+
+    closeModal('modalConfirm');
+
+    if (fn) fn();
+
+  }
+
+
+
+  function confirmQueueSheetAction(kind) {
+
+    if (kind === 'save') {
+
+      showConfirmPopup({
+
+        title: 'Simpan ke Sheet?',
+
+        message: ACTIVE_TAB === 'muat' ? 'Antrean pengiriman akan disimpan ke sheet.' : 'Hitungan antrean bongkar akan disimpan ke sheet.',
+
+        confirmLabel: 'Ya, Simpan',
+
+        onConfirm: function () {
+
+          closeModal('modalQueueSheet');
+
+          onFloatingSaveAction();
+
+        }
+
+      });
+
+      return;
+
+    }
+
+    showConfirmPopup({
+
+      title: 'Buang antrean?',
+
+      message: ACTIVE_TAB === 'muat' ? 'Semua antrean pengiriman sesi ini akan dihapus.' : (ACTIVE_TAB === 'denah' ? 'Perubahan denah akan dibatalkan.' : 'Semua hitungan bongkar yang belum tersimpan akan dihapus.'),
+
+      confirmLabel: 'Ya, Buang',
+
+      danger: true,
+
+      onConfirm: function () {
+
+        closeModal('modalQueueSheet');
+
+        onFloatingDiscardAction();
+
+      }
+
+    });
 
   }
 
@@ -11235,9 +11359,7 @@
       .map(it => ({ name: String(it.mark || '').trim(), qty: Number(it.actualQty) || 0 }))
       .filter(it => it.name);
 
-    const floatBtn = document.getElementById('floatBarBtn');
-
-    if (!beginSave('Menyimpan hitungan IN...', floatBtn)) return;
+    if (!beginSave('Menyimpan hitungan IN...', null)) return;
 
 
 
@@ -12072,21 +12194,35 @@
 
     const mark = key.split('||')[1] || key;
 
-    if (!confirm('Buang ' + mark + ' dari antrean?')) return;
+    showConfirmPopup({
 
-    delete DRAFT_COUNTS[key];
+      title: 'Buang ' + mark + '?',
 
-    persistDraft();
+      message: 'Hitungan ' + mark + ' akan dihapus dari antrean bongkar.',
 
-    renderMissingTnPrompt();
+      confirmLabel: 'Ya, Buang',
 
-    renderTallyList();
+      danger: true,
 
-    renderWarehouseMap();
+      onConfirm: function () {
 
-    openQueueSheetModal();
+        delete DRAFT_COUNTS[key];
 
-    showToast(mark + ' dibuang dari antrean');
+        persistDraft();
+
+        renderMissingTnPrompt();
+
+        renderTallyList();
+
+        renderWarehouseMap();
+
+        openQueueSheetModal();
+
+        showToast(mark + ' dibuang dari antrean');
+
+      }
+
+    });
 
   }
 
@@ -12104,15 +12240,29 @@
 
     const mark = OUT_QUEUE[idx].mark;
 
-    if (!confirm('Buang ' + mark + ' dari antrean?')) return;
+    showConfirmPopup({
 
-    removeOutQueue(idx);
+      title: 'Buang ' + mark + '?',
 
-    renderOutCardList();
+      message: 'Hitungan ' + mark + ' akan dihapus dari antrean pengiriman.',
 
-    openQueueSheetModal();
+      confirmLabel: 'Ya, Buang',
 
-    showToast(mark + ' dibuang dari antrean');
+      danger: true,
+
+      onConfirm: function () {
+
+        removeOutQueue(idx);
+
+        renderOutCardList();
+
+        openQueueSheetModal();
+
+        showToast(mark + ' dibuang dari antrean');
+
+      }
+
+    });
 
   }
 
@@ -12122,9 +12272,7 @@
 
     if (OUT_QUEUE.length === 0) return;
 
-    const floatBtn = document.getElementById('floatBarBtn');
-
-    if (!beginSave('Menyimpan muatan OUT...', floatBtn)) return;
+    if (!beginSave('Menyimpan muatan OUT...', null)) return;
 
 
 
