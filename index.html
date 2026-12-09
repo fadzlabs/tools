@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F20_20261209_91_COUNT_GHOST -->
+<!-- CARGO_BUILD_F21_20261209_92_KLOP_SCROLL -->
 
 <html lang="id">
 
@@ -9971,30 +9971,6 @@
 
     const st = getMarkStatusInfo(prevSheetQty, draftQty, manifest);
 
-    const search = (document.getElementById('tallySearch').value || '').trim();
-
-    const shouldHideKlop = HIDE_KLOP_IN_TALLY &&
-
-      !search &&
-
-      TALLY_FILTER !== 'KLOP' &&
-
-      st.statusType === 'KLOP' &&
-
-      draftQty === 0 &&
-
-      !String(draft.note || '').trim() &&
-
-      !isTallyPopoverOpen(key);
-
-    if (shouldHideKlop) {
-
-      renderTallyList();
-
-      return;
-
-    }
-
     card.className = `tally-item ${st.statusClass}`;
 
     card.style.borderLeft = `4px solid ${col.hex}`;
@@ -10275,6 +10251,10 @@
 
   let TALLY_COUNTDOWN_UI_TIMER = null;
 
+  let TALLY_SCROLLING = false;
+
+  let TALLY_SCROLL_END_TIMER = null;
+
 
 
   function noteTallyTouch(key) {
@@ -10284,6 +10264,32 @@
     TALLY_LAST_TOUCH_KEY = key;
 
     scheduleTallyResort(TALLY_FREEZE_MS);
+
+  }
+
+
+
+  function noteTallyScroll() {
+
+    TALLY_SCROLLING = true;
+
+    if (TALLY_SCROLL_END_TIMER) clearTimeout(TALLY_SCROLL_END_TIMER);
+
+    if (TALLY_IDLE_TIMER) { clearTimeout(TALLY_IDLE_TIMER); TALLY_IDLE_TIMER = null; }
+
+    updateTallyCountdownUI();
+
+    TALLY_SCROLL_END_TIMER = setTimeout(function () {
+
+      TALLY_SCROLLING = false;
+
+      TALLY_SCROLL_END_TIMER = null;
+
+      if (TALLY_RESORT_AT) scheduleTallyResort(Math.max(1000, TALLY_RESORT_AT - Date.now()));
+
+      updateTallyCountdownUI();
+
+    }, 400);
 
   }
 
@@ -10313,7 +10319,7 @@
 
     const guardNow = Date.now();
 
-    if ((TALLY_POINTER_DOWN && guardNow - TALLY_LAST_DOWN_TS < 5000) || (TALLY_LAST_DOWN_TS && guardNow - TALLY_LAST_DOWN_TS < 250)) {
+    if (TALLY_SCROLLING || (TALLY_POINTER_DOWN && guardNow - TALLY_LAST_DOWN_TS < 5000) || (TALLY_LAST_DOWN_TS && guardNow - TALLY_LAST_DOWN_TS < 250)) {
 
       scheduleTallyResort(500);
 
@@ -10389,7 +10395,7 @@
 
     }
 
-    document.addEventListener('pointerdown', handle, true);
+    document.addEventListener('click', handle, true);
 
     document.addEventListener('keydown', handle, true);
 
@@ -10400,6 +10406,8 @@
     document.addEventListener('pointercancel', function () { TALLY_POINTER_DOWN = false; }, true);
 
     window.addEventListener('blur', function () { TALLY_POINTER_DOWN = false; }, true);
+
+    window.addEventListener('scroll', noteTallyScroll, true);
 
   })();
 
@@ -10413,7 +10421,7 @@
 
     const card = key ? document.getElementById('tallyCard_' + encodeURIComponent(key)) : null;
 
-    const show = Boolean(card) && remaining > 0 && remaining <= TALLY_FREEZE_MS && !ACTIVE_TALLY_POPOVER;
+    const show = Boolean(card) && remaining > 0 && remaining <= TALLY_FREEZE_MS && !ACTIVE_TALLY_POPOVER && !TALLY_SCROLLING;
 
     document.querySelectorAll('.tally-rise-ghost').forEach(node => {
 
@@ -10632,13 +10640,9 @@
 
       const shouldHideKlop = HIDE_KLOP_IN_TALLY &&
 
-        !search &&
-
         TALLY_FILTER !== 'KLOP' &&
 
         st.statusType === 'KLOP' &&
-
-        draftQty === 0 &&
 
         !noteText;
 
