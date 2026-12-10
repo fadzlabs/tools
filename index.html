@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F22_20261210_93_QUEUE_CONFIRM -->
+<!-- CARGO_BUILD_F24_20261210_95_TZ_DEVICE -->
 
 <html lang="id">
 
@@ -4764,7 +4764,7 @@
 
         const statusBar = document.getElementById('dataStatusBar');
 
-        if (statusBar) statusBar.textContent = 'Terakhir sinkron: ' + (res.lastSyncedAt || '-');
+        if (statusBar) statusBar.textContent = 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-');
 
         applyInitialData(res);
 
@@ -4837,7 +4837,7 @@
 
         }
 
-        if (statusBar) statusBar.textContent = 'Terakhir sinkron: ' + (res.lastSyncedAt || '-');
+        if (statusBar) statusBar.textContent = 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-');
 
         applyInitialData(res);
 
@@ -12590,8 +12590,19 @@ const KAS_PER_PAGE = 20;
 
   function fmtRp(n) { return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID'); }
 
-  function fmtTsShort(v) {
+  function fmtServerTsToDevice(v) {
     const s = String(v == null ? '' : v).trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (!m) return s;
+    // Waktu server disimpan dalam WIB (CARGO_TZ di Code.gs, UTC+7); tampilan mengikuti zona perangkat.
+    const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4] - 7, +m[5], +(m[6] || 0)));
+    if (isNaN(d.getTime())) return s;
+    const p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  function fmtTsShort(v) {
+    const s = fmtServerTsToDevice(v);
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
     return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) + ' ' + m[4] + ':' + m[5] : s;
   }
