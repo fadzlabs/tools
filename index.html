@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F36_20261213_107_FULL_STAMP -->
+<!-- CARGO_BUILD_F37_20261214_108_CAM_FIX -->
 
 <html lang="id">
 
@@ -2746,21 +2746,51 @@
 
 
 
+  <style>
+
+    @media (orientation: landscape) and (max-height: 640px) {
+
+      #modalPodCamera .podCamCard { flex-direction: row !important; }
+
+      #modalPodCamera .podCamStage { flex: 1 1 auto; height: 100%; }
+
+      #modalPodCamera .podCamPanel { width: 172px; flex: 0 0 172px; height: 100%; justify-content: flex-end; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)) !important; border-top: 0 !important; border-left: 1px solid rgba(255,255,255,.08); }
+
+      #modalPodCamera .podCamStatus { font-size: 10px !important; white-space: normal !important; line-height: 1.35; padding-bottom: 6px; }
+
+      #modalPodCamera .podCamRow { flex-direction: column; align-items: stretch; gap: 6px; padding-bottom: 8px; }
+
+      #modalPodCamera .podCamStampHint { display: none; }
+
+      #modalPodCamera .podCamFoot { flex-direction: column-reverse; gap: 8px; }
+
+      #modalPodCamera .podCamFoot .btn { width: 100%; }
+
+      #modalPodCamera .podCamTop { padding: calc(8px + env(safe-area-inset-top)) 10px 16px; }
+
+      #modalPodCamera .podCamTitles { display: none; }
+
+    }
+
+  </style>
+
   <!-- MODAL KAMERA DOKUMEN -->
 
   <div class="modal-backdrop" id="modalPodCamera" style="padding:0;" onclick="if(event.target===this) closePodSmartCamera()">
 
-    <div class="modal-card" style="max-width:none; width:100%; max-height:none; height:100vh; height:100dvh; border-radius:0; padding:0; overflow:hidden; background:#000; display:flex; flex-direction:column;">
+    <div class="modal-card podCamCard" style="max-width:none; width:100%; max-height:none; height:100vh; height:100dvh; border-radius:0; padding:0; overflow:hidden; background:#000; display:flex; flex-direction:column;">
 
-      <div style="position:relative; flex:1; min-height:0; background:#000; overflow:hidden;">
+      <div class="podCamStage" style="position:relative; flex:1; min-height:0; background:#000; overflow:hidden;">
 
-        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; display:block;"></video>
+        <video id="podCamVideoBg" autoplay muted playsinline aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(26px) brightness(.55) saturate(1.15); transform:scale(1.12); background:#000; display:block;"></video>
+
+        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent; display:block;"></video>
 
         <div id="podCamGuide" style="position:absolute; left:3%; top:3%; width:94%; height:94%; border:1.5px solid rgba(255,255,255,.55); border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.18), inset 0 0 22px rgba(0,0,0,.12); pointer-events:none;"></div>
 
-        <div style="position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 26px; background:linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0)); pointer-events:none;">
+        <div class="podCamTop" style="position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 26px; background:linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0)); pointer-events:none;">
 
-          <div>
+          <div class="podCamTitles">
 
             <div style="font-size:10px; font-weight:800; letter-spacing:.14em; color:rgba(255,255,255,.65);">POD</div>
 
@@ -2774,25 +2804,23 @@
 
       </div>
 
-      <div style="background:#0b1220; padding:8px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid rgba(255,255,255,.08);">
+      <div class="podCamPanel" style="background:#0b1220; padding:8px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid rgba(255,255,255,.08);">
 
-        <div id="podCamStatus" style="text-align:center; font-size:11.5px; font-weight:700; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-bottom:8px;">Membuka kamera...</div>
+        <div id="podCamStatus" class="podCamStatus" style="text-align:center; font-size:11.5px; font-weight:700; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-bottom:8px;">Membuka kamera...</div>
 
-        <div style="display:flex; align-items:center; gap:8px; padding-bottom:8px;">
+        <div class="podCamRow" style="display:flex; align-items:center; gap:8px; padding-bottom:8px;">
 
           <button id="podCamStampToggle" type="button" onclick="togglePodCamStamp()" style="display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.08); color:rgba(255,255,255,.9); font-size:11px; font-weight:800; cursor:pointer;"><span style="width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.7;"></span>Waktu &amp; Lokasi</button>
 
-          <span id="podCamStampHint" style="margin-left:auto; font-size:10px; color:rgba(255,255,255,.5);">Aktif = tanpa crop + stempel</span>
+          <span id="podCamStampHint" class="podCamStampHint" style="margin-left:auto; font-size:10px; color:rgba(255,255,255,.5);">Aktif = tanpa crop + stempel</span>
 
         </div>
 
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <div class="podCamFoot" style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
 
           <button type="button" class="btn btn-outline btn-sm" style="color:#fff; background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.35); min-width:74px;" onclick="closePodSmartCamera()">Tutup</button>
 
           <button id="podCamShutter" type="button" onclick="capturePodSmartPhoto()" aria-label="Ambil foto" style="width:62px; height:62px; border-radius:999px; border:4px solid #fff; background:rgba(255,255,255,.92); cursor:pointer;"></button>
-
-          <button id="podCamZoom" type="button" onclick="togglePodCamZoom()" aria-label="Zoom" style="min-width:74px; padding:7px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); color:#fff; font-size:12px; font-weight:800; cursor:pointer;">1x</button>
 
         </div>
 
@@ -12923,8 +12951,6 @@
 
   }
 
-  let POD_CAM_ZOOM = 1;
-
   let POD_CAM_STAMP = false;
 
   let POD_CAM_POS = null;
@@ -12935,8 +12961,6 @@
 
     const h = document.getElementById('podCamStampHint');
 
-    const z = document.getElementById('podCamZoom');
-
     if (b) applyPodCamChip(b, POD_CAM_STAMP);
 
     if (h) {
@@ -12946,8 +12970,6 @@
       h.style.color = POD_CAM_STAMP ? 'rgba(56,189,248,.95)' : 'rgba(255,255,255,.5)';
 
     }
-
-    if (z) z.textContent = POD_CAM_ZOOM + 'x';
 
   }
 
@@ -13023,24 +13045,6 @@
 
   }
 
-  function applyPodCamZoom() {
-
-    const video = document.getElementById('podCamVideo');
-
-    if (video) video.style.transform = POD_CAM_ZOOM > 1 ? 'scale(' + POD_CAM_ZOOM + ')' : '';
-
-    renderPodCamToggles();
-
-  }
-
-  function togglePodCamZoom() {
-
-    POD_CAM_ZOOM = POD_CAM_ZOOM === 1 ? 2 : 1;
-
-    applyPodCamZoom();
-
-  }
-
   function layoutPodCamGuide() {
 
     const video = document.getElementById('podCamVideo');
@@ -13057,21 +13061,31 @@
 
     if (!vw || !vh || !rect.width || !rect.height) return;
 
-    const padX = Math.round(rect.width * 0.03);
+    const scale = Math.min(rect.width / vw, rect.height / vh);
 
-    const padY = Math.round(rect.height * 0.03);
+    const cw = vw * scale;
 
-    guide.style.left = padX + 'px';
+    const ch = vh * scale;
+
+    const left = (rect.width - cw) / 2;
+
+    const top = (rect.height - ch) / 2;
+
+    const ix = Math.round(cw * 0.03);
+
+    const iy = Math.round(ch * 0.03);
+
+    guide.style.left = Math.round(left + ix) + 'px';
 
     guide.style.right = 'auto';
 
-    guide.style.top = padY + 'px';
+    guide.style.top = Math.round(top + iy) + 'px';
 
     guide.style.bottom = 'auto';
 
-    guide.style.width = Math.max(40, Math.round(rect.width - padX * 2)) + 'px';
+    guide.style.width = Math.max(40, Math.round(cw - ix * 2)) + 'px';
 
-    guide.style.height = Math.max(40, Math.round(rect.height - padY * 2)) + 'px';
+    guide.style.height = Math.max(40, Math.round(ch - iy * 2)) + 'px';
 
   }
 
@@ -13423,10 +13437,6 @@
 
     POD_CAM_PROCESSING = false;
 
-    POD_CAM_ZOOM = 1;
-
-    applyPodCamZoom();
-
     renderPodCamToggles();
 
     setPodCamShutterBusy(false);
@@ -13435,7 +13445,13 @@
 
     modal.classList.add('open');
 
-    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1080 }, height: { ideal: 1920 } } })
+    const landscape = window.innerWidth >= window.innerHeight;
+
+    const camW = landscape ? 1920 : 1080;
+
+    const camH = landscape ? 1080 : 1920;
+
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: camW }, height: { ideal: camH } } })
 
       .then(function (stream) {
 
@@ -13448,6 +13464,10 @@
         }
 
         POD_CAM_STREAM = stream;
+
+        const bgVideo = document.getElementById('podCamVideoBg');
+
+        if (bgVideo) { bgVideo.srcObject = stream; const pb = bgVideo.play ? bgVideo.play() : null; if (pb && typeof pb.catch === 'function') pb.catch(function () {}); }
 
         video.srcObject = stream;
 
@@ -13485,15 +13505,17 @@
 
     const video = document.getElementById('podCamVideo');
 
+    const bgVideo = document.getElementById('podCamVideoBg');
+
     try { if (POD_CAM_STREAM) POD_CAM_STREAM.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
 
     POD_CAM_STREAM = null;
 
     POD_CAM_PROCESSING = false;
 
-    if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; video.style.transform = ''; }
+    if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; }
 
-    POD_CAM_ZOOM = 1;
+    if (bgVideo) { try { bgVideo.pause(); } catch (e) {} bgVideo.srcObject = null; }
 
     renderPodCamToggles();
 
@@ -13504,8 +13526,6 @@
     setPodCamShutterBusy(false);
 
   }
-
-
 
   function capturePodSmartPhoto() {
 
@@ -13523,21 +13543,11 @@
 
     if (!vw || !vh) return showToast('Kamera belum siap, coba lagi.');
 
-    const z = POD_CAM_ZOOM > 1 ? 2 : 1;
+    const scale = Math.min(1, 2000 / Math.max(vw, vh));
 
-    const sw = vw / z;
+    const cw = Math.max(1, Math.round(vw * scale));
 
-    const sh = vh / z;
-
-    const sx = (vw - sw) / 2;
-
-    const sy = (vh - sh) / 2;
-
-    const scale = Math.min(1, 2000 / Math.max(sw, sh));
-
-    const cw = Math.max(1, Math.round(sw * scale));
-
-    const ch = Math.max(1, Math.round(sh * scale));
+    const ch = Math.max(1, Math.round(vh * scale));
 
     const canvas = document.createElement('canvas');
 
@@ -13547,7 +13557,7 @@
 
     const ctx = canvas.getContext('2d');
 
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
+    ctx.drawImage(video, 0, 0, cw, ch);
 
     const locPromise = POD_CAM_STAMP ? (POD_CAM_POS ? Promise.resolve(POD_CAM_POS) : podGetLocationPromise(2500)) : null;
 
@@ -14069,6 +14079,94 @@
 
   }
 
+  function podCropPlan(quad, w, h) {
+
+    const area = podQuadArea(quad) / (w * h);
+
+    const guard = Math.max(2, Math.round(Math.min(w, h) * 0.012));
+
+    const nearEdge = quad.some(function (p) { return p[0] <= guard || p[0] >= w - 1 - guard || p[1] <= guard || p[1] >= h - 1 - guard; });
+
+    if (nearEdge || area > 0.94) return null;
+
+    const cx = (quad[0][0] + quad[1][0] + quad[2][0] + quad[3][0]) / 4;
+
+    const cy = (quad[0][1] + quad[1][1] + quad[2][1] + quad[3][1]) / 4;
+
+    const grow = area > 0.84 ? 1.10 : 1.03;
+
+    const full = quad.map(function (p) { return [Math.max(0, Math.min(w - 1, cx + (p[0] - cx) * grow)), Math.max(0, Math.min(h - 1, cy + (p[1] - cy) * grow))]; });
+
+    const dist = function (p, q) { return Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2)); };
+
+    return {
+
+      quad: full,
+
+      docW: Math.max(32, (dist(full[0], full[1]) + dist(full[3], full[2])) / 2),
+
+      docH: Math.max(32, (dist(full[0], full[3]) + dist(full[1], full[2])) / 2)
+
+    };
+
+  }
+
+  function podWarpSmall(rgba, w, h, plan, maxSide) {
+
+    const scale = Math.min(1, maxSide / Math.max(plan.docW, plan.docH));
+
+    const ow = Math.max(1, Math.round(plan.docW * scale));
+
+    const oh = Math.max(1, Math.round(plan.docH * scale));
+
+    return podWarpDocument(rgba, w, h, plan.quad, ow, oh);
+
+  }
+
+  function podTextEdgeScore(img) {
+
+    const w = img.width;
+
+    const h = img.height;
+
+    const d = img.data;
+
+    const ix = Math.max(1, Math.floor(w * 0.1));
+
+    const iy = Math.max(1, Math.floor(h * 0.1));
+
+    let gx = 0;
+
+    let gy = 0;
+
+    for (let y = iy; y < h - iy; y++) {
+
+      for (let x = ix; x < w - ix; x++) {
+
+        const o = (y * w + x) * 4;
+
+        const l = d[o] * 0.3 + d[o + 1] * 0.59 + d[o + 2] * 0.11;
+
+        const ol = (y * w + x - 1) * 4;
+
+        const or = (y * w + x + 1) * 4;
+
+        const ou = ((y - 1) * w + x) * 4;
+
+        const od = ((y + 1) * w + x) * 4;
+
+        gx += Math.abs((d[or] * 0.3 + d[or + 1] * 0.59 + d[or + 2] * 0.11) - (d[ol] * 0.3 + d[ol + 1] * 0.59 + d[ol + 2] * 0.11));
+
+        gy += Math.abs((d[od] * 0.3 + d[od + 1] * 0.59 + d[od + 2] * 0.11) - (d[ou] * 0.3 + d[ou + 1] * 0.59 + d[ou + 2] * 0.11));
+
+      }
+
+    }
+
+    return gy / (gx + 1);
+
+  }
+
   function podProcessDocument(rgba, w, h) {
 
     const dScale = Math.min(1, 240 / Math.max(w, h));
@@ -14099,37 +14197,49 @@
 
     try { corners = podDetectDocCorners(gray, dw, dh); } catch (e) { corners = null; }
 
+    if (corners) { corners = corners.map(function (p) { return [p[0] * w / dw, p[1] * h / dh]; }); }
+
     let out = null;
 
     let detected = false;
 
     if (corners) {
 
-      const raw = corners.map(function (c) { return [c[0] / dScale, c[1] / dScale]; });
+      const planA = podCropPlan(corners, w, h);
 
-      const cx = (raw[0][0] + raw[1][0] + raw[2][0] + raw[3][0]) / 4;
+      if (planA) {
 
-      const cy = (raw[0][1] + raw[1][1] + raw[2][1] + raw[3][1]) / 4;
+        let plan = planA;
 
-      const grow = 1.07;
+        const qB = [corners[1], corners[2], corners[3], corners[0]];
 
-      const full = raw.map(function (p) { return [Math.max(0, Math.min(w - 1, cx + (p[0] - cx) * grow)), Math.max(0, Math.min(h - 1, cy + (p[1] - cy) * grow))]; });
+        const planB = podCropPlan(qB, w, h);
 
-      const dist = function (p, q) { return Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2)); };
+        if (planB) {
 
-      const docW = Math.max(32, (dist(full[0], full[1]) + dist(full[3], full[2])) / 2);
+          try {
 
-      const docH = Math.max(32, (dist(full[0], full[3]) + dist(full[1], full[2])) / 2);
+            const scoreA = podTextEdgeScore(podWarpSmall(rgba, w, h, planA, 140));
 
-      const oScale = Math.min(1, 2000 / Math.max(docW, docH));
+            const scoreB = podTextEdgeScore(podWarpSmall(rgba, w, h, planB, 140));
 
-      const ow = Math.max(1, Math.round(docW * oScale));
+            if (scoreB > scoreA + 2 && scoreB > 1.5) plan = planB;
 
-      const oh = Math.max(1, Math.round(docH * oScale));
+          } catch (e) {}
 
-      out = podWarpDocument(rgba, w, h, full, ow, oh);
+        }
 
-      detected = true;
+        const oScale = Math.min(1, 2000 / Math.max(plan.docW, plan.docH));
+
+        const ow = Math.max(1, Math.round(plan.docW * oScale));
+
+        const oh = Math.max(1, Math.round(plan.docH * oScale));
+
+        out = podWarpDocument(rgba, w, h, plan.quad, ow, oh);
+
+        detected = true;
+
+      }
 
     }
 
@@ -14153,7 +14263,7 @@
 
   function podSmartWorkerSource() {
 
-    const parts = [podOtsuThreshold, podOrderQuad, podQuadArea, podDetectDocCorners, podResizeRgba, podWarpDocument, podEnhanceBright, podProcessDocument].map(function (fn) { return fn.toString(); });
+    const parts = [podOtsuThreshold, podOrderQuad, podQuadArea, podDetectDocCorners, podResizeRgba, podWarpDocument, podEnhanceBright, podCropPlan, podWarpSmall, podTextEdgeScore, podProcessDocument].map(function (fn) { return fn.toString(); });
 
     return parts.join('\n\n') +
 
