@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F38_20261214_109_CAM_CLEAN -->
+<!-- CARGO_BUILD_F39_20261214_110_CAM_WYSIWYG -->
 
 <html lang="id">
 
@@ -2784,9 +2784,9 @@
 
 
 
-        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent; display:block;"></video>
+        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:transparent; display:block;"></video>
 
-        <div id="podCamGuide" style="position:absolute; left:0; top:0; width:100%; height:100%; border:1.5px solid rgba(255,255,255,.55); border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.18), inset 0 0 22px rgba(0,0,0,.12); pointer-events:none;"></div>
+
 
         <div class="podCamTop" style="position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 26px; background:linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0)); pointer-events:none;">
 
@@ -13045,50 +13045,6 @@
 
   }
 
-  function layoutPodCamGuide() {
-
-    const video = document.getElementById('podCamVideo');
-
-    const guide = document.getElementById('podCamGuide');
-
-    if (!video || !guide) return;
-
-    const rect = video.getBoundingClientRect();
-
-    const vw = Number(video.videoWidth) || 0;
-
-    const vh = Number(video.videoHeight) || 0;
-
-    if (!vw || !vh || !rect.width || !rect.height) return;
-
-    const scale = Math.min(rect.width / vw, rect.height / vh);
-
-    const cw = vw * scale;
-
-    const ch = vh * scale;
-
-    const left = (rect.width - cw) / 2;
-
-    const top = (rect.height - ch) / 2;
-
-    const ix = 0;
-
-    const iy = 0;
-
-    guide.style.left = Math.round(left + ix) + 'px';
-
-    guide.style.right = 'auto';
-
-    guide.style.top = Math.round(top + iy) + 'px';
-
-    guide.style.bottom = 'auto';
-
-    guide.style.width = Math.max(40, Math.round(cw - ix * 2)) + 'px';
-
-    guide.style.height = Math.max(40, Math.round(ch - iy * 2)) + 'px';
-
-  }
-
   function podStampTimeText(d) {
 
     const p = function (n) { return String(n).padStart(2, '0'); };
@@ -13471,17 +13427,17 @@
 
         video.srcObject = stream;
 
-        video.onloadedmetadata = layoutPodCamGuide;
+    
 
-        video.onresize = layoutPodCamGuide;
+    
 
         const p = video.play ? video.play() : null;
 
         if (p && typeof p.catch === 'function') p.catch(function () {});
 
-        setTimeout(layoutPodCamGuide, 60);
+    
 
-        setTimeout(layoutPodCamGuide, 400);
+    
 
         setPodCamStatus(POD_CAM_STAMP ? 'Stempel aktif: foto utuh tanpa crop.' : 'Arahkan dokumen • miring otomatis diluruskan');
 
@@ -13543,11 +13499,35 @@
 
     if (!vw || !vh) return showToast('Kamera belum siap, coba lagi.');
 
-    const scale = Math.min(1, 2000 / Math.max(vw, vh));
+    const rect = video.getBoundingClientRect();
 
-    const cw = Math.max(1, Math.round(vw * scale));
+    let sx = 0;
 
-    const ch = Math.max(1, Math.round(vh * scale));
+    let sy = 0;
+
+    let sw = vw;
+
+    let sh = vh;
+
+    if (rect.width > 0 && rect.height > 0) {
+
+      const cover = Math.max(rect.width / vw, rect.height / vh);
+
+      sw = Math.min(vw, rect.width / cover);
+
+      sh = Math.min(vh, rect.height / cover);
+
+      sx = (vw - sw) / 2;
+
+      sy = (vh - sh) / 2;
+
+    }
+
+    const scale = Math.min(1, 2000 / Math.max(sw, sh));
+
+    const cw = Math.max(1, Math.round(sw * scale));
+
+    const ch = Math.max(1, Math.round(sh * scale));
 
     const canvas = document.createElement('canvas');
 
@@ -13557,7 +13537,7 @@
 
     const ctx = canvas.getContext('2d');
 
-    ctx.drawImage(video, 0, 0, cw, ch);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
 
     const locPromise = POD_CAM_STAMP ? (POD_CAM_POS ? Promise.resolve(POD_CAM_POS) : podGetLocationPromise(2500)) : null;
 
