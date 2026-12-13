@@ -1,17 +1,16 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F40_20261214_111_CAM_NOZOOM -->
+<!-- CARGO_BUILD_F42_20261214_113_PETA_2FILE -->
 
 <html lang="id">
 
 <head>
 <script>
 /* Fase 10: jembatan google.script.run -> API JSON Apps Script.
-   Urutan transport: /api (proxy Netlify), /.netlify/functions/api,
-   lalu URL /exec Apps Script langsung (untuk hosting statis seperti GitHub Pages).
+   Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
   if (window.google && window.google.script && window.google.script.run) return;
-  var ENDPOINTS = ['/api', '/.netlify/functions/api', 'https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
+  var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
     var failPrefix = 'SYNC_FAILED: ';
     return fetch(url, {
@@ -2137,6 +2136,1418 @@
 
     </div>
 
+    <!-- ==================== TAB 6: PETA PENGIRIMAN ==================== -->
+
+    <div id="view-peta" class="view">
+
+<style id="peta-style">
+  .bottom-nav { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cargo-client-mode .bottom-nav .nav-btn[onclick*="peta"] { display: none !important; }
+
+  #view-peta { padding-bottom: 96px; }
+  #peta-root { display: flex; flex-direction: column; gap: 10px; }
+  #peta-root [hidden] { display: none !important; }
+  #peta-root * { box-sizing: border-box; }
+
+  #peta-root .peta-card {
+    background: var(--surface, #fff);
+    border: 1px solid var(--line, #e5e7eb);
+    border-radius: 12px;
+    padding: 10px 12px;
+  }
+  #peta-root .peta-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+  #peta-root .peta-title { font-size: 15px; font-weight: 800; }
+  #peta-root .peta-sub { font-size: 11.5px; color: var(--muted, #6b7280); margin-top: 2px; }
+  #peta-root .peta-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  #peta-root .peta-chip {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 700; color: var(--muted, #6b7280);
+    background: var(--surface-2, #f9fafb); border: 1px solid var(--line, #e5e7eb);
+    border-radius: 999px; padding: 4px 9px;
+  }
+  #peta-root .peta-chip-osm { color: #92400e; background: #fffbeb; border-color: #fcd34d; }
+
+  #peta-root .peta-btn {
+    appearance: none; border: 1px solid var(--line, #e5e7eb); background: #fff;
+    color: var(--text, #111827); border-radius: 9px; padding: 7px 11px;
+    font-size: 12px; font-weight: 700; cursor: pointer; line-height: 1.2;
+  }
+  #peta-root .peta-btn:disabled { opacity: .55; cursor: not-allowed; }
+  #peta-root .peta-btn-primary { background: #111827; border-color: #111827; color: #fff; }
+  #peta-root .peta-btn-ghost { background: transparent; border-color: transparent; color: var(--muted, #6b7280); }
+  #peta-root .peta-btn-sm { padding: 5px 8px; font-size: 11px; border-radius: 8px; }
+
+  #peta-root .peta-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  #peta-root .peta-filters input,
+  #peta-root .peta-filters select {
+    min-height: 32px; height: 32px; font-size: 12px; padding: 4px 8px; border-radius: 8px;
+    border: 1px solid var(--line, #e5e7eb); background: #fff; color: var(--text, #111827);
+  }
+  #peta-root #peta-search { flex: 1 1 170px; min-width: 140px; }
+  #peta-root .peta-filters select { flex: 0 1 150px; }
+
+  #peta-root .peta-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 10px; align-items: start; }
+  #peta-root .peta-map-wrap { position: relative; height: min(72vh, 720px); min-height: 420px; }
+  #peta-root #peta-map { width: 100%; height: 100%; border-radius: 12px; background: #e5e7eb; z-index: 1; }
+  #peta-root .peta-map-status {
+    position: absolute; left: 10px; bottom: 10px; z-index: 500;
+    max-width: calc(100% - 20px);
+    background: rgba(17,24,39,.82); color: #fff; font-size: 11px; font-weight: 600;
+    padding: 5px 9px; border-radius: 8px; pointer-events: none;
+  }
+  #peta-root .peta-map-status:empty { display: none; }
+
+  #peta-root .peta-sidebar {
+    background: var(--surface, #fff); border: 1px solid var(--line, #e5e7eb);
+    border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 8px;
+    max-height: min(72vh, 720px); overflow: auto;
+  }
+  #peta-root .peta-legend { display: flex; flex-wrap: wrap; gap: 5px; }
+  #peta-root .peta-legend-chip {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
+    color: var(--muted, #6b7280); background: var(--surface-2, #f9fafb);
+    border: 1px solid var(--line, #e5e7eb); border-radius: 999px; padding: 3px 8px; cursor: pointer;
+  }
+  #peta-root .peta-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
+  #peta-root .peta-legend-empty { font-size: 11px; color: var(--muted, #6b7280); }
+
+  #peta-root .peta-list { display: flex; flex-direction: column; gap: 6px; }
+  #peta-root .peta-item {
+    border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 7px 8px;
+    background: #fff; cursor: pointer;
+  }
+  #peta-root .peta-item:hover { background: var(--surface-2, #f9fafb); }
+  #peta-root .peta-item-top { display: flex; align-items: center; gap: 6px; }
+  #peta-root .peta-item-top b { font-size: 12px; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #peta-root .peta-item-top input[type="checkbox"] { width: 15px; height: 15px; accent-color: #111827; cursor: pointer; }
+  #peta-root .peta-item-meta { font-size: 10.5px; color: var(--muted, #6b7280); margin-top: 3px; }
+  #peta-root .peta-item-addr { font-size: 11px; margin-top: 3px; line-height: 1.35; }
+  #peta-root .peta-badge {
+    display: inline-block; font-size: 10px; font-weight: 800; border-radius: 999px;
+    padding: 2px 7px; margin-top: 4px;
+  }
+  #peta-root .peta-badge-warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+  #peta-root .peta-badge-ok { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; }
+  #peta-root .peta-empty { font-size: 11.5px; color: var(--muted, #6b7280); text-align: center; padding: 12px 4px; }
+
+  #peta-root .peta-error {
+    border: 1px solid #fecaca; background: #fef2f2; color: #991b1b;
+    border-radius: 10px; padding: 10px 12px; font-size: 12px; font-weight: 600;
+  }
+
+  #peta-root .peta-overlay {
+    position: fixed; inset: 0; z-index: 130; background: rgba(0,0,0,.45);
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  }
+  #peta-root .peta-modal {
+    width: min(560px, 100%); max-height: 92vh; overflow: auto;
+    background: #fff; border-radius: 14px; padding: 12px;
+    box-shadow: 0 20px 50px rgba(0,0,0,.25);
+  }
+  #peta-root .peta-modal-lg { width: min(640px, 100%); }
+  #peta-root .peta-modal-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+    font-size: 14px; margin-bottom: 8px;
+  }
+  #peta-root .peta-modal-foot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 10px; }
+  #peta-root .peta-modal-body { display: flex; flex-direction: column; gap: 8px; }
+  #peta-root .peta-note {
+    font-size: 11.5px; color: #374151; background: var(--surface-2, #f9fafb);
+    border: 1px dashed var(--line, #e5e7eb); border-radius: 8px; padding: 7px 9px; line-height: 1.4;
+  }
+  #peta-root .peta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  #peta-root .peta-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 700; color: #374151; }
+  #peta-root .peta-grid label:first-child { grid-column: 1 / -1; }
+  #peta-root .peta-grid input {
+    min-height: 32px; font-size: 12px; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--line, #e5e7eb); width: 100%;
+  }
+  #peta-root .peta-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  #peta-root .peta-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: #374151; }
+  #peta-root .peta-check input { width: 15px; height: 15px; accent-color: #111827; }
+  #peta-root .peta-msg { font-size: 11.5px; font-weight: 700; border-radius: 8px; padding: 7px 9px; }
+  #peta-root .peta-msg-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  #peta-root .peta-msg-ok { background: #ecfdf5; color: #065f46; border: 1px solid #6ee7b7; }
+  #peta-root .peta-msg-info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+  #peta-root #peta-preview-map, #peta-root #peta-manual-map {
+    width: 100%; height: 220px; border-radius: 10px; background: #e5e7eb; z-index: 1;
+  }
+  #peta-root .peta-preview-hint { font-size: 10.5px; color: var(--muted, #6b7280); margin: 5px 0 7px; }
+  #peta-root .peta-confirm-list { display: flex; flex-direction: column; gap: 6px; }
+  #peta-root .peta-confirm-item {
+    display: flex; gap: 7px; align-items: flex-start; border: 1px solid var(--line, #e5e7eb);
+    border-radius: 9px; padding: 7px 8px; font-size: 11.5px; cursor: pointer;
+  }
+  #peta-root .peta-confirm-item input { margin-top: 2px; accent-color: #111827; }
+  #peta-root .peta-confirm-item small { display: block; color: var(--muted, #6b7280); font-size: 10px; margin-top: 2px; }
+  #peta-root .peta-popup { font-size: 12px; line-height: 1.45; min-width: 210px; }
+  #peta-root .peta-popup b { font-size: 13px; }
+  #peta-root .peta-popup .peta-popup-addr { margin: 3px 0 5px; }
+  #peta-root .peta-popup .peta-popup-meta { color: #4b5563; font-size: 11px; }
+  #peta-root .peta-popup .peta-popup-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  #peta-root .peta-popup a.peta-btn, #peta-root .peta-popup button.peta-btn { text-decoration: none; display: inline-block; }
+  #peta-root .peta-src { font-size: 10px; color: var(--muted, #6b7280); }
+
+  #peta-root .leaflet-popup-content { margin: 9px 11px; }
+
+  @media (max-width: 860px) {
+    #peta-root .peta-body { grid-template-columns: 1fr; }
+    #peta-root .peta-map-wrap { height: 52vh; min-height: 320px; }
+    #peta-root .peta-sidebar { max-height: 44vh; }
+    #peta-root .peta-head-actions .peta-chip { order: 9; }
+    #peta-root .peta-grid { grid-template-columns: 1fr; }
+    #peta-root .peta-grid label:first-child { grid-column: auto; }
+  }
+</style>
+<div id="peta-root">
+  <div class="peta-card">
+    <div class="peta-head">
+      <div>
+        <div class="peta-title">Peta Pengiriman</div>
+        <div class="peta-sub">Tujuan kirim untuk baris Confirm Need = Yes</div>
+      </div>
+      <div class="peta-head-actions">
+        <span class="peta-chip" id="peta-geo-counter">Geocoding Google hari ini: -/900</span>
+        <span class="peta-chip peta-chip-osm" id="peta-osm-badge" hidden>pakai OSM</span>
+        <button type="button" class="peta-btn" id="peta-refresh">Segarkan</button>
+        <button type="button" class="peta-btn" id="peta-center">Pusatkan ke lokasi saya</button>
+        <button type="button" class="peta-btn" id="peta-fit">Tampilkan semua titik</button>
+      </div>
+    </div>
+    <div class="peta-filters">
+      <input id="peta-search" type="search" placeholder="Cari MARKING..." autocomplete="off">
+      <select id="peta-filter-vehicle"><option value="">Semua Vehicle</option></select>
+      <select id="peta-filter-time">
+        <option value="">Semua Operational Time</option>
+        <option value="early">Sebelum 08:00</option>
+        <option value="morning">08:00 - 12:00</option>
+        <option value="afternoon">12:00 - 17:00</option>
+        <option value="evening">17:00 ke atas</option>
+      </select>
+      <select id="peta-sort">
+        <option value="default">Urutan default</option>
+        <option value="near">Terdekat dari saya</option>
+      </select>
+      <button type="button" class="peta-btn peta-btn-primary" id="peta-route">Buka rute terpilih</button>
+    </div>
+  </div>
+
+  <div class="peta-body">
+    <div class="peta-map-wrap">
+      <div id="peta-map"></div>
+      <div class="peta-map-status" id="peta-map-status"></div>
+    </div>
+    <aside class="peta-sidebar">
+      <div class="peta-legend" id="peta-legend"></div>
+      <div class="peta-list" id="peta-list"></div>
+    </aside>
+  </div>
+
+  <div class="peta-error" id="peta-error" hidden></div>
+
+  <div class="peta-overlay" id="peta-modal-confirm" hidden>
+    <div class="peta-modal" role="dialog" aria-modal="true" aria-labelledby="peta-confirm-title">
+      <div class="peta-modal-head"><b id="peta-confirm-title">Konfirmasi alamat</b></div>
+      <div id="peta-confirm-body"></div>
+      <div class="peta-modal-foot">
+        <button type="button" class="peta-btn peta-btn-ghost" id="peta-confirm-skip">Lewati dulu</button>
+        <button type="button" class="peta-btn" id="peta-confirm-no">Bukan, alamat lain</button>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-confirm-yes">Ya, sama</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="peta-overlay" id="peta-modal-address" hidden>
+    <div class="peta-modal peta-modal-lg" role="dialog" aria-modal="true" aria-labelledby="peta-address-title">
+      <div class="peta-modal-head"><b id="peta-address-title">Alamat kirim</b></div>
+      <div class="peta-modal-body">
+        <div class="peta-note" id="peta-db-note" hidden></div>
+        <div class="peta-grid">
+          <label>Jalan + nomor *<input id="peta-f-street" autocomplete="off"></label>
+          <label>Kelurahan *<input id="peta-f-village" autocomplete="off"></label>
+          <label>Kecamatan *<input id="peta-f-district" autocomplete="off"></label>
+          <label>Kota/Kabupaten *<input id="peta-f-city" autocomplete="off"></label>
+          <label>Provinsi *<input id="peta-f-province" autocomplete="off"></label>
+          <label>Kode pos<input id="peta-f-postal" autocomplete="off" inputmode="numeric"></label>
+          <label>Patokan / nama gedung<input id="peta-f-landmark" autocomplete="off"></label>
+        </div>
+        <div class="peta-actions-row">
+          <button type="button" class="peta-btn peta-btn-primary" id="peta-find">Cari titik &amp; pratinjau</button>
+          <label class="peta-check" id="peta-fill-wrap" hidden>
+            <input type="checkbox" id="peta-fill-db"> Isi juga ke Customer Database
+          </label>
+        </div>
+        <div class="peta-msg" id="peta-address-msg" hidden></div>
+        <div id="peta-preview-wrap" hidden>
+          <div id="peta-preview-map"></div>
+          <div class="peta-preview-hint">Geser pin bila titik kurang tepat. Pin yang digeser disimpan sebagai sumber manual.</div>
+          <button type="button" class="peta-btn peta-btn-primary" id="peta-save-point">Simpan titik</button>
+        </div>
+        <div id="peta-manual-wrap" hidden>
+          <div class="peta-note">Semua sumber otomatis gagal. Tempel link Google Maps atau koordinat "lat, lng", atau geser pin di peta mini, lalu simpan manual.</div>
+          <div class="peta-actions-row">
+            <input id="peta-manual-input" placeholder="https://maps.google.com/... atau -6.2, 106.8" autocomplete="off"
+                   style="flex:1 1 220px; min-height:32px; font-size:12px; padding:5px 8px; border-radius:8px; border:1px solid #e5e7eb;">
+            <button type="button" class="peta-btn" id="peta-manual-parse">Ambil koordinat</button>
+          </div>
+          <div id="peta-manual-map"></div>
+          <button type="button" class="peta-btn peta-btn-primary" id="peta-manual-save" style="margin-top:7px;">Simpan titik manual</button>
+        </div>
+      </div>
+      <div class="peta-modal-foot">
+        <button type="button" class="peta-btn peta-btn-ghost" id="peta-address-skip">Lewati dulu</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+  if (window.PetaPengiriman) return;
+
+  var INDONESIA_CENTER = [-2.5, 118];
+  var COLORS = ['#2563eb', '#dc2626', '#059669', '#d97706', '#7c3aed', '#0891b2', '#be185d', '#4d7c0f'];
+  var S = {
+    bound: false,
+    loading: false,
+    leafletPromise: null,
+    map: null,
+    layer: null,
+    meLayer: null,
+    data: null,
+    origin: null,
+    myPos: null,
+    meMarker: null,
+    skipped: {},
+    handled: {},
+    queue: [],
+    current: null,
+    modal: null,
+    counter: 0,
+    limit: 900,
+    markerByMarking: {},
+    filter: { q: '', vehicle: '', time: '', sort: 'default' },
+    selected: {},
+    previewMap: null,
+    previewMarker: null,
+    previewHit: null,
+    previewMoved: false,
+    previewDest: null,
+    previewFullAddress: '',
+    manualMap: null,
+    manualMarker: null,
+    manualDest: null,
+    manualFullAddress: '',
+    busy: false
+  };
+  var el = {};
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function token() {
+    try {
+      var s = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null');
+      return s && s.token ? String(s.token) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function api(fn, payload) {
+    return new Promise(function (resolve, reject) {
+      try {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          throw new Error('Runtime Google Apps Script tidak tersedia. Buka aplikasi dari URL deployment.');
+        }
+        var runner = google.script.run
+          .withSuccessHandler(function (res) {
+            if (res && res.ok) { resolve(res.data || null); return; }
+            var err = new Error((res && res.message) || 'Permintaan gagal.');
+            err.data = (res && res.data) || null;
+            reject(err);
+          })
+          .withFailureHandler(function (err) {
+            reject(err instanceof Error ? err : new Error(String(err || 'Permintaan gagal.')));
+          });
+        var fnRunner = runner[fn];
+        if (typeof fnRunner !== 'function') throw new Error('Fungsi server ' + fn + ' tidak tersedia.');
+        if (fn === 'peta_getTujuan') fnRunner(token());
+        else fnRunner(payload || {}, token());
+      } catch (e) {
+        reject(e);
+      }
+    });
+  }
+
+  function toast(msg) {
+    try {
+      if (typeof window.showToast === 'function') { window.showToast(msg); return; }
+    } catch (e) {}
+    setMapStatus(msg);
+  }
+
+  function setMapStatus(msg) {
+    if (el.mapStatus) el.mapStatus.textContent = msg || '';
+  }
+
+  function showError(msg) {
+    if (!el.error) return;
+    el.error.textContent = msg;
+    el.error.hidden = false;
+  }
+
+  function clearError() {
+    if (!el.error) return;
+    el.error.textContent = '';
+    el.error.hidden = true;
+  }
+
+  function updateCounter(n, limit) {
+    if (typeof n === 'number' && isFinite(n)) S.counter = n;
+    if (typeof limit === 'number' && limit > 0) S.limit = limit;
+    if (el.counter) el.counter.textContent = 'Geocoding Google hari ini: ' + S.counter + '/' + S.limit;
+  }
+
+  function setOsmBadge(on) {
+    if (el.osmBadge) el.osmBadge.hidden = !on;
+  }
+
+  function ensureLeaflet() {
+    if (window.L) return Promise.resolve(window.L);
+    if (S.leafletPromise) return S.leafletPromise;
+    S.leafletPromise = new Promise(function (resolve, reject) {
+      var done = false;
+      function fail() {
+        if (done) return;
+        done = true;
+        reject(new Error('Leaflet gagal dimuat. Periksa koneksi internet lalu tekan Segarkan.'));
+      }
+      if (!document.getElementById('peta-leaflet-css')) {
+        var link = document.createElement('link');
+        link.id = 'peta-leaflet-css';
+        link.rel = 'stylesheet';
+        link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+        document.head.appendChild(link);
+      }
+      var old = document.getElementById('peta-leaflet-js');
+      var script = old || document.createElement('script');
+      script.id = 'peta-leaflet-js';
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.async = true;
+      script.onload = function () {
+        if (done) return;
+        done = true;
+        if (window.L) resolve(window.L);
+        else reject(new Error('Leaflet tidak tersedia setelah dimuat.'));
+      };
+      script.onerror = fail;
+      if (!old) document.head.appendChild(script);
+      setTimeout(fail, 15000);
+    });
+    return S.leafletPromise;
+  }
+
+  function initMap() {
+    if (S.map) return;
+    S.map = L.map('peta-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(S.map);
+    S.layer = L.layerGroup().addTo(S.map);
+    S.meLayer = L.layerGroup().addTo(S.map);
+    S.map.on('popupopen', function (ev) {
+      var node = ev.popup && ev.popup.getElement ? ev.popup.getElement() : null;
+      if (!node) return;
+      var btn = node.querySelector('[data-peta-ganti]');
+      if (!btn) return;
+      var marking = btn.getAttribute('data-marking') || '';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var dest = findDest(marking);
+        if (dest) openConfirm(dest);
+      });
+    });
+  }
+
+  function placeMe() {
+    if (!S.map || !S.meLayer) return;
+    S.meLayer.clearLayers();
+    if (!S.myPos) return;
+    S.meMarker = L.circleMarker([S.myPos.lat, S.myPos.lng], {
+      radius: 8, color: '#ffffff', weight: 2, fillColor: '#16a34a', fillOpacity: 1
+    }).bindPopup('<div class="peta-popup"><b>Lokasi Saya</b>' +
+      (S.myPos.acc ? '<div class="peta-popup-meta">Akurasi ±' + Math.round(S.myPos.acc) + ' m</div>' : '') + '</div>');
+    S.meMarker.addTo(S.meLayer);
+  }
+
+  function locate(center) {
+    return new Promise(function (resolve) {
+      function fallback() {
+        if (S.origin) {
+          S.myPos = { lat: S.origin.lat, lng: S.origin.lng, acc: 0 };
+          placeMe();
+          if (center && S.map) S.map.setView([S.myPos.lat, S.myPos.lng], 14);
+          setMapStatus('Lokasi perangkat tidak tersedia — memakai titik gudang dari Settings.');
+        } else {
+          setMapStatus('Lokasi perangkat tidak tersedia dan ORIGIN_LAT/LNG belum diisi di sheet Settings.');
+        }
+        resolve(S.myPos);
+      }
+      if (!navigator.geolocation) { fallback(); return; }
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        S.myPos = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: pos.coords.accuracy || 0
+        };
+        placeMe();
+        if (center && S.map) S.map.setView([S.myPos.lat, S.myPos.lng], 15);
+        setMapStatus('');
+        resolve(S.myPos);
+      }, fallback, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+    });
+  }
+
+  function colorFor(key) {
+    var s = String(key || '');
+    var h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
+    return COLORS[h % COLORS.length];
+  }
+
+  function normalizePhone(raw) {
+    var digits = String(raw || '').replace(/\D/g, '');
+    if (!digits) return { call: '', wa: '' };
+    var core = digits.replace(/^0+/, '');
+    if (core.indexOf('62') === 0) core = core.slice(2);
+    return { call: '0' + core, wa: '62' + core };
+  }
+
+  function haversine(a, b) {
+    if (!a || !b) return null;
+    var R = 6371000;
+    var dLat = (b.lat - a.lat) * Math.PI / 180;
+    var dLng = (b.lng - a.lng) * Math.PI / 180;
+    var la1 = a.lat * Math.PI / 180;
+    var la2 = b.lat * Math.PI / 180;
+    var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(la1) * Math.cos(la2) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  function fmtDist(m) {
+    if (m == null || !isFinite(m)) return '';
+    if (m < 1000) return Math.round(m) + ' m';
+    return (m / 1000).toFixed(1) + ' km';
+  }
+
+  function anchorPoint() {
+    if (S.myPos) return S.myPos;
+    if (S.origin) return S.origin;
+    return null;
+  }
+
+  function pointFor(dest) {
+    if (!dest) return null;
+    if (dest.defaultAddress && isFinite(dest.defaultAddress.lat)) return dest.defaultAddress;
+    var list = dest.addresses || [];
+    for (var i = 0; i < list.length; i++) {
+      if (isFinite(list[i].lat) && isFinite(list[i].lng)) return list[i];
+    }
+    return null;
+  }
+
+  function nearestDistance(dest) {
+    var a = anchorPoint();
+    if (!a) return null;
+    var list = dest.addresses || [];
+    var best = null;
+    for (var i = 0; i < list.length; i++) {
+      var d = haversine(a, { lat: list[i].lat, lng: list[i].lng });
+      if (d != null && (best == null || d < best)) best = d;
+    }
+    return best;
+  }
+
+  function findDest(marking) {
+    var list = (S.data && S.data.destinations) || [];
+    var key = String(marking || '').toUpperCase();
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].marking).toUpperCase() === key) return list[i];
+    }
+    return null;
+  }
+
+  function timeBucket(t) {
+    var m = String(t || '').match(/(\d{1,2})[:.](\d{2})/);
+    if (!m) return '';
+    var mins = Number(m[1]) * 60 + Number(m[2]);
+    if (mins < 8 * 60) return 'early';
+    if (mins < 12 * 60) return 'morning';
+    if (mins < 17 * 60) return 'afternoon';
+    return 'evening';
+  }
+
+  function visibleDests() {
+    var list = ((S.data && S.data.destinations) || []).slice();
+    var q = S.filter.q.trim().toLowerCase();
+    list = list.filter(function (d) {
+      if (q && String(d.marking).toLowerCase().indexOf(q) === -1) return false;
+      if (S.filter.vehicle && String(d.vehicle).toLowerCase() !== S.filter.vehicle.toLowerCase()) return false;
+      if (S.filter.time && timeBucket(d.operationalTime) !== S.filter.time) return false;
+      return true;
+    });
+    if (S.filter.sort === 'near' && anchorPoint()) {
+      list.sort(function (a, b) {
+        var da = nearestDistance(a);
+        var db = nearestDistance(b);
+        if (da == null && db == null) return 0;
+        if (da == null) return 1;
+        if (db == null) return -1;
+        return da - db;
+      });
+    }
+    return list;
+  }
+
+  function popupHtml(dest, addr) {
+    var ph = normalizePhone(dest.phone);
+    var lat = addr.lat, lng = addr.lng;
+    var html = '<div class="peta-popup">';
+    html += '<b>' + esc(dest.marking) + '</b>';
+    html += '<div class="peta-popup-addr">' + esc(addr.address || dest.address || '-') + '</div>';
+    html += '<div class="peta-popup-meta">PIC: ' + esc(dest.pic || '-') + (ph.call ? ' • ' + esc(ph.call) : '') + '</div>';
+    html += '<div class="peta-popup-meta">Vehicle: ' + esc(dest.vehicle || '-') + ' • Operasional: ' + esc(dest.operationalTime || '-') + '</div>';
+    if (addr.sumber) html += '<div class="peta-src">Titik: ' + esc(addr.sumber) + (addr.presisi ? ' (' + esc(addr.presisi) + ')' : '') + '</div>';
+    html += '<div class="peta-popup-actions">';
+    if (ph.call) html += '<a class="peta-btn peta-btn-sm" href="tel:' + esc(ph.call) + '">Telepon</a>';
+    if (ph.wa) html += '<a class="peta-btn peta-btn-sm" href="https://wa.me/' + esc(ph.wa) + '" target="_blank" rel="noopener">WhatsApp</a>';
+    html += '<a class="peta-btn peta-btn-sm" href="https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
+    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-ganti="1" data-marking="' + esc(dest.marking) + '">Ganti alamat</button>';
+    html += '</div></div>';
+    return html;
+  }
+
+  function renderMarkers() {
+    if (!S.map || !S.layer) return;
+    S.layer.clearLayers();
+    S.markerByMarking = {};
+    var list = visibleDests();
+    list.forEach(function (dest) {
+      var addr = pointFor(dest);
+      if (!addr) return;
+      var color = colorFor(dest.vehicle || dest.marking);
+      var marker = L.circleMarker([addr.lat, addr.lng], {
+        radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 1
+      });
+      marker.bindPopup(popupHtml(dest, addr), { maxWidth: 300 });
+      marker.addTo(S.layer);
+      S.markerByMarking[String(dest.marking).toUpperCase()] = marker;
+    });
+  }
+
+  function renderLegend() {
+    if (!el.legend) return;
+    el.legend.innerHTML = '';
+    var vehicles = {};
+    ((S.data && S.data.destinations) || []).forEach(function (d) {
+      var v = String(d.vehicle || '').trim();
+      if (v) vehicles[v] = true;
+    });
+    var keys = Object.keys(vehicles).sort();
+    if (!keys.length) {
+      var em = document.createElement('span');
+      em.className = 'peta-legend-empty';
+      em.textContent = 'Belum ada data vehicle.';
+      el.legend.appendChild(em);
+      return;
+    }
+    keys.forEach(function (v) {
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'peta-legend-chip';
+      var dot = document.createElement('span');
+      dot.className = 'peta-dot';
+      dot.style.background = colorFor(v);
+      chip.appendChild(dot);
+      chip.appendChild(document.createTextNode(v));
+      chip.addEventListener('click', function () {
+        if (el.filterVehicle) {
+          el.filterVehicle.value = el.filterVehicle.value === v ? '' : v;
+          S.filter.vehicle = el.filterVehicle.value;
+        }
+        renderMarkers();
+        renderList();
+      });
+      el.legend.appendChild(chip);
+    });
+  }
+
+  function renderList() {
+    if (!el.list) return;
+    el.list.innerHTML = '';
+    var list = visibleDests();
+    if (!list.length) {
+      var empty = document.createElement('div');
+      empty.className = 'peta-empty';
+      empty.textContent = ((S.data && S.data.destinations) || []).length
+        ? 'Tidak ada MARKING yang cocok dengan filter.'
+        : 'Belum ada baris dengan Confirm Need = Yes.';
+      el.list.appendChild(empty);
+      return;
+    }
+    list.forEach(function (dest) {
+      var addr = pointFor(dest);
+      var item = document.createElement('div');
+      item.className = 'peta-item';
+
+      var top = document.createElement('div');
+      top.className = 'peta-item-top';
+      var dot = document.createElement('span');
+      dot.className = 'peta-dot';
+      dot.style.background = colorFor(dest.vehicle || dest.marking);
+      var name = document.createElement('b');
+      name.textContent = dest.marking;
+      var chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = !!S.selected[String(dest.marking).toUpperCase()];
+      chk.disabled = !addr;
+      chk.addEventListener('click', function (e) { e.stopPropagation(); });
+      chk.addEventListener('change', function () {
+        var key = String(dest.marking).toUpperCase();
+        if (chk.checked) S.selected[key] = true;
+        else delete S.selected[key];
+      });
+      top.appendChild(dot);
+      top.appendChild(name);
+      top.appendChild(chk);
+
+      var meta = document.createElement('div');
+      meta.className = 'peta-item-meta';
+      var dist = nearestDistance(dest);
+      meta.textContent = [dest.vehicle || '-', dest.operationalTime || '-', fmtDist(dist)].filter(Boolean).join(' • ');
+
+      var addrDiv = document.createElement('div');
+      addrDiv.className = 'peta-item-addr';
+      addrDiv.textContent = addr ? addr.address : (dest.address || 'Alamat belum diisi.');
+
+      item.appendChild(top);
+      item.appendChild(meta);
+      item.appendChild(addrDiv);
+
+      if (!addr) {
+        var badge = document.createElement('span');
+        badge.className = 'peta-badge peta-badge-warn';
+        badge.textContent = 'Belum ada titik';
+        item.appendChild(badge);
+      } else if (dest.confirmedToday) {
+        var okBadge = document.createElement('span');
+        okBadge.className = 'peta-badge peta-badge-ok';
+        okBadge.textContent = (dest.addresses || []).length > 1 ? 'Terkonfirmasi • ' + dest.addresses.length + ' alamat' : 'Terkonfirmasi';
+        item.appendChild(okBadge);
+      }
+
+      item.addEventListener('click', function () {
+        var marker = S.markerByMarking[String(dest.marking).toUpperCase()];
+        if (marker) {
+          S.map.setView(marker.getLatLng(), Math.max(S.map.getZoom(), 15));
+          marker.openPopup();
+        } else {
+          openAddressForm(dest);
+        }
+      });
+
+      el.list.appendChild(item);
+    });
+  }
+
+  function renderAll() {
+    renderLegend();
+    renderMarkers();
+    renderList();
+  }
+
+  function refreshVehicles() {
+    if (!el.filterVehicle) return;
+    var current = S.filter.vehicle;
+    var vehicles = {};
+    ((S.data && S.data.destinations) || []).forEach(function (d) {
+      var v = String(d.vehicle || '').trim();
+      if (v) vehicles[v] = true;
+    });
+    el.filterVehicle.innerHTML = '';
+    var optAll = document.createElement('option');
+    optAll.value = '';
+    optAll.textContent = 'Semua Vehicle';
+    el.filterVehicle.appendChild(optAll);
+    Object.keys(vehicles).sort().forEach(function (v) {
+      var opt = document.createElement('option');
+      opt.value = v;
+      opt.textContent = v;
+      el.filterVehicle.appendChild(opt);
+    });
+    el.filterVehicle.value = vehicles[current] ? current : '';
+    S.filter.vehicle = el.filterVehicle.value;
+  }
+
+  function fitAll() {
+    if (!S.map) return;
+    var pts = [];
+    visibleDests().forEach(function (d) {
+      var a = pointFor(d);
+      if (a) pts.push([a.lat, a.lng]);
+    });
+    if (S.myPos) pts.push([S.myPos.lat, S.myPos.lng]);
+    if (!pts.length) { toast('Belum ada titik untuk ditampilkan.'); return; }
+    if (pts.length === 1) { S.map.setView(pts[0], 14); return; }
+    S.map.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 16 });
+  }
+
+  function refresh() {
+    if (S.loading) return;
+    S.loading = true;
+    clearError();
+    setMapStatus('Memuat data tujuan...');
+    api('peta_getTujuan').then(function (data) {
+      S.data = data || { destinations: [] };
+      S.origin = data && data.origin ? data.origin : null;
+      updateCounter(data && data.geocodeToday, data && data.geocodeLimit);
+      refreshVehicles();
+      renderAll();
+      setMapStatus('');
+      buildQueue();
+    }).catch(function (err) {
+      showError('Gagal memuat data peta: ' + (err && err.message ? err.message : String(err)));
+      setMapStatus('');
+    }).then(function () {
+      S.loading = false;
+      nextPrompt();
+    });
+  }
+
+  function buildQueue() {
+    var list = (S.data && S.data.destinations) || [];
+    S.queue = list.filter(function (d) {
+      var key = String(d.marking).toUpperCase();
+      if (S.handled[key]) return false;
+      if (S.skipped[key]) return false;
+      if (d.confirmedToday) return false;
+      return true;
+    });
+  }
+
+  function nextPrompt() {
+    if (S.modal || S.loading) return;
+    while (S.queue.length) {
+      var dest = S.queue.shift();
+      var key = String(dest.marking).toUpperCase();
+      if (S.handled[key] || S.skipped[key] || dest.confirmedToday) continue;
+      if (dest.addresses && dest.addresses.length) openConfirm(dest);
+      else openAddressForm(dest);
+      return;
+    }
+  }
+
+  function setModal(name) {
+    S.modal = name;
+    if (el.modalConfirm) el.modalConfirm.hidden = name !== 'confirm';
+    if (el.modalAddress) el.modalAddress.hidden = name !== 'address';
+  }
+
+  function openConfirm(dest) {
+    if (!dest) return;
+    S.current = dest;
+    var body = el.confirmBody;
+    if (!body) return;
+    body.innerHTML = '';
+    var title = el.confirmTitle;
+    if (title) title.textContent = 'Alamat kirim untuk ' + dest.marking + ' masih sama?';
+    var wrap = document.createElement('div');
+    wrap.className = 'peta-confirm-list';
+    var list = dest.addresses || [];
+    var defId = dest.defaultAddress ? dest.defaultAddress.id : (list[0] && list[0].id);
+    list.forEach(function (a) {
+      var label = document.createElement('label');
+      label.className = 'peta-confirm-item';
+      var radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = 'peta-addr-choice';
+      radio.value = String(a.id);
+      radio.checked = a.id === defId;
+      var text = document.createElement('span');
+      text.textContent = a.address || '-';
+      var small = document.createElement('small');
+      small.textContent = 'Terakhir dipakai: ' + (a.lastUsed || '-') + (a.sumber ? ' • ' + a.sumber : '');
+      text.appendChild(small);
+      label.appendChild(radio);
+      label.appendChild(text);
+      wrap.appendChild(label);
+    });
+    body.appendChild(wrap);
+    setModal('confirm');
+  }
+
+  function closeConfirm() {
+    S.current = null;
+    setModal(null);
+  }
+
+  function selectedConfirmId() {
+    var input = document.querySelector('#peta-confirm-body input[name="peta-addr-choice"]:checked');
+    return input ? Number(input.value) : 0;
+  }
+
+  function confirmYes() {
+    var dest = S.current;
+    if (!dest || S.busy) return;
+    var id = selectedConfirmId();
+    if (!id) { toast('Pilih alamat terlebih dulu.'); return; }
+    S.busy = true;
+    if (el.confirmYes) el.confirmYes.disabled = true;
+    api('peta_confirmToday', { marking: dest.marking, addressId: id }).then(function () {
+      var list = dest.addresses || [];
+      var idx = -1;
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) { idx = i; break; }
+      if (idx > 0) {
+        var chosen = list.splice(idx, 1)[0];
+        list.unshift(chosen);
+      }
+      list.forEach(function (a) { a.isDefault = a.id === id; });
+      dest.addresses = list;
+      dest.defaultAddress = list[0] || null;
+      dest.confirmedToday = { addressId: id, at: '' };
+      S.handled[String(dest.marking).toUpperCase()] = true;
+      delete S.skipped[String(dest.marking).toUpperCase()];
+      closeConfirm();
+      renderAll();
+      toast('Alamat dikonfirmasi.');
+      nextPrompt();
+    }).catch(function (err) {
+      toast('Gagal menyimpan konfirmasi: ' + (err && err.message ? err.message : String(err)));
+    }).then(function () {
+      S.busy = false;
+      if (el.confirmYes) el.confirmYes.disabled = false;
+    });
+  }
+
+  function confirmNo() {
+    var dest = S.current;
+    if (!dest) return;
+    closeConfirm();
+    openAddressForm(dest);
+  }
+
+  function skipCurrent() {
+    var dest = S.current || S.manualDest || S.previewDest;
+    if (dest) {
+      var key = String(dest.marking).toUpperCase();
+      S.skipped[key] = true;
+      toast('Dilewati. Lengkapi nanti lewat sidebar.');
+    }
+    closeAllModals();
+    renderAll();
+    nextPrompt();
+  }
+
+  function closeAllModals() {
+    S.current = null;
+    S.previewDest = null;
+    S.previewHit = null;
+    S.previewMoved = false;
+    S.previewFullAddress = '';
+    S.manualDest = null;
+    S.manualFullAddress = '';
+    if (el.previewWrap) el.previewWrap.hidden = true;
+    if (el.manualWrap) el.manualWrap.hidden = true;
+    if (el.addressMsg) el.addressMsg.hidden = true;
+    if (el.fillWrap) el.fillWrap.hidden = true;
+    setModal(null);
+  }
+
+  function clearAddressForm() {
+    ['street', 'village', 'district', 'city', 'province', 'postal', 'landmark'].forEach(function (k) {
+      if (el['f_' + k]) el['f_' + k].value = '';
+    });
+    if (el.fillDb) el.fillDb.checked = false;
+    if (el.addressMsg) { el.addressMsg.textContent = ''; el.addressMsg.hidden = true; }
+    if (el.previewWrap) el.previewWrap.hidden = true;
+    if (el.manualWrap) el.manualWrap.hidden = true;
+    S.previewHit = null;
+    S.previewMoved = false;
+    S.previewFullAddress = '';
+    if (el.manualInput) el.manualInput.value = '';
+    if (el.savePoint) el.savePoint.disabled = false;
+    if (el.find) el.find.disabled = false;
+    if (el.find) el.find.textContent = 'Cari titik & pratinjau';
+  }
+
+  function openAddressForm(dest) {
+    if (!dest) return;
+    S.current = dest;
+    clearAddressForm();
+    if (el.addressTitle) el.addressTitle.textContent = 'Alamat kirim — ' + dest.marking;
+    if (el.dbNote) {
+      if (dest.address) {
+        el.dbNote.textContent = 'Alamat dari Customer Database: ' + dest.address;
+        el.dbNote.hidden = false;
+      } else {
+        el.dbNote.textContent = 'Alamat di Customer Database kosong. Lengkapi alamat kirim di bawah.';
+        el.dbNote.hidden = false;
+      }
+    }
+    if (dest.address && el.f_street) el.f_street.value = dest.address;
+    if (el.fillWrap) el.fillWrap.hidden = !dest.dbAddressEmpty;
+    setModal('address');
+    setTimeout(function () {
+      if (el.previewMap && S.previewMap) S.previewMap.invalidateSize();
+      if (el.manualMap && S.manualMap) S.manualMap.invalidateSize();
+      if (el.f_street) { try { el.f_street.focus(); } catch (e) {} }
+    }, 80);
+  }
+
+  function showAddressMsg(kind, text) {
+    if (!el.addressMsg) return;
+    el.addressMsg.className = 'peta-msg ' + (kind === 'err' ? 'peta-msg-err' : kind === 'ok' ? 'peta-msg-ok' : 'peta-msg-info');
+    el.addressMsg.textContent = text;
+    el.addressMsg.hidden = false;
+  }
+
+  function composeAddress() {
+    return [
+      el.f_street ? el.f_street.value.trim() : '',
+      el.f_village ? el.f_village.value.trim() : '',
+      el.f_district ? el.f_district.value.trim() : '',
+      el.f_city ? el.f_city.value.trim() : '',
+      el.f_province ? el.f_province.value.trim() : '',
+      el.f_postal ? el.f_postal.value.trim() : '',
+      el.f_landmark ? el.f_landmark.value.trim() : ''
+    ].filter(Boolean).join(', ');
+  }
+
+  function requiredAddressOk() {
+    var need = [
+      [el.f_street, 'Jalan + nomor'],
+      [el.f_village, 'Kelurahan'],
+      [el.f_district, 'Kecamatan'],
+      [el.f_city, 'Kota/Kabupaten'],
+      [el.f_province, 'Provinsi']
+    ];
+    for (var i = 0; i < need.length; i++) {
+      if (!need[i][0] || !need[i][0].value.trim()) {
+        showAddressMsg('err', 'Lengkapi ' + need[i][1] + ' terlebih dulu.');
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function ensurePreviewMap() {
+    if (!window.L) return null;
+    if (!S.previewMap) {
+      S.previewMap = L.map('peta-preview-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap'
+      }).addTo(S.previewMap);
+      S.previewMap.on('click', placePreview);
+    }
+    return S.previewMap;
+  }
+
+  function placePreviewAt(lat, lng, radius) {
+    var map = ensurePreviewMap();
+    if (!map) return;
+    if (S.previewMarker) {
+      S.previewMarker.setLatLng([lat, lng]);
+    } else {
+      S.previewMarker = L.marker([lat, lng], { draggable: true }).addTo(map);
+      S.previewMarker.on('dragend', function () {
+        S.previewMoved = true;
+        placePreview(S.previewMarker.getLatLng());
+      });
+    }
+    map.setView([lat, lng], radius || 16);
+    setTimeout(function () { map.invalidateSize(); }, 60);
+  }
+
+  function placePreview(latlng) {
+    if (!S.previewMarker) return;
+    S.previewMarker.setLatLng(latlng);
+    S.previewMoved = true;
+    var src = document.querySelector('#peta-preview-wrap .peta-src-line');
+    if (src) src.textContent = 'Pin digeser manual — sumber akan disimpan sebagai manual.';
+  }
+
+  function ensureManualMap() {
+    if (!window.L) return null;
+    if (!S.manualMap) {
+      S.manualMap = L.map('peta-manual-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; OpenStreetMap'
+      }).addTo(S.manualMap);
+      S.manualMap.on('click', function (ev) {
+        if (S.manualMarker) S.manualMarker.setLatLng(ev.latlng);
+        else S.manualMarker = L.marker(ev.latlng, { draggable: true }).addTo(S.manualMap);
+      });
+    }
+    return S.manualMap;
+  }
+
+  function setManualMarker(lat, lng) {
+    var map = ensureManualMap();
+    if (!map) return;
+    if (S.manualMarker) S.manualMarker.setLatLng([lat, lng]);
+    else {
+      S.manualMarker = L.marker([lat, lng], { draggable: true }).addTo(map);
+      S.manualMarker.on('dragend', function () { /* koordinat dibaca saat simpan */ });
+    }
+    map.setView([lat, lng], 16);
+    setTimeout(function () { map.invalidateSize(); }, 60);
+  }
+
+  function parseCoords(text) {
+    var s = String(text || '').trim();
+    if (!s) return null;
+    var mAt = s.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (mAt) return { lat: Number(mAt[1]), lng: Number(mAt[2]) };
+    var mBang = s.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+    if (mBang) return { lat: Number(mBang[1]), lng: Number(mBang[2]) };
+    var mPlain = s.match(/(-?\d+(?:[.,]\d+)?)\s*[,;]\s*(-?\d+(?:[.,]\d+)?)/);
+    if (mPlain) {
+      return {
+        lat: Number(mPlain[1].replace(',', '.')),
+        lng: Number(mPlain[2].replace(',', '.'))
+      };
+    }
+    return null;
+  }
+
+  function findPoint() {
+    if (!requiredAddressOk() || S.busy) return;
+    var dest = S.current;
+    if (!dest) return;
+    var address = composeAddress();
+    S.previewFullAddress = address;
+    S.busy = true;
+    if (el.find) { el.find.disabled = true; el.find.textContent = 'Mencari titik...'; }
+    if (el.previewWrap) el.previewWrap.hidden = true;
+    if (el.manualWrap) el.manualWrap.hidden = true;
+    showAddressMsg('info', 'Mencari titik untuk alamat ini...');
+
+    api('peta_geocode', { address: address }).then(function (hit) {
+      S.previewHit = hit;
+      S.previewMoved = false;
+      updateCounter(hit && hit.counterToday, hit && hit.limit);
+      setOsmBadge(hit && hit.sumber === 'osm');
+      if (el.previewWrap) el.previewWrap.hidden = false;
+      var wrap = el.previewWrap;
+      var oldNote = wrap ? wrap.querySelector('.peta-src-line') : null;
+      var note = oldNote;
+      if (!note && wrap) {
+        note = document.createElement('div');
+        note.className = 'peta-preview-hint peta-src-line';
+        wrap.insertBefore(note, wrap.firstChild);
+      }
+      if (note) {
+        note.textContent = 'Titik ditemukan (' + (hit.sumber === 'osm' ? 'OSM' : hit.fromCache ? 'cache' : 'Google') +
+          (hit.presisi ? ' • ' + hit.presisi : '') + '). Periksa pin, geser bila perlu.';
+      }
+      placePreviewAt(hit.lat, hit.lng, 16);
+      showAddressMsg('ok', 'Titik siap disimpan. Periksa pratinjau di bawah.');
+    }).catch(function (err) {
+      var data = err && err.data ? err.data : null;
+      if (data) updateCounter(data.counterToday, data.limit);
+      showAddressMsg('err', err && err.message ? err.message : 'Gagal mencari titik.');
+      if (data && data.reason === 'exhausted') {
+        S.manualDest = dest;
+        S.manualFullAddress = address;
+        if (el.manualWrap) el.manualWrap.hidden = false;
+        if (el.manualInput) el.manualInput.value = '';
+        setTimeout(function () {
+          var map = ensureManualMap();
+          if (map) {
+            var base = S.origin || null;
+            if (base) {
+              if (S.manualMarker) S.manualMarker.setLatLng([base.lat, base.lng]);
+              else {
+                S.manualMarker = L.marker([base.lat, base.lng], { draggable: true }).addTo(map);
+              }
+              map.setView([base.lat, base.lng], 14);
+            }
+            map.invalidateSize();
+          }
+        }, 80);
+      }
+    }).then(function () {
+      S.busy = false;
+      if (el.find) { el.find.disabled = false; el.find.textContent = 'Cari titik & pratinjau'; }
+    });
+  }
+
+  function savePoint() {
+    var dest = S.current;
+    if (!dest || !S.previewHit || !S.previewMarker || S.busy) return;
+    var ll = S.previewMarker.getLatLng();
+    var sumber = S.previewMoved ? 'manual' : (S.previewHit.sumber || 'manual');
+    var presisi = S.previewMoved ? 'MANUAL' : (S.previewHit.presisi || '');
+    saveAddressAndConfirm(dest, {
+      address: S.previewFullAddress || composeAddress(),
+      lat: ll.lat,
+      lng: ll.lng,
+      presisi: presisi,
+      sumber: sumber,
+      placeId: S.previewHit.placeId || '',
+      fillCustomerDb: !!(el.fillDb && el.fillDb.checked)
+    });
+  }
+
+  function saveManual() {
+    var dest = S.manualDest || S.current;
+    if (!dest || !S.manualMarker || S.busy) return;
+    var ll = S.manualMarker.getLatLng();
+    saveAddressAndConfirm(dest, {
+      address: S.manualFullAddress || composeAddress(),
+      lat: ll.lat,
+      lng: ll.lng,
+      presisi: 'MANUAL',
+      sumber: 'manual',
+      placeId: '',
+      fillCustomerDb: !!(el.fillDb && el.fillDb.checked)
+    });
+  }
+
+  function saveAddressAndConfirm(dest, payload) {
+    if (!payload.address || payload.address.length < 5) {
+      showAddressMsg('err', 'Alamat terlalu pendek.');
+      return;
+    }
+    S.busy = true;
+    if (el.savePoint) el.savePoint.disabled = true;
+    if (el.manualSave) el.manualSave.disabled = true;
+    showAddressMsg('info', 'Menyimpan titik...');
+    var body = {
+      marking: dest.marking,
+      address: payload.address,
+      lat: payload.lat,
+      lng: payload.lng,
+      presisi: payload.presisi,
+      sumber: payload.sumber,
+      placeId: payload.placeId,
+      fillCustomerDb: payload.fillCustomerDb
+    };
+    api('peta_saveAddress', body).then(function (saved) {
+      return api('peta_confirmToday', { marking: dest.marking, addressId: saved.addressId }).then(
+        function () { return saved; },
+        function () { return saved; }
+      );
+    }).then(function (saved) {
+      var key = String(dest.marking).toUpperCase();
+      var list = (dest.addresses || []).filter(function (a) { return a.id !== saved.addressId; });
+      var newAddr = {
+        id: saved.addressId,
+        marking: dest.marking,
+        address: saved.address,
+        lat: saved.lat,
+        lng: saved.lng,
+        presisi: saved.presisi,
+        sumber: saved.sumber,
+        placeId: saved.placeId,
+        lastUsed: saved.lastUsed,
+        isDefault: true
+      };
+      list.forEach(function (a) { a.isDefault = false; });
+      list.unshift(newAddr);
+      dest.addresses = list;
+      dest.defaultAddress = newAddr;
+      dest.confirmedToday = { addressId: saved.addressId, at: saved.lastUsed };
+      if (saved.filledCustomerDb) dest.dbAddressEmpty = false;
+      S.handled[key] = true;
+      delete S.skipped[key];
+      closeAllModals();
+      renderAll();
+      toast('Alamat tersimpan.');
+      nextPrompt();
+    }).catch(function (err) {
+      showAddressMsg('err', 'Gagal menyimpan titik: ' + (err && err.message ? err.message : String(err)));
+    }).then(function () {
+      S.busy = false;
+      if (el.savePoint) el.savePoint.disabled = false;
+      if (el.manualSave) el.manualSave.disabled = false;
+    });
+  }
+
+  function manualParse() {
+    var dest = S.current;
+    if (!dest) return;
+    S.manualFullAddress = composeAddress();
+    var parsed = parseCoords(el.manualInput ? el.manualInput.value : '');
+    if (!parsed) {
+      showAddressMsg('err', 'Koordinat tidak dikenali. Tempel link Google Maps atau tulis "lat, lng".');
+      return;
+    }
+    if (!(parsed.lat >= -11 && parsed.lat <= 6 && parsed.lng >= 95 && parsed.lng <= 141)) {
+      showAddressMsg('err', 'Koordinat di luar Indonesia. Periksa kembali.');
+      return;
+    }
+    if (el.manualWrap) el.manualWrap.hidden = false;
+    S.manualDest = dest;
+    setManualMarker(parsed.lat, parsed.lng);
+    showAddressMsg('ok', 'Koordinat terbaca. Geser pin bila perlu, lalu simpan manual.');
+  }
+
+  function routeSelected() {
+    var picks = [];
+    Object.keys(S.selected).forEach(function (key) {
+      if (!S.selected[key]) return;
+      var d = findDest(key);
+      var a = pointFor(d);
+      if (d && a) picks.push(a);
+    });
+    if (!picks.length) { toast('Centang MARKING yang ingin dirutekan.'); return; }
+    var pts = [];
+    var anchor = anchorPoint();
+    if (anchor) pts.push(anchor.lat + ',' + anchor.lng);
+    picks.slice(0, 9).forEach(function (a) { pts.push(a.lat + ',' + a.lng); });
+    var url = 'https://www.google.com/maps/dir/' + pts.join('/') + '?travelmode=driving';
+    window.open(url, '_blank', 'noopener');
+  }
+
+  function bind() {
+    if (S.bound) return;
+    S.bound = true;
+    el.map = $('peta-map');
+    el.mapStatus = $('peta-map-status');
+    el.error = $('peta-error');
+    el.legend = $('peta-legend');
+    el.list = $('peta-list');
+    el.counter = $('peta-geo-counter');
+    el.osmBadge = $('peta-osm-badge');
+    el.search = $('peta-search');
+    el.filterVehicle = $('peta-filter-vehicle');
+    el.filterTime = $('peta-filter-time');
+    el.sort = $('peta-sort');
+    el.route = $('peta-route');
+    el.refresh = $('peta-refresh');
+    el.center = $('peta-center');
+    el.fit = $('peta-fit');
+    el.modalConfirm = $('peta-modal-confirm');
+    el.modalAddress = $('peta-modal-address');
+    el.confirmTitle = $('peta-confirm-title');
+    el.confirmBody = $('peta-confirm-body');
+    el.confirmYes = $('peta-confirm-yes');
+    el.confirmNo = $('peta-confirm-no');
+    el.confirmSkip = $('peta-confirm-skip');
+    el.addressTitle = $('peta-address-title');
+    el.dbNote = $('peta-db-note');
+    el.fillWrap = $('peta-fill-wrap');
+    el.fillDb = $('peta-fill-db');
+    el.addressMsg = $('peta-address-msg');
+    el.previewWrap = $('peta-preview-wrap');
+    el.manualWrap = $('peta-manual-wrap');
+    el.manualInput = $('peta-manual-input');
+    el.savePoint = $('peta-save-point');
+    el.manualSave = $('peta-manual-save');
+    el.find = $('peta-find');
+    el.f_street = $('peta-f-street');
+    el.f_village = $('peta-f-village');
+    el.f_district = $('peta-f-district');
+    el.f_city = $('peta-f-city');
+    el.f_province = $('peta-f-province');
+    el.f_postal = $('peta-f-postal');
+    el.f_landmark = $('peta-f-landmark');
+    el.previewMap = $('peta-preview-map');
+    el.manualMap = $('peta-manual-map');
+
+    if (el.refresh) el.refresh.addEventListener('click', function () { refresh(); });
+    if (el.center) el.center.addEventListener('click', function () { locate(true); });
+    if (el.fit) el.fit.addEventListener('click', fitAll);
+    if (el.route) el.route.addEventListener('click', routeSelected);
+    if (el.search) el.search.addEventListener('input', function () {
+      S.filter.q = el.search.value || '';
+      renderMarkers();
+      renderList();
+    });
+    if (el.filterVehicle) el.filterVehicle.addEventListener('change', function () {
+      S.filter.vehicle = el.filterVehicle.value || '';
+      renderMarkers();
+      renderList();
+    });
+    if (el.filterTime) el.filterTime.addEventListener('change', function () {
+      S.filter.time = el.filterTime.value || '';
+      renderMarkers();
+      renderList();
+    });
+    if (el.sort) el.sort.addEventListener('change', function () {
+      S.filter.sort = el.sort.value || 'default';
+      renderMarkers();
+      renderList();
+    });
+    if (el.confirmYes) el.confirmYes.addEventListener('click', confirmYes);
+    if (el.confirmNo) el.confirmNo.addEventListener('click', confirmNo);
+    if (el.confirmSkip) el.confirmSkip.addEventListener('click', skipCurrent);
+    if (el.find) el.find.addEventListener('click', findPoint);
+    if (el.savePoint) el.savePoint.addEventListener('click', savePoint);
+    if (el.manualSave) el.manualSave.addEventListener('click', saveManual);
+    var manualParseBtn = $('peta-manual-parse');
+    if (manualParseBtn) manualParseBtn.addEventListener('click', manualParse);
+    var addressSkip = $('peta-address-skip');
+    if (addressSkip) addressSkip.addEventListener('click', skipCurrent);
+    if (el.manualInput) {
+      el.manualInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); manualParse(); }
+      });
+    }
+  }
+
+  function open() {
+    try {
+      if (!S.bound) bind();
+      if (!el.map) return;
+      if (document.documentElement.classList.contains('cargo-client-mode')) {
+        showError('Menu Peta Pengiriman tidak tersedia untuk akun client.');
+        return;
+      }
+      clearError();
+      updateCounter(S.counter, S.limit);
+      ensureLeaflet().then(function () {
+        initMap();
+        setTimeout(function () { if (S.map) S.map.invalidateSize(); }, 60);
+        if (!S.myPos && !S.origin) locate(false);
+        refresh();
+      }).catch(function (err) {
+        showError(err && err.message ? err.message : 'Peta tidak bisa dimuat.');
+      });
+    } catch (err) {
+      showError('Peta gagal dibuka: ' + (err && err.message ? err.message : String(err)));
+    }
+  }
+
+  window.PetaPengiriman = {
+    open: open,
+    refresh: function () { refresh(); }
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function () { if (!S.bound) bind(); });
+  } else {
+    bind();
+  }
+})();
+</script>
+
+
+    </div>
+
     <!-- ==================== ADMIN ==================== -->
 
     <div id="view-admin" class="view">
@@ -2523,6 +3934,14 @@
       <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
 
       <span>Summary</span>
+
+    </button>
+
+    <button type="button" class="nav-btn" onclick="switchTab('peta', this)">
+
+      <svg class="ico ico-lg" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+
+      <span>Peta</span>
 
     </button>
 
@@ -3908,6 +5327,10 @@
     } else if (tab === 'admin') {
 
       switchAdminTab(ACTIVE_ADMIN_TAB);
+
+    } else if (tab === 'peta') {
+
+      try { PetaPengiriman.open(); } catch (e) { console.error(e); }
 
     }
 
