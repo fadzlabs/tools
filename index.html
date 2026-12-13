@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F29_20261213_100_SETUP_DRIVE -->
+<!-- CARGO_BUILD_F31_20261213_102_MARK_PHOTOS -->
 
 <html lang="id">
 
@@ -2709,6 +2709,34 @@
       <input type="file" id="podPhotoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="onPodPhotoPicked(this)">
 
       <input type="file" id="podPhotoGalleryInput" accept="image/*" style="display:none;" onchange="onPodPhotoPicked(this)">
+
+    </div>
+
+  </div>
+
+
+
+  <!-- MODAL LIHAT FOTO POD -->
+
+  <div class="modal-backdrop" id="modalPodPhotoView" onclick="if(event.target===this) closeModal('modalPodPhotoView')">
+
+    <div class="modal-card" style="max-width:640px;">
+
+      <div class="card-title">
+
+        <span id="podPhotoViewCaption">Foto POD</span>
+
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalPodPhotoView')">✕</button>
+
+      </div>
+
+      <img id="podPhotoViewImg" alt="Foto POD" style="width:100%; max-height:70vh; object-fit:contain; border-radius:10px; border:1px solid var(--line); background:var(--surface-2);">
+
+      <div style="display:flex; justify-content:flex-end; margin-top:10px;">
+
+        <a id="podPhotoViewLink" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener">Buka di Drive</a>
+
+      </div>
 
     </div>
 
@@ -7614,6 +7642,23 @@
     });
     const rows = acts.slice().sort((a, b) => (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0));
 
+    const photoRows = acts.filter(a => POD_PHOTOS[a.rowNumber]).sort((a, b) => (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0));
+
+    const photoCardHtml = photoRows.length === 0 ? '' : `
+      <div class="card" style="margin-bottom:10px;">
+        <div class="card-title"><span>Foto POD</span><span class="badge">${photoRows.length} foto</span></div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px;">
+          ${photoRows.map(a => {
+            const at = String(POD_PHOTOS[a.rowNumber].at || '').slice(0, 10);
+            const cap = [fmtDateShort(a.date), 'Sesi #' + extractOutSessionNum(a)].filter(Boolean).join(' • ');
+            return `<button type="button" data-row="${a.rowNumber}" onclick="openPodPhotoView(Number(this.dataset.row))" style="padding:0; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); overflow:hidden; cursor:pointer; text-align:left;">
+              <img src="${escapeHtml(podPhotoImgUrl(POD_PHOTOS[a.rowNumber]))}" alt="Foto POD" loading="lazy" style="width:100%; height:88px; object-fit:cover; display:block;">
+              <span style="display:block; padding:5px 7px; font-size:10.5px; font-weight:700; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(cap || at || 'Foto')}</span>
+            </button>`;
+          }).join('')}
+        </div>
+      </div>`;
+
     const tableHtml = rows.length === 0
       ? '<div style="color:var(--muted); font-size:12.5px;">Belum ada aktivitas IN/OUT untuk mark ini.</div>'
       : `<table>
@@ -7646,6 +7691,7 @@
           <div style="background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:8px;"><div style="font-size:10.5px; color:var(--muted); font-weight:700;">POD</div><div style="font-weight:800; color:var(--warn);">${podKoli}</div></div>
         </div>
       </div>
+      ${photoCardHtml}
       <div class="card">
         <div class="card-title"><span>Riwayat IN/OUT</span><span class="badge">${rows.length} baris</span></div>
         ${tableHtml}
@@ -12635,6 +12681,26 @@
 
 
 
+  function podPhotoImgUrl(photo) {
+
+    if (!photo) return '';
+
+    let id = String(photo.fileId || '').trim();
+
+    if (!id) {
+
+      const m = String(photo.url || '').match(/[/]d[/]([A-Za-z0-9_-]{20,})/);
+
+      if (m) id = m[1];
+
+    }
+
+    return id ? 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w1600' : String(photo.url || '');
+
+  }
+
+
+
   function openPodPhotoModal(rowNum) {
 
     POD_PHOTO_ROW = rowNum;
@@ -12647,7 +12713,7 @@
 
     if (photo && photo.url) {
 
-      img.src = photo.url;
+      img.src = podPhotoImgUrl(photo);
 
       wrap.style.display = 'block';
 
@@ -12664,6 +12730,32 @@
     document.getElementById('podPhotoDeleteBtn').style.display = (photo && photo.url) ? 'inline-flex' : 'none';
 
     document.getElementById('modalPodPhoto').classList.add('open');
+
+  }
+
+
+
+  function openPodPhotoView(rowNum) {
+
+    const photo = POD_PHOTOS[rowNum];
+
+    if (!photo) return showToast('Foto tidak ditemukan.');
+
+    const a = findActivityByRow(rowNum);
+
+    const cap = [a ? fmtDateShort(a.date) : '', a ? getSinDisplayRincian(a.sin) : '', a && a.client ? 'Mark ' + a.client : '', a ? 'Sesi #' + extractOutSessionNum(a) : ''].filter(Boolean).join(' • ');
+
+    document.getElementById('podPhotoViewCaption').textContent = cap || 'Foto POD';
+
+    document.getElementById('podPhotoViewImg').src = podPhotoImgUrl(photo);
+
+    const link = document.getElementById('podPhotoViewLink');
+
+    link.href = photo.url || '#';
+
+    link.style.display = photo.url ? 'inline-flex' : 'none';
+
+    document.getElementById('modalPodPhotoView').classList.add('open');
 
   }
 
@@ -15098,6 +15190,22 @@ const KAS_PER_PAGE = 20;
     });
     var rows = acts.slice().sort(function (a, b) { return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0); });
 
+    var photoRows = acts.filter(function (a) { return POD_PHOTOS[a.rowNumber]; }).sort(function (a, b) { return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0); });
+
+    var photoCardHtml = photoRows.length === 0 ? '' :
+      '<div class="card" style="margin-bottom:10px;">' +
+        '<div class="card-title"><span>Foto POD</span><span class="badge">' + photoRows.length + ' foto</span></div>' +
+        '<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px;">' +
+          photoRows.map(function (a) {
+            var cap = [cargoDateText(a.date), 'Sesi #' + extractOutSessionNum(a)].filter(Boolean).join(' • ');
+            return '<button type="button" data-row="' + a.rowNumber + '" onclick="openPodPhotoView(Number(this.dataset.row))" style="padding:0; border:1px solid var(--line); border-radius:10px; background:var(--surface-2); overflow:hidden; cursor:pointer; text-align:left;">' +
+              '<img src="' + escapeHtml(podPhotoImgUrl(POD_PHOTOS[a.rowNumber])) + '" alt="Foto POD" loading="lazy" style="width:100%; height:88px; object-fit:cover; display:block;">' +
+              '<span style="display:block; padding:5px 7px; font-size:10.5px; font-weight:700; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + escapeHtml(cap || 'Foto') + '</span>' +
+            '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+
     var tableHtml = rows.length === 0
       ? '<div style="color:var(--muted); font-size:12.5px;">Belum ada aktivitas IN/OUT untuk mark ini.</div>'
       : '<table>' +
@@ -15130,6 +15238,7 @@ const KAS_PER_PAGE = 20;
           '<div style="background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:8px;"><div style="font-size:10.5px; color:var(--muted); font-weight:700;">POD</div><div style="font-weight:800; color:var(--warn);">' + podKoli + '</div></div>' +
         '</div>' +
       '</div>' +
+      photoCardHtml +
       '<div class="card">' +
         '<div class="card-title"><span>Riwayat IN/OUT</span><span class="badge">' + rows.length + ' baris</span></div>' +
         tableHtml +
