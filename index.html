@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F46_20261214_117_PETA_BW_KONTAK -->
+<!-- CARGO_BUILD_F47_20261214_118_PETA_STATUS -->
 
 <html lang="id">
 
@@ -2219,9 +2219,10 @@
   #peta-root .peta-legend { display: flex; flex-wrap: wrap; gap: 5px; }
   #peta-root .peta-legend-chip {
     display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
-    color: var(--muted, #6b7280); background: var(--surface-2, #f9fafb);
+    color: var(--text, #111827); background: var(--surface-2, #f9fafb);
     border: 1px solid var(--line, #e5e7eb); border-radius: 999px; padding: 3px 8px; cursor: pointer;
   }
+  #peta-root .peta-legend-chip.off { opacity: .4; }
   #peta-root .peta-dot { width: 9px; height: 9px; border-radius: 50%; flex: 0 0 auto; }
   #peta-root .peta-legend-empty { font-size: 11px; color: var(--muted, #6b7280); }
 
@@ -2250,11 +2251,11 @@
     border-radius: 999px; padding: 2px 7px; border: 1px solid var(--line, #e5e7eb);
     background: var(--surface-2, #f9fafb); color: var(--muted, #6b7280);
   }
-  #peta-root .peta-dispatch-ready { background: #111827; color: #ffffff; border-color: #111827; }
-  #peta-root .peta-dispatch-urgent { background: #f3f4f6; color: #111827; border-color: #9ca3af; }
+  #peta-root .peta-dispatch-ready { background: var(--ok, #16a34a); color: #ffffff; border-color: var(--ok, #16a34a); }
+  #peta-root .peta-dispatch-urgent { background: var(--over, #dc2626); color: #ffffff; border-color: var(--over, #dc2626); }
   #peta-root .peta-dispatch-pending { opacity: .55; }
-  #peta-root .peta-item-ready { border-color: #9ca3af; box-shadow: inset 3px 0 0 #111827; }
-  #peta-root .peta-item-urgent { border-color: #9ca3af; box-shadow: inset 3px 0 0 #9ca3af; }
+  #peta-root .peta-item-ready { border-color: #86efac; box-shadow: inset 3px 0 0 var(--ok, #16a34a); }
+  #peta-root .peta-item-urgent { border-color: #fca5a5; box-shadow: inset 3px 0 0 var(--over, #dc2626); }
   #peta-root .peta-chip-toggle { cursor: pointer; background: #fff; }
   #peta-root .peta-chip-toggle.on { background: #111827; border-color: #111827; color: #fff; }
   #peta-root #peta-quick-map, #peta-root #peta-origin-map {
@@ -2336,7 +2337,7 @@
     <div class="peta-head">
       <div>
         <div class="peta-title">Peta Pengiriman</div>
-        <div class="peta-sub">Fokus marking Siap Kirim (Klop) • klik centang: 1× Siap (konfirmasi alamat), 2× Urgent, 3× batal • titik hilang otomatis setelah kiriman selesai</div>
+        <div class="peta-sub">Fokus marking Siap Kirim (Klop) • centang 1× Siap (konfirmasi alamat), 2× Urgent, 3× batal • warna titik: hijau Siap, merah Urgent, abu belum • klik legenda untuk filter status • titik hilang otomatis setelah kiriman selesai</div>
       </div>
       <div class="peta-head-actions">
         <span class="peta-chip" id="peta-origin-chip" hidden></span>
@@ -2505,7 +2506,9 @@
   if (window.PetaPengiriman) return;
 
   var INDONESIA_CENTER = [-2.5, 118];
-  var COLORS = ['#111111', '#333333', '#4d4d4d', '#666666', '#1a1a1a', '#555555', '#3d3d3d', '#737373'];
+  var STATUS_COLORS = { ready: '#16a34a', urgent: '#dc2626', none: '#9ca3af' };
+  var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', none: 'Belum ditandai' };
+  var STATUS_ORDER = ['ready', 'urgent', 'none'];
   var S = {
     bound: false,
     loading: false,
@@ -2526,7 +2529,7 @@
     readyCache: {},
     destIndex: {},
     destIndexSrc: null,
-    filter: { q: '', vehicle: '', time: '', sort: 'default', ready: true },
+    filter: { q: '', vehicle: '', time: '', sort: 'default', ready: true, status: { ready: true, urgent: true, none: true } },
     checkBusy: {},
     confirmAfter: null,
     confirmReadyAfter: false,
@@ -2759,11 +2762,8 @@
     if (el.center) el.center.textContent = S.origin ? 'Pusatkan ke gudang' : 'Pusatkan ke lokasi saya';
   }
 
-  function colorFor(key) {
-    var s = String(key || '');
-    var h = 0;
-    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 9973;
-    return COLORS[h % COLORS.length];
+  function statusColor(status) {
+    return STATUS_COLORS[status] || STATUS_COLORS.none;
   }
 
   function normalizePhone(raw) {
@@ -2932,7 +2932,11 @@
       if (!k || seen[k]) continue;
       seen[k] = true;
       var dest = idx[k];
-      if (dest) { out.push(dest); continue; }
+      if (dest) {
+        if (!dest.dispatch && disp[k]) dest.dispatch = disp[k];
+        out.push(dest);
+        continue;
+      }
       dest = S.readyCache[k];
       if (!dest) {
         dest = {
@@ -2977,7 +2981,7 @@
     return 'Tandai';
   }
 
-  function visibleDests() {
+  function filteredDests(ignoreStatus) {
     var readySet = readyMarkSet();
     var doneSet = doneMarkSet();
     var list = null;
@@ -2989,6 +2993,7 @@
       if (q && markKey(d.marking).indexOf(q) === -1) return false;
       if (S.filter.vehicle && String(d.vehicle).toLowerCase() !== S.filter.vehicle.toLowerCase()) return false;
       if (S.filter.time && timeBucket(d.operationalTime) !== S.filter.time) return false;
+      if (!ignoreStatus && !S.filter.status[destStatus(d)]) return false;
       return true;
     });
     if (S.filter.sort === 'near' && anchorPoint()) {
@@ -3002,6 +3007,10 @@
       });
     }
     return list;
+  }
+
+  function visibleDests() {
+    return filteredDests(false);
   }
 
   function popupHtml(dest, addr) {
@@ -3040,9 +3049,8 @@
     list.forEach(function (dest) {
       var addr = pointFor(dest);
       if (!addr) return;
-      var color = colorFor(dest.vehicle || dest.marking);
       var marker = L.circleMarker([addr.lat, addr.lng], {
-        radius: 9, color: '#ffffff', weight: 2, fillColor: color, fillOpacity: 1
+        radius: 9, color: '#ffffff', weight: 2, fillColor: statusColor(destStatus(dest)), fillOpacity: 1
       });
       marker.bindPopup(popupHtml(dest, addr), { maxWidth: 300 });
       marker.addTo(S.layer);
@@ -3053,35 +3061,32 @@
   function renderLegend() {
     if (!el.legend) return;
     el.legend.innerHTML = '';
-    var doneSet = doneMarkSet();
-    var vehicles = {};
-    ((S.data && S.data.destinations) || []).forEach(function (d) {
-      if (doneSet && doneSet[markKey(d.marking)]) return;
-      var v = String(d.vehicle || '').trim();
-      if (v) vehicles[v] = true;
-    });
-    var keys = Object.keys(vehicles).sort();
-    if (!keys.length) {
+    var base = filteredDests(true);
+    if (!base.length) {
       var em = document.createElement('span');
       em.className = 'peta-legend-empty';
-      em.textContent = 'Belum ada data vehicle.';
+      em.textContent = 'Belum ada MARKING untuk ditampilkan.';
       el.legend.appendChild(em);
       return;
     }
-    keys.forEach(function (v) {
+    var counts = { ready: 0, urgent: 0, none: 0 };
+    base.forEach(function (d) {
+      var k = destStatus(d);
+      counts[k] = (counts[k] || 0) + 1;
+    });
+    STATUS_ORDER.forEach(function (st) {
       var chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'peta-legend-chip';
+      chip.className = 'peta-legend-chip' + (S.filter.status[st] ? '' : ' off');
+      chip.title = 'Klik untuk tampilkan/sembunyikan status ' + STATUS_TEXT[st];
       var dot = document.createElement('span');
       dot.className = 'peta-dot';
-      dot.style.background = colorFor(v);
+      dot.style.background = statusColor(st);
       chip.appendChild(dot);
-      chip.appendChild(document.createTextNode(v));
+      chip.appendChild(document.createTextNode(STATUS_TEXT[st] + ' (' + counts[st] + ')'));
       chip.addEventListener('click', function () {
-        if (el.filterVehicle) {
-          el.filterVehicle.value = el.filterVehicle.value === v ? '' : v;
-          S.filter.vehicle = el.filterVehicle.value;
-        }
+        S.filter.status[st] = !S.filter.status[st];
+        renderLegend();
         renderMarkers();
         renderList();
       });
@@ -3110,7 +3115,9 @@
         var dk = Object.keys(detailKeys);
         fullDone = dk.length > 0 && dk.every(function (k) { return doneSet[k]; });
       }
+      var anyStatus = S.filter.status.ready || S.filter.status.urgent || S.filter.status.none;
       if (fullDone) empty.textContent = 'Semua kiriman sudah selesai — titik disembunyikan. Kiriman baru akan muncul otomatis.';
+      else if (!anyStatus) empty.textContent = 'Semua status disembunyikan. Klik legenda untuk mengaktifkan minimal satu status.';
       else if (readyList && readyList.length) empty.textContent = 'Tidak ada MARKING yang cocok dengan filter.';
       else if (S.filter.ready && readySet) empty.textContent = 'Belum ada MARKING berstatus Siap Kirim (Klop) saat ini. Matikan filter Siap Kirim untuk melihat semua.';
       else if (!total) empty.textContent = 'Belum ada baris dengan Confirm Need = Yes.';
@@ -3129,7 +3136,7 @@
       top.className = 'peta-item-top';
       var dot = document.createElement('span');
       dot.className = 'peta-dot';
-      dot.style.background = colorFor(dest.vehicle || dest.marking);
+      dot.style.background = statusColor(st);
       var name = document.createElement('b');
       name.textContent = dest.marking;
 
@@ -3142,7 +3149,7 @@
       var chk = document.createElement('input');
       chk.type = 'checkbox';
       chk.checked = st !== 'none';
-      chk.style.accentColor = '#111827';
+      chk.style.accentColor = statusColor(st);
       chk.disabled = !!S.checkBusy[key];
       chk.title = 'Klik: 1× Siap, 2× Urgent, 3× batal';
       chk.addEventListener('click', function (e) {
@@ -3225,12 +3232,23 @@
     renderList();
     api('peta_setDispatch', { marking: dest.marking, status: status }).then(function (res) {
       dest.dispatch = status === 'none' ? null : { status: (res && res.status) || status, at: (res && res.at) || '' };
+      if (S.data) {
+        if (!S.data.dispatches) S.data.dispatches = {};
+        var mapKey = null;
+        Object.keys(S.data.dispatches).forEach(function (k) { if (markKey(k) === key) mapKey = k; });
+        if (status === 'none') {
+          if (mapKey != null) delete S.data.dispatches[mapKey];
+        } else {
+          S.data.dispatches[mapKey || dest.marking] = dest.dispatch;
+        }
+      }
       toast(status === 'ready' ? 'Ditandai Siap.' : status === 'urgent' ? 'Ditandai Urgent.' : 'Tanda dikembalikan.');
     }).catch(function (err) {
       toast('Gagal menyimpan tanda: ' + (err && err.message ? err.message : String(err)));
     }).then(function () {
       delete S.checkBusy[key];
       delete dest.dispatchPending;
+      renderLegend();
       renderMarkers();
       renderList();
     });
@@ -3323,6 +3341,11 @@
     api('peta_getTujuan').then(function (data) {
       S.data = data || { destinations: [] };
       S.origin = data && data.origin ? data.origin : null;
+      var dispMap = {};
+      Object.keys((S.data && S.data.dispatches) || {}).forEach(function (k) { dispMap[markKey(k)] = S.data.dispatches[k]; });
+      ((S.data && S.data.destinations) || []).forEach(function (d) {
+        if (!d.dispatch && dispMap[markKey(d.marking)]) d.dispatch = dispMap[markKey(d.marking)];
+      });
       updateCounter(data && data.geocodeToday, data && data.geocodeLimit);
       clearDoneDispatches();
       refreshVehicles();
@@ -4267,21 +4290,25 @@
     if (el.filterReady) el.filterReady.addEventListener('click', function () {
       S.filter.ready = !S.filter.ready;
       el.filterReady.classList.toggle('on', S.filter.ready);
+      renderLegend();
       renderMarkers();
       renderList();
     });
     if (el.search) el.search.addEventListener('input', function () {
       S.filter.q = el.search.value || '';
+      renderLegend();
       renderMarkers();
       renderList();
     });
     if (el.filterVehicle) el.filterVehicle.addEventListener('change', function () {
       S.filter.vehicle = el.filterVehicle.value || '';
+      renderLegend();
       renderMarkers();
       renderList();
     });
     if (el.filterTime) el.filterTime.addEventListener('change', function () {
       S.filter.time = el.filterTime.value || '';
+      renderLegend();
       renderMarkers();
       renderList();
     });
