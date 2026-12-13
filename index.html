@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F43_20261214_114_PETA_STATUS -->
+<!-- CARGO_BUILD_F44_20261214_115_PETA_READYSRC -->
 
 <html lang="id">
 
@@ -2491,6 +2491,9 @@
     counter: 0,
     limit: 900,
     markerByMarking: {},
+    readyCache: {},
+    destIndex: {},
+    destIndexSrc: null,
     filter: { q: '', vehicle: '', time: '', sort: 'default', ready: true },
     checkBusy: {},
     confirmAfter: null,
@@ -2768,9 +2771,9 @@
 
   function findDest(marking) {
     var list = (S.data && S.data.destinations) || [];
-    var key = String(marking || '').toUpperCase();
+    var key = markKey(marking);
     for (var i = 0; i < list.length; i++) {
-      if (String(list[i].marking).toUpperCase() === key) return list[i];
+      if (markKey(list[i].marking) === key) return list[i];
     }
     return null;
   }
@@ -2785,25 +2788,88 @@
     return 'evening';
   }
 
-  function readyMarkSet() {
+  function markKey(v) {
+    return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  }
+
+  function markDetails() {
     try {
       if (typeof APP_DATA === 'undefined' || !APP_DATA) return null;
       var details = APP_DATA.masterMarkDetails || [];
-      if (!details.length) return null;
-      var set = {};
-      for (var i = 0; i < details.length; i++) {
-        var d = details[i];
-        if (d && d.isReadyToShip && d.mark) set[String(d.mark).toUpperCase()] = true;
-      }
-      return set;
-    } catch (e) {
-      return null;
-    }
+      return details.length ? details : null;
+    } catch (e) { return null; }
   }
 
-  function isSiapKirim(marking, readySet) {
-    if (!readySet) return true;
-    return !!readySet[String(marking || '').toUpperCase()];
+  function readyMarkSet() {
+    var details = markDetails();
+    if (!details) return null;
+    var set = {};
+    for (var i = 0; i < details.length; i++) {
+      var d = details[i];
+      if (d && d.isReadyToShip && d.mark) set[markKey(d.mark)] = true;
+    }
+    return set;
+  }
+
+  function destIndex() {
+    if (S.destIndexSrc !== S.data) {
+      S.destIndexSrc = S.data;
+      S.destIndex = {};
+      ((S.data && S.data.destinations) || []).forEach(function (d) {
+        S.destIndex[markKey(d.marking)] = d;
+      });
+    }
+    return S.destIndex;
+  }
+
+  // Sumber daftar Siap Kirim: masterMarkDetails (Klop), bukan hanya baris Customer Database.
+  // Baris Customer Database dipakai sebagai pelengkap alamat/PIC/vehicle bila marking-nya cocok.
+  function readyDests() {
+    var details = markDetails();
+    if (!details) return null;
+    var idx = destIndex();
+    var bookSrc = (S.data && S.data.addressBook) || null;
+    var dispSrc = (S.data && S.data.dispatches) || null;
+    var book = {};
+    var disp = {};
+    if (bookSrc) Object.keys(bookSrc).forEach(function (k) { book[markKey(k)] = bookSrc[k]; });
+    if (dispSrc) Object.keys(dispSrc).forEach(function (k) { disp[markKey(k)] = dispSrc[k]; });
+    var out = [];
+    var seen = {};
+    for (var i = 0; i < details.length; i++) {
+      var d = details[i];
+      if (!d || !d.isReadyToShip || !d.mark) continue;
+      var k = markKey(d.mark);
+      if (!k || seen[k]) continue;
+      seen[k] = true;
+      var dest = idx[k];
+      if (dest) { out.push(dest); continue; }
+      dest = S.readyCache[k];
+      if (!dest) {
+        dest = {
+          marking: String(d.mark).trim(),
+          operationalTime: '', address: '', pic: '', phone: '', vehicle: '',
+          addresses: [], defaultAddress: null, confirmedToday: null,
+          dispatch: null, readyOnly: true
+        };
+        S.readyCache[k] = dest;
+      }
+      if (!(dest.addresses || []).length && book[k] && book[k].length) {
+        var list = book[k].slice();
+        dest.addresses = list;
+        var def = null;
+        for (var j = 0; j < list.length; j++) {
+          if (list[j] && list[j].isDefault) { def = list[j]; break; }
+        }
+        dest.defaultAddress = def || list[0] || null;
+      }
+      if (!dest.dispatch && disp[k]) dest.dispatch = disp[k];
+      out.push(dest);
+    }
+    out.sort(function (a, b) {
+      return String(a.marking).toUpperCase() < String(b.marking).toUpperCase() ? -1 : 1;
+    });
+    return out;
   }
 
   function destStatus(dest) {
@@ -2823,12 +2889,13 @@
   }
 
   function visibleDests() {
-    var list = ((S.data && S.data.destinations) || []).slice();
-    var q = S.filter.q.trim().toLowerCase();
     var readySet = readyMarkSet();
+    var list = null;
+    if (S.filter.ready && readySet) list = readyDests();
+    if (!list) list = ((S.data && S.data.destinations) || []).slice();
+    var q = markKey(S.filter.q);
     list = list.filter(function (d) {
-      if (S.filter.ready && !isSiapKirim(d.marking, readySet)) return false;
-      if (q && String(d.marking).toLowerCase().indexOf(q) === -1) return false;
+      if (q && markKey(d.marking).indexOf(q) === -1) return false;
       if (S.filter.vehicle && String(d.vehicle).toLowerCase() !== S.filter.vehicle.toLowerCase()) return false;
       if (S.filter.time && timeBucket(d.operationalTime) !== S.filter.time) return false;
       return true;
@@ -2878,7 +2945,7 @@
       });
       marker.bindPopup(popupHtml(dest, addr), { maxWidth: 300 });
       marker.addTo(S.layer);
-      S.markerByMarking[String(dest.marking).toUpperCase()] = marker;
+      S.markerByMarking[markKey(dest.marking)] = marker;
     });
   }
 
@@ -2928,15 +2995,17 @@
       var empty = document.createElement('div');
       empty.className = 'peta-empty';
       var total = ((S.data && S.data.destinations) || []).length;
-      if (!total) empty.textContent = 'Belum ada baris dengan Confirm Need = Yes.';
-      else if (S.filter.ready && readySet) empty.textContent = 'Tidak ada MARKING Siap Kirim yang cocok. Matikan filter Siap Kirim untuk melihat semua.';
+      var readyList = (S.filter.ready && readySet) ? readyDests() : null;
+      if (readyList && readyList.length) empty.textContent = 'Tidak ada MARKING yang cocok dengan filter.';
+      else if (S.filter.ready && readySet) empty.textContent = 'Belum ada MARKING berstatus Siap Kirim (Klop) saat ini. Matikan filter Siap Kirim untuk melihat semua.';
+      else if (!total) empty.textContent = 'Belum ada baris dengan Confirm Need = Yes.';
       else empty.textContent = 'Tidak ada MARKING yang cocok dengan filter.';
       el.list.appendChild(empty);
       return;
     }
     list.forEach(function (dest) {
       var addr = pointFor(dest);
-      var key = String(dest.marking).toUpperCase();
+      var key = markKey(dest.marking);
       var st = destStatus(dest);
       var item = document.createElement('div');
       item.className = 'peta-item' + (st === 'ready' ? ' peta-item-ready' : st === 'urgent' ? ' peta-item-urgent' : '');
@@ -2975,7 +3044,9 @@
       var meta = document.createElement('div');
       meta.className = 'peta-item-meta';
       var dist = nearestDistance(dest);
-      meta.textContent = [dest.vehicle || '-', dest.operationalTime || '-', fmtDist(dist)].filter(Boolean).join(' • ');
+      meta.textContent = dest.readyOnly
+        ? 'Siap Kirim (Klop) \u2022 belum ada di Customer Database'
+        : [dest.vehicle || '-', dest.operationalTime || '-', fmtDist(dist)].filter(Boolean).join(' \u2022 ');
 
       var addrDiv = document.createElement('div');
       addrDiv.className = 'peta-item-addr';
@@ -3014,7 +3085,7 @@
 
   function setDispatch(dest, status) {
     if (!dest) return;
-    var key = String(dest.marking).toUpperCase();
+    var key = markKey(dest.marking);
     if (S.checkBusy[key]) return;
     S.checkBusy[key] = true;
     dest.dispatchPending = true;
@@ -3034,7 +3105,7 @@
 
   function cycleDispatch(dest) {
     if (!dest) return;
-    var key = String(dest.marking).toUpperCase();
+    var key = markKey(dest.marking);
     if (S.busy || S.checkBusy[key]) return;
     var next = nextStatus(destStatus(dest));
     if (next === 'urgent' || next === 'none') {
@@ -3268,7 +3339,10 @@
     S.addressReadyAfter = !!(opts && opts.readyAfter);
     if (el.addressTitle) el.addressTitle.textContent = 'Alamat kirim — ' + dest.marking;
     if (el.dbNote) {
-      if (dest.address) {
+      if (dest.readyOnly) {
+        el.dbNote.textContent = 'MARKING ini Siap Kirim (Klop) tetapi belum ada di Customer Database. Simpan titik kirim di bawah.';
+        el.dbNote.hidden = false;
+      } else if (dest.address) {
         el.dbNote.textContent = 'Alamat dari Customer Database: ' + dest.address;
         el.dbNote.hidden = false;
       } else {
@@ -3842,7 +3916,17 @@
 
   function routeSelected() {
     var picks = [];
+    var seen = {};
     ((S.data && S.data.destinations) || []).forEach(function (d) {
+      seen[markKey(d.marking)] = true;
+      var st = destStatus(d);
+      if (st !== 'ready' && st !== 'urgent') return;
+      var a = pointFor(d);
+      if (a) picks.push(a);
+    });
+    Object.keys(S.readyCache || {}).forEach(function (k) {
+      if (seen[k]) return;
+      var d = S.readyCache[k];
       var st = destStatus(d);
       if (st !== 'ready' && st !== 'urgent') return;
       var a = pointFor(d);
