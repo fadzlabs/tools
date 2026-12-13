@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F44_20261214_115_PETA_READYSRC -->
+<!-- CARGO_BUILD_F45_20261214_116_PETA_GEOCODE -->
 
 <html lang="id">
 
@@ -2386,10 +2386,10 @@
         <div class="peta-note" id="peta-db-note" hidden></div>
         <div class="peta-grid">
           <label>Jalan + nomor *<input id="peta-f-street" autocomplete="off"></label>
-          <label>Kelurahan *<input id="peta-f-village" autocomplete="off"></label>
-          <label>Kecamatan *<input id="peta-f-district" autocomplete="off"></label>
-          <label>Kota/Kabupaten *<input id="peta-f-city" autocomplete="off"></label>
-          <label>Provinsi *<input id="peta-f-province" autocomplete="off"></label>
+          <label>Kelurahan<input id="peta-f-village" autocomplete="off"></label>
+          <label>Kecamatan<input id="peta-f-district" autocomplete="off"></label>
+          <label>Kota/Kabupaten<input id="peta-f-city" autocomplete="off"></label>
+          <label>Provinsi<input id="peta-f-province" autocomplete="off"></label>
           <label>Kode pos<input id="peta-f-postal" autocomplete="off" inputmode="numeric"></label>
           <label>Patokan / nama gedung<input id="peta-f-landmark" autocomplete="off"></label>
         </div>
@@ -3380,18 +3380,11 @@
   }
 
   function requiredAddressOk() {
-    var need = [
-      [el.f_street, 'Jalan + nomor'],
-      [el.f_village, 'Kelurahan'],
-      [el.f_district, 'Kecamatan'],
-      [el.f_city, 'Kota/Kabupaten'],
-      [el.f_province, 'Provinsi']
-    ];
-    for (var i = 0; i < need.length; i++) {
-      if (!need[i][0] || !need[i][0].value.trim()) {
-        showAddressMsg('err', 'Lengkapi ' + need[i][1] + ' terlebih dulu.');
-        return false;
-      }
+    // Cukup Jalan + nomor; kelurahan/kecamatan/kota/provinsi opsional agar pencarian cepat.
+    var street = el.f_street ? el.f_street.value.trim() : '';
+    if (street.length < 5) {
+      showAddressMsg('err', 'Isi Jalan + nomor dulu (minimal 5 karakter).');
+      return false;
     }
     return true;
   }
