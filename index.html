@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F39_20261214_110_CAM_WYSIWYG -->
+<!-- CARGO_BUILD_F40_20261214_111_CAM_NOZOOM -->
 
 <html lang="id">
 
@@ -2784,7 +2784,7 @@
 
 
 
-        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:transparent; display:block;"></video>
+        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; display:block;"></video>
 
 
 
@@ -13403,9 +13403,9 @@
 
     const landscape = window.innerWidth >= window.innerHeight;
 
-    const camW = landscape ? 1920 : 1080;
+    const camW = landscape ? 1440 : 1080;
 
-    const camH = landscape ? 1080 : 1920;
+    const camH = landscape ? 1080 : 1440;
 
     navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: camW }, height: { ideal: camH } } })
 
@@ -13499,35 +13499,11 @@
 
     if (!vw || !vh) return showToast('Kamera belum siap, coba lagi.');
 
-    const rect = video.getBoundingClientRect();
+    const scale = Math.min(1, 2000 / Math.max(vw, vh));
 
-    let sx = 0;
+    const cw = Math.max(1, Math.round(vw * scale));
 
-    let sy = 0;
-
-    let sw = vw;
-
-    let sh = vh;
-
-    if (rect.width > 0 && rect.height > 0) {
-
-      const cover = Math.max(rect.width / vw, rect.height / vh);
-
-      sw = Math.min(vw, rect.width / cover);
-
-      sh = Math.min(vh, rect.height / cover);
-
-      sx = (vw - sw) / 2;
-
-      sy = (vh - sh) / 2;
-
-    }
-
-    const scale = Math.min(1, 2000 / Math.max(sw, sh));
-
-    const cw = Math.max(1, Math.round(sw * scale));
-
-    const ch = Math.max(1, Math.round(sh * scale));
+    const ch = Math.max(1, Math.round(vh * scale));
 
     const canvas = document.createElement('canvas');
 
@@ -13537,7 +13513,7 @@
 
     const ctx = canvas.getContext('2d');
 
-    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
+    ctx.drawImage(video, 0, 0, cw, ch);
 
     const locPromise = POD_CAM_STAMP ? (POD_CAM_POS ? Promise.resolve(POD_CAM_POS) : podGetLocationPromise(2500)) : null;
 
