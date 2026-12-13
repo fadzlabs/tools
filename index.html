@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F32_20261213_103_MULTI_PHOTO -->
+<!-- CARGO_BUILD_F33_20261213_104_SMART_CAMERA -->
 
 <html lang="id">
 
@@ -2702,7 +2702,7 @@
 
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
 
-        <button type="button" class="btn btn-primary btn-sm" onclick="pickPodPhoto('camera')">Kamera</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="openPodSmartCamera()">Kamera</button>
 
         <button type="button" class="btn btn-outline btn-sm" onclick="pickPodPhoto('gallery')">Galeri</button>
 
@@ -2737,6 +2737,42 @@
       <div style="display:flex; justify-content:flex-end; margin-top:10px;">
 
         <a id="podPhotoViewLink" class="btn btn-outline btn-sm" href="#" target="_blank" rel="noopener">Buka di Drive</a>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- MODAL KAMERA DOKUMEN -->
+
+  <div class="modal-backdrop" id="modalPodCamera" onclick="if(event.target===this) closePodSmartCamera()">
+
+    <div class="modal-card" style="max-width:520px; padding:0; overflow:hidden; background:#0f172a;">
+
+      <div style="position:relative; background:#000;">
+
+        <video id="podCamVideo" autoplay muted playsinline style="width:100%; max-height:68vh; object-fit:contain; background:#000; display:block;"></video>
+
+        <div style="position:absolute; inset:0; pointer-events:none; display:flex; align-items:center; justify-content:center;">
+
+          <div style="width:min(80%, 360px); aspect-ratio:3 / 4; max-height:58vh; border:2px solid rgba(255,255,255,.92); border-radius:12px; box-shadow:0 0 0 9999px rgba(0,0,0,.35);"></div>
+
+        </div>
+
+        <div id="podCamStatus" style="position:absolute; left:0; right:0; bottom:8px; text-align:center; font-size:11.5px; font-weight:700; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.75); pointer-events:none;">Membuka kamera...</div>
+
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px 14px;">
+
+        <button type="button" class="btn btn-outline btn-sm" style="color:#fff; background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.45);" onclick="closePodSmartCamera()">Tutup</button>
+
+        <button id="podCamShutter" type="button" onclick="capturePodSmartPhoto()" aria-label="Ambil foto" style="width:58px; height:58px; border-radius:999px; border:4px solid #fff; background:rgba(255,255,255,.9); cursor:pointer;"></button>
+
+        <span style="width:64px;"></span>
 
       </div>
 
@@ -12839,6 +12875,912 @@
 
 
 
+  let POD_CAM_STREAM = null;
+
+  let POD_CAM_PROCESSING = false;
+
+  let POD_SMART_WORKER_URL = '';
+
+  function setPodCamStatus(msg) {
+
+    const el = document.getElementById('podCamStatus');
+
+    if (el) el.textContent = msg;
+
+  }
+
+  function setPodCamShutterBusy(busy) {
+
+    const el = document.getElementById('podCamShutter');
+
+    if (!el) return;
+
+    el.disabled = !!busy;
+
+    el.style.opacity = busy ? '0.45' : '1';
+
+  }
+
+  function openPodSmartCamera() {
+
+    const rowNum = POD_PHOTO_ROW;
+
+    if (!rowNum) return;
+
+    if (getPodPhotos(rowNum).length + (POD_PHOTO_UPLOADING[rowNum] || 0) >= POD_PHOTO_MAX) return showToast('Maksimal ' + POD_PHOTO_MAX + ' foto per baris.');
+
+    const video = document.getElementById('podCamVideo');
+
+    const modal = document.getElementById('modalPodCamera');
+
+    if (!video || !modal) return;
+
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') { pickPodPhoto('camera'); return; }
+
+    POD_CAM_PROCESSING = false;
+
+    setPodCamShutterBusy(false);
+
+    setPodCamStatus('Membuka kamera...');
+
+    modal.classList.add('open');
+
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 } } })
+
+      .then(function (stream) {
+
+        if (!modal.classList.contains('open')) {
+
+          try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+
+          return;
+
+        }
+
+        POD_CAM_STREAM = stream;
+
+        video.srcObject = stream;
+
+        const p = video.play ? video.play() : null;
+
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+
+        setPodCamStatus('Arahkan dokumen di dalam bingkai');
+
+      })
+
+      .catch(function () {
+
+        closePodSmartCamera();
+
+        showToast('Kamera tidak tersedia. Memakai kamera bawaan.');
+
+        pickPodPhoto('camera');
+
+      });
+
+  }
+
+  function closePodSmartCamera() {
+
+    const video = document.getElementById('podCamVideo');
+
+    try { if (POD_CAM_STREAM) POD_CAM_STREAM.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+
+    POD_CAM_STREAM = null;
+
+    POD_CAM_PROCESSING = false;
+
+    if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; }
+
+    const modal = document.getElementById('modalPodCamera');
+
+    if (modal) modal.classList.remove('open');
+
+    setPodCamShutterBusy(false);
+
+  }
+
+  function capturePodSmartPhoto() {
+
+    const rowNum = POD_PHOTO_ROW;
+
+    const video = document.getElementById('podCamVideo');
+
+    if (!rowNum || !video || POD_CAM_PROCESSING) return;
+
+    if (getPodPhotos(rowNum).length + (POD_PHOTO_UPLOADING[rowNum] || 0) >= POD_PHOTO_MAX) { closePodSmartCamera(); return showToast('Maksimal ' + POD_PHOTO_MAX + ' foto per baris.'); }
+
+    const vw = Number(video.videoWidth) || 0;
+
+    const vh = Number(video.videoHeight) || 0;
+
+    if (!vw || !vh) return showToast('Kamera belum siap, coba lagi.');
+
+    const scale = Math.min(1, 2000 / Math.max(vw, vh));
+
+    const cw = Math.max(1, Math.round(vw * scale));
+
+    const ch = Math.max(1, Math.round(vh * scale));
+
+    const canvas = document.createElement('canvas');
+
+    canvas.width = cw;
+
+    canvas.height = ch;
+
+    const ctx = canvas.getContext('2d');
+
+    ctx.drawImage(video, 0, 0, cw, ch);
+
+    let imageData = null;
+
+    try { imageData = ctx.getImageData(0, 0, cw, ch); } catch (e) { imageData = null; }
+
+    if (!imageData) return showToast('Gagal membaca kamera.');
+
+    POD_CAM_PROCESSING = true;
+
+    setPodCamShutterBusy(true);
+
+    setPodCamStatus('Memproses dokumen...');
+
+    podSmartProcess(imageData).then(function (dataUrl) {
+
+      POD_CAM_PROCESSING = false;
+
+      setPodCamShutterBusy(false);
+
+      const ok = dataUrl && dataUrl.indexOf('data:image/') === 0;
+
+      const finalUrl = ok ? dataUrl : canvas.toDataURL('image/jpeg', 0.82);
+
+      closePodSmartCamera();
+
+      if (!finalUrl || finalUrl.indexOf('data:image/') !== 0) return showToast('Gagal memproses foto.');
+
+      submitPodPhotoDataUrl(rowNum, finalUrl);
+
+    });
+
+  }
+
+  function podOtsuThreshold(gray) {
+
+    const hist = new Uint32Array(256);
+
+    for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+
+    const total = gray.length;
+
+    let sum = 0;
+
+    for (let t = 0; t < 256; t++) sum += t * hist[t];
+
+    let sumB = 0;
+
+    let wB = 0;
+
+    let best = 0;
+
+    let thr = 128;
+
+    for (let t = 0; t < 256; t++) {
+
+      wB += hist[t];
+
+      if (!wB) continue;
+
+      const wF = total - wB;
+
+      if (!wF) break;
+
+      sumB += t * hist[t];
+
+      const mB = sumB / wB;
+
+      const mF = (sum - sumB) / wF;
+
+      const between = wB * wF * (mB - mF) * (mB - mF);
+
+      if (between > best) { best = between; thr = t; }
+
+    }
+
+    return thr;
+
+  }
+
+  function podOrderQuad(pts) {
+
+    if (!pts || pts.length !== 4) return null;
+
+    for (let i = 0; i < 4; i++) {
+
+      for (let j = i + 1; j < 4; j++) {
+
+        const dx = pts[i][0] - pts[j][0];
+
+        const dy = pts[i][1] - pts[j][1];
+
+        if (Math.sqrt(dx * dx + dy * dy) < 6) return null;
+
+      }
+
+    }
+
+    const cx = (pts[0][0] + pts[1][0] + pts[2][0] + pts[3][0]) / 4;
+
+    const cy = (pts[0][1] + pts[1][1] + pts[2][1] + pts[3][1]) / 4;
+
+    const sorted = pts.slice().sort(function (a, b) { return Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx); });
+
+    let start = 0;
+
+    let startSum = Infinity;
+
+    for (let i = 0; i < 4; i++) {
+
+      const s = sorted[i][0] + sorted[i][1];
+
+      if (s < startSum) { startSum = s; start = i; }
+
+    }
+
+    const quad = [sorted[start], sorted[(start + 1) % 4], sorted[(start + 2) % 4], sorted[(start + 3) % 4]];
+
+    let area = 0;
+
+    for (let i = 0; i < 4; i++) {
+
+      const p = quad[i];
+
+      const q = quad[(i + 1) % 4];
+
+      area += p[0] * q[1] - q[0] * p[1];
+
+    }
+
+    if (area < 0) { const t = quad[1]; quad[1] = quad[3]; quad[3] = t; }
+
+    return quad;
+
+  }
+
+  function podQuadArea(quad) {
+
+    let area = 0;
+
+    for (let i = 0; i < 4; i++) {
+
+      const p = quad[i];
+
+      const q = quad[(i + 1) % 4];
+
+      area += p[0] * q[1] - q[0] * p[1];
+
+    }
+
+    return Math.abs(area) / 2;
+
+  }
+
+  function podDetectDocCorners(gray, w, h) {
+
+    const n = w * h;
+
+    const thr = podOtsuThreshold(gray);
+
+    const seen = new Uint8Array(n);
+
+    const queue = new Int32Array(n);
+
+    const minArea = Math.round(n * 0.12);
+
+    const maxArea = Math.round(n * 0.98);
+
+    let best = null;
+
+    for (let start = 0; start < n; start++) {
+
+      if (seen[start] || gray[start] <= thr) continue;
+
+      let head = 0;
+
+      let tail = 0;
+
+      queue[tail++] = start;
+
+      seen[start] = 1;
+
+      let area = 0;
+
+      let sMin = Infinity;
+
+      let sMax = -Infinity;
+
+      let dMin = Infinity;
+
+      let dMax = -Infinity;
+
+      let pTL = 0;
+
+      let pBR = 0;
+
+      let pTR = 0;
+
+      let pBL = 0;
+
+      while (head < tail) {
+
+        const p = queue[head++];
+
+        const x = p % w;
+
+        const y = (p / w) | 0;
+
+        area++;
+
+        const s = x + y;
+
+        const d = x - y;
+
+        if (s < sMin) { sMin = s; pTL = p; }
+
+        if (s > sMax) { sMax = s; pBR = p; }
+
+        if (d > dMax) { dMax = d; pTR = p; }
+
+        if (d < dMin) { dMin = d; pBL = p; }
+
+        if (x > 0 && !seen[p - 1] && gray[p - 1] > thr) { seen[p - 1] = 1; queue[tail++] = p - 1; }
+
+        if (x < w - 1 && !seen[p + 1] && gray[p + 1] > thr) { seen[p + 1] = 1; queue[tail++] = p + 1; }
+
+        if (y > 0 && !seen[p - w] && gray[p - w] > thr) { seen[p - w] = 1; queue[tail++] = p - w; }
+
+        if (y < h - 1 && !seen[p + w] && gray[p + w] > thr) { seen[p + w] = 1; queue[tail++] = p + w; }
+
+      }
+
+      if (area < minArea || area > maxArea) continue;
+
+      if (best && area <= best.area) continue;
+
+      const pts = [pTL, pTR, pBR, pBL].map(function (p) { return [p % w, (p / w) | 0]; });
+
+      const quad = podOrderQuad(pts);
+
+      if (!quad) continue;
+
+      if (podQuadArea(quad) < n * 0.10) continue;
+
+      best = { area: area, corners: quad };
+
+    }
+
+    return best ? best.corners : null;
+
+  }
+
+  function podResizeRgba(rgba, w, h, ow, oh) {
+
+    const out = new Uint8ClampedArray(ow * oh * 4);
+
+    for (let y = 0; y < oh; y++) {
+
+      const sy = Math.min(h - 1, Math.floor((y + 0.5) * h / oh));
+
+      for (let x = 0; x < ow; x++) {
+
+        const sx = Math.min(w - 1, Math.floor((x + 0.5) * w / ow));
+
+        const o = (sy * w + sx) * 4;
+
+        const oo = (y * ow + x) * 4;
+
+        out[oo] = rgba[o];
+
+        out[oo + 1] = rgba[o + 1];
+
+        out[oo + 2] = rgba[o + 2];
+
+        out[oo + 3] = 255;
+
+      }
+
+    }
+
+    return { data: out, width: ow, height: oh };
+
+  }
+
+  function podWarpDocument(rgba, w, h, quad, ow, oh) {
+
+    const out = new Uint8ClampedArray(ow * oh * 4);
+
+    const x0 = quad[0][0], y0 = quad[0][1];
+
+    const x1 = quad[1][0], y1 = quad[1][1];
+
+    const x2 = quad[2][0], y2 = quad[2][1];
+
+    const x3 = quad[3][0], y3 = quad[3][1];
+
+    const dx1 = x1 - x2, dx2 = x3 - x2, dx3 = x0 - x1 + x2 - x3;
+
+    const dy1 = y1 - y2, dy2 = y3 - y2, dy3 = y0 - y1 + y2 - y3;
+
+    const den = dx1 * dy2 - dx2 * dy1;
+
+    let a, b, c, d, e, f, g, k;
+
+    if (Math.abs(dx3) < 1e-9 && Math.abs(dy3) < 1e-9) {
+
+      a = x1 - x0; b = x2 - x1; c = x0;
+
+      d = y1 - y0; e = y2 - y1; f = y0;
+
+      g = 0; k = 0;
+
+    } else {
+
+      if (!den) return podResizeRgba(rgba, w, h, ow, oh);
+
+      g = (dx3 * dy2 - dx2 * dy3) / den;
+
+      k = (dx1 * dy3 - dx3 * dy1) / den;
+
+      a = x1 - x0 + g * x1;
+
+      b = x3 - x0 + k * x3;
+
+      c = x0;
+
+      d = y1 - y0 + g * y1;
+
+      e = y3 - y0 + k * y3;
+
+      f = y0;
+
+    }
+
+    for (let oy = 0; oy < oh; oy++) {
+
+      const v = (oy + 0.5) / oh;
+
+      for (let ox = 0; ox < ow; ox++) {
+
+        const u = (ox + 0.5) / ow;
+
+        const wz = g * u + k * v + 1;
+
+        let sx = (a * u + b * v + c) / wz;
+
+        let sy = (d * u + e * v + f) / wz;
+
+        if (sx < 0) sx = 0; else if (sx > w - 1) sx = w - 1;
+
+        if (sy < 0) sy = 0; else if (sy > h - 1) sy = h - 1;
+
+        const xf = Math.floor(sx), yf = Math.floor(sy);
+
+        const xc = Math.min(w - 1, xf + 1), yc = Math.min(h - 1, yf + 1);
+
+        const fx = sx - xf, fy = sy - yf;
+
+        const o00 = (yf * w + xf) * 4, o10 = (yf * w + xc) * 4, o01 = (yc * w + xf) * 4, o11 = (yc * w + xc) * 4;
+
+        const oo = (oy * ow + ox) * 4;
+
+        for (let ch = 0; ch < 4; ch++) {
+
+          const top = rgba[o00 + ch] + (rgba[o10 + ch] - rgba[o00 + ch]) * fx;
+
+          const bot = rgba[o01 + ch] + (rgba[o11 + ch] - rgba[o01 + ch]) * fx;
+
+          out[oo + ch] = top + (bot - top) * fy;
+
+        }
+
+      }
+
+    }
+
+    return { data: out, width: ow, height: oh };
+
+  }
+
+  function podEnhanceBright(data, w, h) {
+
+    const n = w * h;
+
+    const hist = new Uint32Array(256);
+
+    const luma = new Uint8Array(n);
+
+    for (let i = 0; i < n; i++) {
+
+      const o = i * 4;
+
+      const y = (data[o] * 77 + data[o + 1] * 150 + data[o + 2] * 29) >> 8;
+
+      luma[i] = y;
+
+      hist[y]++;
+
+    }
+
+    const edge = Math.max(1, Math.round(n * 0.01));
+
+    let acc = 0;
+
+    let lo = 0;
+
+    let hi = 255;
+
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= edge) { lo = v; break; } }
+
+    acc = 0;
+
+    for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc >= edge) { hi = v; break; } }
+
+    if (hi - lo < 24) { lo = 0; hi = 255; }
+
+    const lut = new Uint8Array(256);
+
+    for (let v = 0; v < 256; v++) {
+
+      let o = Math.round((v - lo) * 255 / (hi - lo));
+
+      if (o < 0) o = 0; else if (o > 255) o = 255;
+
+      lut[v] = o;
+
+    }
+
+    for (let i = 0; i < n; i++) {
+
+      const o = i * 4;
+
+      const d = lut[luma[i]] - luma[i];
+
+      let r = data[o] + d;
+
+      let g = data[o + 1] + d;
+
+      let b = data[o + 2] + d;
+
+      const avg = (r + g + b) / 3;
+
+      r = avg + (r - avg) * 1.12;
+
+      g = avg + (g - avg) * 1.12;
+
+      b = avg + (b - avg) * 1.12;
+
+      data[o] = r;
+
+      data[o + 1] = g;
+
+      data[o + 2] = b;
+
+      data[o + 3] = 255;
+
+    }
+
+    if (w < 3 || h < 3) return;
+
+    const src = new Uint8ClampedArray(data);
+
+    for (let y = 1; y < h - 1; y++) {
+
+      const row = y * w;
+
+      for (let x = 1; x < w - 1; x++) {
+
+        const o = (row + x) * 4;
+
+        const up = o - w * 4, dn = o + w * 4, lf = o - 4, rt = o + 4;
+
+        for (let ch = 0; ch < 3; ch++) {
+
+          const p = data[o + ch];
+
+          const blur = (src[up + ch] + src[dn + ch] + src[lf + ch] + src[rt + ch]) / 4;
+
+          data[o + ch] = p + (p - blur) * 0.35;
+
+        }
+
+      }
+
+    }
+
+  }
+
+  function podProcessDocument(rgba, w, h) {
+
+    const dScale = Math.min(1, 240 / Math.max(w, h));
+
+    const dw = Math.max(1, Math.round(w * dScale));
+
+    const dh = Math.max(1, Math.round(h * dScale));
+
+    const gray = new Uint8Array(dw * dh);
+
+    for (let y = 0; y < dh; y++) {
+
+      const sy = Math.min(h - 1, Math.floor(y / dScale));
+
+      for (let x = 0; x < dw; x++) {
+
+        const sx = Math.min(w - 1, Math.floor(x / dScale));
+
+        const o = (sy * w + sx) * 4;
+
+        gray[y * dw + x] = (rgba[o] * 77 + rgba[o + 1] * 150 + rgba[o + 2] * 29) >> 8;
+
+      }
+
+    }
+
+    let corners = null;
+
+    try { corners = podDetectDocCorners(gray, dw, dh); } catch (e) { corners = null; }
+
+    let out = null;
+
+    let detected = false;
+
+    if (corners) {
+
+      const full = corners.map(function (c) { return [c[0] / dScale, c[1] / dScale]; });
+
+      const dist = function (p, q) { return Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2)); };
+
+      const docW = Math.max(32, (dist(full[0], full[1]) + dist(full[3], full[2])) / 2);
+
+      const docH = Math.max(32, (dist(full[0], full[3]) + dist(full[1], full[2])) / 2);
+
+      const oScale = Math.min(1, 1600 / Math.max(docW, docH));
+
+      const ow = Math.max(1, Math.round(docW * oScale));
+
+      const oh = Math.max(1, Math.round(docH * oScale));
+
+      out = podWarpDocument(rgba, w, h, full, ow, oh);
+
+      detected = true;
+
+    }
+
+    if (!out) {
+
+      const oScale = Math.min(1, 1600 / Math.max(w, h));
+
+      const ow = Math.max(1, Math.round(w * oScale));
+
+      const oh = Math.max(1, Math.round(h * oScale));
+
+      out = podResizeRgba(rgba, w, h, ow, oh);
+
+    }
+
+    try { podEnhanceBright(out.data, out.width, out.height); } catch (e) {}
+
+    return { data: out.data, width: out.width, height: out.height, detected: detected };
+
+  }
+
+  function podSmartWorkerSource() {
+
+    const parts = [podOtsuThreshold, podOrderQuad, podQuadArea, podDetectDocCorners, podResizeRgba, podWarpDocument, podEnhanceBright, podProcessDocument].map(function (fn) { return fn.toString(); });
+
+    return parts.join('\n\n') +
+
+      '\n\n' +
+
+      'self.onmessage = function (ev) {\n' +
+
+      '  var d = ev.data || {};\n' +
+
+      '  try {\n' +
+
+      '    if (typeof OffscreenCanvas === "undefined") { self.postMessage({ ok: false, error: "no-offscreen" }); return; }\n' +
+
+      '    var out = podProcessDocument(new Uint8ClampedArray(d.buffer), d.width, d.height);\n' +
+
+      '    var canvas = new OffscreenCanvas(out.width, out.height);\n' +
+
+      '    canvas.getContext("2d").putImageData(new ImageData(out.data, out.width, out.height), 0, 0);\n' +
+
+      '    function send(blob) {\n' +
+
+      '      blob.arrayBuffer().then(function (buf) { self.postMessage({ ok: true, jpeg: buf, width: out.width, height: out.height, detected: out.detected }, [buf]); });\n' +
+
+      '    }\n' +
+
+      '    canvas.convertToBlob({ type: "image/jpeg", quality: 0.82 }).then(function (blob) {\n' +
+
+      '      if (blob.size > 2.8 * 1024 * 1024) { canvas.convertToBlob({ type: "image/jpeg", quality: 0.7 }).then(send); return; }\n' +
+
+      '      send(blob);\n' +
+
+      '    }).catch(function (e) { self.postMessage({ ok: false, error: String(e && e.message || e) }); });\n' +
+
+      '  } catch (e) { self.postMessage({ ok: false, error: String(e && e.message || e) }); }\n' +
+
+      '};';
+
+  }
+
+  function podSmartWorkerUrl() {
+
+    if (!POD_SMART_WORKER_URL) POD_SMART_WORKER_URL = URL.createObjectURL(new Blob([podSmartWorkerSource()], { type: 'application/javascript' }));
+
+    return POD_SMART_WORKER_URL;
+
+  }
+
+  function podSmartProcessMain(imageData) {
+
+    const out = podProcessDocument(new Uint8ClampedArray(imageData.data), imageData.width, imageData.height);
+
+    const canvas = document.createElement('canvas');
+
+    canvas.width = out.width;
+
+    canvas.height = out.height;
+
+    canvas.getContext('2d').putImageData(new ImageData(out.data, out.width, out.height), 0, 0);
+
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+    if (dataUrl.length > 3900000) dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+
+    return dataUrl;
+
+  }
+
+  function podBlobToDataUrl(blob, done) {
+
+    const reader = new FileReader();
+
+    reader.onerror = function () { done(''); };
+
+    reader.onload = function () { done(String(reader.result || '')); };
+
+    reader.readAsDataURL(blob);
+
+  }
+
+  function podSmartProcess(imageData) {
+
+    return new Promise(function (resolve) {
+
+      const w = imageData.width;
+
+      const h = imageData.height;
+
+      const copy = new Uint8ClampedArray(imageData.data);
+
+      let worker = null;
+
+      let settled = false;
+
+      let timer = null;
+
+      function finish(dataUrl) {
+
+        if (settled) return;
+
+        settled = true;
+
+        if (timer) clearTimeout(timer);
+
+        if (worker) { try { worker.terminate(); } catch (e) {} worker = null; }
+
+        resolve(dataUrl || '');
+
+      }
+
+      function fallback() {
+
+        let dataUrl = '';
+
+        try { dataUrl = podSmartProcessMain(imageData); } catch (e) { dataUrl = ''; }
+
+        finish(dataUrl);
+
+      }
+
+      try { worker = new Worker(podSmartWorkerUrl()); } catch (e) { worker = null; }
+
+      if (!worker) { fallback(); return; }
+
+      timer = setTimeout(fallback, 12000);
+
+      worker.onmessage = function (ev) {
+
+        const d = ev.data || {};
+
+        if (!d.ok || !d.jpeg) { fallback(); return; }
+
+        const blob = new Blob([d.jpeg], { type: 'image/jpeg' });
+
+        podBlobToDataUrl(blob, function (dataUrl) {
+
+          if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) { fallback(); return; }
+
+          finish(dataUrl);
+
+        });
+
+      };
+
+      worker.onerror = function () { fallback(); };
+
+      try {
+
+        worker.postMessage({ buffer: copy.buffer, width: w, height: h }, [copy.buffer]);
+
+      } catch (e) {
+
+        fallback();
+
+      }
+
+    });
+
+  }
+
+  function submitPodPhotoDataUrl(rowNum, dataUrl) {
+
+    POD_PHOTO_UPLOADING[rowNum] = (POD_PHOTO_UPLOADING[rowNum] || 0) + 1;
+
+    renderPodPhotoGallery();
+
+    renderPodTable();
+
+    google.script.run
+
+      .withSuccessHandler(res => {
+
+        POD_PHOTO_UPLOADING[rowNum] = Math.max(0, (POD_PHOTO_UPLOADING[rowNum] || 1) - 1);
+
+        if (!POD_PHOTO_UPLOADING[rowNum]) delete POD_PHOTO_UPLOADING[rowNum];
+
+        if (res && res.url) getPodPhotos(rowNum).push({ url: res.url, fileId: res.fileId, at: '' });
+
+        if (POD_PHOTO_ROW === rowNum) renderPodPhotoGallery();
+
+        renderPodTable();
+
+        showToast('Foto POD tersimpan (' + getPodPhotos(rowNum).length + '/' + POD_PHOTO_MAX + ')');
+
+      })
+
+      .withFailureHandler(err => {
+
+        POD_PHOTO_UPLOADING[rowNum] = Math.max(0, (POD_PHOTO_UPLOADING[rowNum] || 1) - 1);
+
+        if (!POD_PHOTO_UPLOADING[rowNum]) delete POD_PHOTO_UPLOADING[rowNum];
+
+        if (POD_PHOTO_ROW === rowNum) renderPodPhotoGallery();
+
+        renderPodTable();
+
+        showToast('Gagal unggah foto: ' + podPhotoErrMsg(err));
+
+      })
+
+      .uploadPodPhoto({ rowNumber: rowNum, dataUrl: dataUrl, requestId: generateRequestId('PODFOTO'), device: 'WebApp' }, getAuthToken());
+
+  }
+
+
+
   function onPodPhotoPicked(input) {
 
     const file = input && input.files && input.files[0];
@@ -12851,7 +13793,7 @@
 
     if (!/^image\//.test(file.type || '')) return showToast('File harus berupa foto.');
 
-    if (getPodPhotos(rowNum).length >= POD_PHOTO_MAX) return showToast('Maksimal ' + POD_PHOTO_MAX + ' foto per baris.');
+    if (getPodPhotos(rowNum).length + (POD_PHOTO_UPLOADING[rowNum] || 0) >= POD_PHOTO_MAX) return showToast('Maksimal ' + POD_PHOTO_MAX + ' foto per baris.');
 
     showToast('Menyiapkan foto...');
 
@@ -12859,45 +13801,7 @@
 
       if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) return showToast('Gagal membaca foto.');
 
-      POD_PHOTO_UPLOADING[rowNum] = (POD_PHOTO_UPLOADING[rowNum] || 0) + 1;
-
-      renderPodPhotoGallery();
-
-      renderPodTable();
-
-      google.script.run
-
-        .withSuccessHandler(res => {
-
-          POD_PHOTO_UPLOADING[rowNum] = Math.max(0, (POD_PHOTO_UPLOADING[rowNum] || 1) - 1);
-
-          if (!POD_PHOTO_UPLOADING[rowNum]) delete POD_PHOTO_UPLOADING[rowNum];
-
-          if (res && res.url) getPodPhotos(rowNum).push({ url: res.url, fileId: res.fileId, at: '' });
-
-          if (POD_PHOTO_ROW === rowNum) renderPodPhotoGallery();
-
-          renderPodTable();
-
-          showToast('Foto POD tersimpan (' + getPodPhotos(rowNum).length + '/' + POD_PHOTO_MAX + ')');
-
-        })
-
-        .withFailureHandler(err => {
-
-          POD_PHOTO_UPLOADING[rowNum] = Math.max(0, (POD_PHOTO_UPLOADING[rowNum] || 1) - 1);
-
-          if (!POD_PHOTO_UPLOADING[rowNum]) delete POD_PHOTO_UPLOADING[rowNum];
-
-          if (POD_PHOTO_ROW === rowNum) renderPodPhotoGallery();
-
-          renderPodTable();
-
-          showToast('Gagal unggah foto: ' + podPhotoErrMsg(err));
-
-        })
-
-        .uploadPodPhoto({ rowNumber: rowNum, dataUrl: dataUrl, requestId: generateRequestId('PODFOTO'), device: 'WebApp' }, getAuthToken());
+      submitPodPhotoDataUrl(rowNum, dataUrl);
 
     });
 
