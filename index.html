@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F37_20261214_108_CAM_FIX -->
+<!-- CARGO_BUILD_F38_20261214_109_CAM_CLEAN -->
 
 <html lang="id">
 
@@ -2782,11 +2782,11 @@
 
       <div class="podCamStage" style="position:relative; flex:1; min-height:0; background:#000; overflow:hidden;">
 
-        <video id="podCamVideoBg" autoplay muted playsinline aria-hidden="true" style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(26px) brightness(.55) saturate(1.15); transform:scale(1.12); background:#000; display:block;"></video>
+
 
         <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:transparent; display:block;"></video>
 
-        <div id="podCamGuide" style="position:absolute; left:3%; top:3%; width:94%; height:94%; border:1.5px solid rgba(255,255,255,.55); border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.18), inset 0 0 22px rgba(0,0,0,.12); pointer-events:none;"></div>
+        <div id="podCamGuide" style="position:absolute; left:0; top:0; width:100%; height:100%; border:1.5px solid rgba(255,255,255,.55); border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.18), inset 0 0 22px rgba(0,0,0,.12); pointer-events:none;"></div>
 
         <div class="podCamTop" style="position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 26px; background:linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0)); pointer-events:none;">
 
@@ -13071,9 +13071,9 @@
 
     const top = (rect.height - ch) / 2;
 
-    const ix = Math.round(cw * 0.03);
+    const ix = 0;
 
-    const iy = Math.round(ch * 0.03);
+    const iy = 0;
 
     guide.style.left = Math.round(left + ix) + 'px';
 
@@ -13465,9 +13465,9 @@
 
         POD_CAM_STREAM = stream;
 
-        const bgVideo = document.getElementById('podCamVideoBg');
+    
 
-        if (bgVideo) { bgVideo.srcObject = stream; const pb = bgVideo.play ? bgVideo.play() : null; if (pb && typeof pb.catch === 'function') pb.catch(function () {}); }
+
 
         video.srcObject = stream;
 
@@ -13505,7 +13505,7 @@
 
     const video = document.getElementById('podCamVideo');
 
-    const bgVideo = document.getElementById('podCamVideoBg');
+
 
     try { if (POD_CAM_STREAM) POD_CAM_STREAM.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
 
@@ -13515,7 +13515,7 @@
 
     if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; }
 
-    if (bgVideo) { try { bgVideo.pause(); } catch (e) {} bgVideo.srcObject = null; }
+
 
     renderPodCamToggles();
 
@@ -13615,7 +13615,17 @@
 
     } else {
 
-      setPodCamStatus('Menyiapkan foto tanpa crop...');
+      setPodCamStatus('Meningkatkan kualitas foto...');
+
+      try {
+
+        const fullData = ctx.getImageData(0, 0, cw, ch);
+
+        podEnhanceBright(fullData.data, cw, ch);
+
+        ctx.putImageData(fullData, 0, 0);
+
+      } catch (e) {}
 
       finish(podJpegFromCanvas(canvas));
 
@@ -14523,7 +14533,19 @@
 
           canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
 
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const ctx = canvas.getContext('2d');
+
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          try {
+
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+            podEnhanceBright(data.data, canvas.width, canvas.height);
+
+            ctx.putImageData(data, 0, 0);
+
+          } catch (e) {}
 
           done(canvas.toDataURL('image/jpeg', 0.82));
 
