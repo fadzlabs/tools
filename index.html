@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F47_20261214_118_PETA_STATUS -->
+<!-- CARGO_BUILD_F48_20261214_119_PETA_WARNA_SINPARTAI -->
 
 <html lang="id">
 
@@ -2189,7 +2189,6 @@
   #peta-root .peta-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 10px; align-items: start; }
   #peta-root .peta-map-wrap { position: relative; height: min(72vh, 720px); min-height: 420px; }
   #peta-root #peta-map { width: 100%; height: 100%; border-radius: 12px; background: #e5e7eb; z-index: 1; }
-  #peta-root .leaflet-tile-pane { filter: grayscale(1) contrast(1.05); }
   #peta-root .peta-origin-label {
     background: #111827; color: #fff; border: none; border-radius: 6px;
     font-size: 10px; font-weight: 700; padding: 1px 6px; box-shadow: none;
@@ -2241,8 +2240,8 @@
     display: inline-block; font-size: 10px; font-weight: 800; border-radius: 999px;
     padding: 2px 7px; margin-top: 4px;
   }
-  #peta-root .peta-badge-warn { background: #f3f4f6; color: #111827; border: 1px solid #9ca3af; }
-  #peta-root .peta-badge-ok { background: #111827; color: #ffffff; border: 1px solid #111827; }
+  #peta-root .peta-badge-warn { background: var(--warn-bg, #fef3c7); color: var(--warn, #b45309); border: 1px solid #fcd34d; }
+  #peta-root .peta-badge-ok { background: var(--ok-bg, #dcfce7); color: var(--ok, #15803d); border: 1px solid #86efac; }
   #peta-root .peta-empty { font-size: 11.5px; color: var(--muted, #6b7280); text-align: center; padding: 12px 4px; }
 
   #peta-root .peta-item-top .peta-dispatch {
@@ -2257,7 +2256,7 @@
   #peta-root .peta-item-ready { border-color: #86efac; box-shadow: inset 3px 0 0 var(--ok, #16a34a); }
   #peta-root .peta-item-urgent { border-color: #fca5a5; box-shadow: inset 3px 0 0 var(--over, #dc2626); }
   #peta-root .peta-chip-toggle { cursor: pointer; background: #fff; }
-  #peta-root .peta-chip-toggle.on { background: #111827; border-color: #111827; color: #fff; }
+  #peta-root .peta-chip-toggle.on { background: var(--accent, #007aff); border-color: var(--accent, #007aff); color: #fff; }
   #peta-root #peta-quick-map, #peta-root #peta-origin-map {
     width: 100%; height: 200px; border-radius: 10px; background: #e5e7eb; z-index: 1;
   }
@@ -2355,7 +2354,7 @@
       <input id="peta-search" type="search" placeholder="Cari MARKING siap kirim..." autocomplete="off">
       <select id="peta-filter-vehicle"><option value="">Semua Vehicle</option></select>
       <select id="peta-filter-time">
-        <option value="">Semua Operational Time</option>
+        <option value="">Semua Waktu</option>
         <option value="early">Sebelum 08:00</option>
         <option value="morning">08:00 - 12:00</option>
         <option value="afternoon">12:00 - 17:00</option>
@@ -2671,13 +2670,18 @@
     return S.leafletPromise;
   }
 
+  function baseTileLayer() {
+    return L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png', {
+      maxZoom: 20,
+      subdomains: 'abcd',
+      attribution: '&copy; OpenStreetMap &copy; CARTO'
+    });
+  }
+
   function initMap() {
     if (S.map) return;
     S.map = L.map('peta-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; OpenStreetMap'
-    }).addTo(S.map);
+    baseTileLayer().addTo(S.map);
     S.layer = L.layerGroup().addTo(S.map);
     S.meLayer = L.layerGroup().addTo(S.map);
     S.originLayer = L.layerGroup().addTo(S.map);
@@ -2866,6 +2870,36 @@
     } catch (e) { return null; }
   }
 
+  function markInfoMap() {
+    var details = markDetails() || [];
+    var acc = {};
+    details.forEach(function (d) {
+      if (!d || !d.mark) return;
+      var k = markKey(d.mark);
+      if (!k) return;
+      if (!acc[k]) acc[k] = { sins: {}, partais: {} };
+      var sin = String(d.sin || d.sinNum || '').trim();
+      if (sin) acc[k].sins[sin] = true;
+      var partai = String(d.partai || '').trim();
+      if (partai) acc[k].partais[partai] = true;
+    });
+    var out = {};
+    Object.keys(acc).forEach(function (k) {
+      out[k] = {
+        sin: Object.keys(acc[k].sins).sort().join(' / '),
+        partai: Object.keys(acc[k].partais).sort().join(' / ')
+      };
+    });
+    return out;
+  }
+
+  function applyMarkInfo(dest, map) {
+    if (!dest) return;
+    var inf = (map || {})[markKey(dest.marking)];
+    dest.sinLabel = inf ? inf.sin : '';
+    dest.partaiLabel = inf ? inf.partai : '';
+  }
+
   function readyMarkSet() {
     var details = markDetails();
     if (!details) return null;
@@ -2946,6 +2980,7 @@
           dispatch: null, readyOnly: true
         };
         S.readyCache[k] = dest;
+        applyMarkInfo(dest, S.markInfo || {});
       }
       if (!(dest.addresses || []).length && book[k] && book[k].length) {
         var list = book[k].slice();
@@ -3018,6 +3053,9 @@
     var contacts = contactsFor(dest);
     var html = '<div class="peta-popup">';
     html += '<b>' + esc(dest.marking) + '</b>';
+    if (dest.sinLabel || dest.partaiLabel) {
+      html += '<div class="peta-popup-meta">SIN: ' + esc(dest.sinLabel || '-') + ' \u2022 Partai: ' + esc(dest.partaiLabel || '-') + '</div>';
+    }
     html += '<div class="peta-popup-addr">' + esc(addr.address || dest.address || '-') + '</div>';
     if (!contacts.length) {
       html += '<div class="peta-popup-meta">PIC: -</div>';
@@ -3175,6 +3213,11 @@
 
       item.appendChild(top);
       item.appendChild(meta);
+
+      var sinPartai = document.createElement('div');
+      sinPartai.className = 'peta-item-meta';
+      sinPartai.textContent = 'SIN: ' + (dest.sinLabel || '-') + ' \u2022 Partai: ' + (dest.partaiLabel || '-');
+      item.appendChild(sinPartai);
       item.appendChild(addrDiv);
 
       var contacts = contactsFor(dest);
@@ -3346,6 +3389,9 @@
       ((S.data && S.data.destinations) || []).forEach(function (d) {
         if (!d.dispatch && dispMap[markKey(d.marking)]) d.dispatch = dispMap[markKey(d.marking)];
       });
+      S.markInfo = markInfoMap();
+      ((S.data && S.data.destinations) || []).forEach(function (d) { applyMarkInfo(d, S.markInfo); });
+      Object.keys(S.readyCache || {}).forEach(function (k) { applyMarkInfo(S.readyCache[k], S.markInfo); });
       updateCounter(data && data.geocodeToday, data && data.geocodeLimit);
       clearDoneDispatches();
       refreshVehicles();
@@ -3669,9 +3715,7 @@
     if (!window.L) return null;
     if (!S.previewMap) {
       S.previewMap = L.map('peta-preview-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; OpenStreetMap'
-      }).addTo(S.previewMap);
+      baseTileLayer().addTo(S.previewMap);
       S.previewMap.on('click', placePreview);
     }
     return S.previewMap;
@@ -3705,9 +3749,7 @@
     if (!window.L) return null;
     if (!S.manualMap) {
       S.manualMap = L.map('peta-manual-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; OpenStreetMap'
-      }).addTo(S.manualMap);
+      baseTileLayer().addTo(S.manualMap);
       S.manualMap.on('click', function (ev) {
         if (S.manualMarker) S.manualMarker.setLatLng(ev.latlng);
         else S.manualMarker = L.marker(ev.latlng, { draggable: true }).addTo(S.manualMap);
@@ -3913,9 +3955,7 @@
     if (!window.L) return null;
     if (!S.quickMap) {
       S.quickMap = L.map('peta-quick-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; OpenStreetMap'
-      }).addTo(S.quickMap);
+      baseTileLayer().addTo(S.quickMap);
       S.quickMap.on('click', function (ev) {
         if (!S.quickMarker) return;
         S.quickMarker.setLatLng(ev.latlng);
@@ -4039,9 +4079,7 @@
     if (!window.L) return null;
     if (!S.originMap) {
       S.originMap = L.map('peta-origin-map', { zoomControl: true }).setView(INDONESIA_CENTER, 5);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19, attribution: '&copy; OpenStreetMap'
-      }).addTo(S.originMap);
+      baseTileLayer().addTo(S.originMap);
       S.originMap.on('click', function (ev) {
         if (!S.originMarker) return;
         S.originMarker.setLatLng(ev.latlng);
