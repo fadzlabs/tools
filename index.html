@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F33_20261213_104_SMART_CAMERA -->
+<!-- CARGO_BUILD_F34_20261213_105_CAMERA_POLISH -->
 
 <html lang="id">
 
@@ -2752,27 +2752,37 @@
 
     <div class="modal-card" style="max-width:520px; padding:0; overflow:hidden; background:#0f172a;">
 
-      <div style="position:relative; background:#000;">
+      <div style="position:relative; background:#000; overflow:hidden; height:56vh; display:flex; align-items:center; justify-content:center;">
 
-        <video id="podCamVideo" autoplay muted playsinline style="width:100%; max-height:68vh; object-fit:contain; background:#000; display:block;"></video>
+        <div id="podCamStage" style="position:relative; height:100%; max-width:100%; display:inline-flex; align-items:center; justify-content:center;">
 
-        <div style="position:absolute; inset:0; pointer-events:none; display:flex; align-items:center; justify-content:center;">
+          <video id="podCamVideo" autoplay muted playsinline style="height:100%; width:auto; max-width:100%; object-fit:contain; background:#000; display:block;"></video>
 
-          <div style="width:min(80%, 360px); aspect-ratio:3 / 4; max-height:58vh; border:2px solid rgba(255,255,255,.92); border-radius:12px; box-shadow:0 0 0 9999px rgba(0,0,0,.35);"></div>
+          <div style="position:absolute; inset:6% 7%; border:2px solid rgba(255,255,255,.9); border-radius:12px; box-shadow:0 0 0 9999px rgba(0,0,0,.30); pointer-events:none;"></div>
 
         </div>
 
-        <div id="podCamStatus" style="position:absolute; left:0; right:0; bottom:8px; text-align:center; font-size:11.5px; font-weight:700; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.75); pointer-events:none;">Membuka kamera...</div>
+      </div>
+
+      <div id="podCamStatus" style="padding:6px 12px 2px; text-align:center; font-size:11.5px; font-weight:700; color:#fff; background:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Membuka kamera...</div>
+
+      <div style="display:flex; align-items:center; gap:6px; padding:8px 12px; background:#0f172a;">
+
+        <button id="podCamToggleTime" type="button" onclick="togglePodCamTime()" style="padding:3px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.10); color:rgba(255,255,255,.85); font-size:10.5px; font-weight:700; cursor:pointer;">Stempel waktu</button>
+
+        <button id="podCamToggleLoc" type="button" onclick="togglePodCamLocation()" style="padding:3px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.10); color:rgba(255,255,255,.85); font-size:10.5px; font-weight:700; cursor:pointer;">Lokasi</button>
+
+        <span style="margin-left:auto; font-size:10px; color:rgba(255,255,255,.55);">opsional</span>
 
       </div>
 
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px 14px;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 14px 12px; background:#0f172a;">
 
         <button type="button" class="btn btn-outline btn-sm" style="color:#fff; background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.45);" onclick="closePodSmartCamera()">Tutup</button>
 
         <button id="podCamShutter" type="button" onclick="capturePodSmartPhoto()" aria-label="Ambil foto" style="width:58px; height:58px; border-radius:999px; border:4px solid #fff; background:rgba(255,255,255,.9); cursor:pointer;"></button>
 
-        <span style="width:64px;"></span>
+        <button id="podCamZoom" type="button" onclick="togglePodCamZoom()" aria-label="Zoom" style="min-width:52px; padding:5px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.14); color:#fff; font-size:11.5px; font-weight:800; cursor:pointer;">1x</button>
 
       </div>
 
@@ -12901,6 +12911,214 @@
 
   }
 
+  let POD_CAM_ZOOM = 1;
+
+  let POD_CAM_STAMP_TIME = false;
+
+  let POD_CAM_STAMP_LOC = false;
+
+  let POD_CAM_POS = null;
+
+  function renderPodCamToggles() {
+
+    const bt = document.getElementById('podCamToggleTime');
+
+    const bl = document.getElementById('podCamToggleLoc');
+
+    const bz = document.getElementById('podCamZoom');
+
+    if (bt) applyPodCamChip(bt, POD_CAM_STAMP_TIME);
+
+    if (bl) applyPodCamChip(bl, POD_CAM_STAMP_LOC);
+
+    if (bz) bz.textContent = POD_CAM_ZOOM + 'x';
+
+  }
+
+  function applyPodCamChip(el, on) {
+
+    el.style.background = on ? '#2563eb' : 'rgba(255,255,255,.10)';
+
+    el.style.borderColor = on ? '#2563eb' : 'rgba(255,255,255,.28)';
+
+    el.style.color = on ? '#fff' : 'rgba(255,255,255,.85)';
+
+  }
+
+  function togglePodCamTime() {
+
+    POD_CAM_STAMP_TIME = !POD_CAM_STAMP_TIME;
+
+    renderPodCamToggles();
+
+    if (POD_CAM_STREAM) setPodCamStatus(POD_CAM_STAMP_TIME ? 'Stempel waktu aktif. Arahkan dokumen.' : 'Arahkan dokumen di dalam bingkai');
+
+  }
+
+  function togglePodCamLocation() {
+
+    POD_CAM_STAMP_LOC = !POD_CAM_STAMP_LOC;
+
+    renderPodCamToggles();
+
+    if (!POD_CAM_STAMP_LOC) { POD_CAM_POS = null; setPodCamStatus('Arahkan dokumen di dalam bingkai'); return; }
+
+    setPodCamStatus('Mengambil lokasi...');
+
+    podGetLocationPromise(6000).then(function (pos) {
+
+      if (!POD_CAM_STAMP_LOC) return;
+
+      if (pos) { POD_CAM_POS = pos; setPodCamStatus('Lokasi siap. Arahkan dokumen.'); return; }
+
+      POD_CAM_STAMP_LOC = false;
+
+      POD_CAM_POS = null;
+
+      renderPodCamToggles();
+
+      showToast('Lokasi tidak tersedia.');
+
+      setPodCamStatus('Arahkan dokumen di dalam bingkai');
+
+    });
+
+  }
+
+  function podGetLocationPromise(timeoutMs) {
+
+    return new Promise(function (resolve) {
+
+      if (!navigator.geolocation) return resolve(null);
+
+      let done = false;
+
+      const timer = setTimeout(function () { if (done) return; done = true; resolve(null); }, timeoutMs || 6000);
+
+      navigator.geolocation.getCurrentPosition(function (pos) {
+
+        if (done) return;
+
+        done = true;
+
+        clearTimeout(timer);
+
+        resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(Number(pos.coords.accuracy) || 0) });
+
+      }, function () {
+
+        if (done) return;
+
+        done = true;
+
+        clearTimeout(timer);
+
+        resolve(null);
+
+      }, { enableHighAccuracy: true, timeout: timeoutMs || 6000, maximumAge: 60000 });
+
+    });
+
+  }
+
+  function applyPodCamZoom() {
+
+    const video = document.getElementById('podCamVideo');
+
+    if (video) video.style.transform = POD_CAM_ZOOM > 1 ? 'scale(' + POD_CAM_ZOOM + ')' : '';
+
+    renderPodCamToggles();
+
+  }
+
+  function togglePodCamZoom() {
+
+    POD_CAM_ZOOM = POD_CAM_ZOOM === 1 ? 2 : 1;
+
+    applyPodCamZoom();
+
+  }
+
+  function podStampTimeText(d) {
+
+    const p = function (n) { return String(n).padStart(2, '0'); };
+
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(-2) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+
+  }
+
+  function podLocationText(pos) {
+
+    return 'Lokasi ' + pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5) + (pos.acc ? ' ±' + pos.acc + 'm' : '');
+
+  }
+
+  function podStampPhoto(dataUrl, lines, done) {
+
+    if (!lines || !lines.length) return done(dataUrl);
+
+    const img = new Image();
+
+    img.onerror = function () { done(dataUrl); };
+
+    img.onload = function () {
+
+      try {
+
+        const canvas = document.createElement('canvas');
+
+        canvas.width = img.width;
+
+        canvas.height = img.height;
+
+        const ctx = canvas.getContext('2d');
+
+        ctx.drawImage(img, 0, 0);
+
+        const font = Math.max(13, Math.round(canvas.width * 0.028));
+
+        const pad = Math.max(6, Math.round(font * 0.6));
+
+        const lineH = Math.round(font * 1.3);
+
+        ctx.font = '700 ' + font + 'px sans-serif';
+
+        let boxW = 0;
+
+        lines.forEach(function (l) { boxW = Math.max(boxW, ctx.measureText(l).width); });
+
+        const boxH = lines.length * lineH + pad * 2;
+
+        const x = pad;
+
+        const y = canvas.height - boxH - pad;
+
+        ctx.fillStyle = 'rgba(15,23,42,.66)';
+
+        ctx.fillRect(x, y, boxW + pad * 2, boxH);
+
+        ctx.fillStyle = '#fff';
+
+        ctx.textBaseline = 'middle';
+
+        lines.forEach(function (l, i) {
+
+          ctx.fillText(l, x + pad, y + pad + lineH * i + lineH / 2);
+
+        });
+
+        done(canvas.toDataURL('image/jpeg', 0.85));
+
+      } catch (e) { done(dataUrl); }
+
+    };
+
+    img.src = dataUrl;
+
+  }
+
+
+
   function openPodSmartCamera() {
 
     const rowNum = POD_PHOTO_ROW;
@@ -12918,6 +13136,12 @@
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') { pickPodPhoto('camera'); return; }
 
     POD_CAM_PROCESSING = false;
+
+    POD_CAM_ZOOM = 1;
+
+    applyPodCamZoom();
+
+    renderPodCamToggles();
 
     setPodCamShutterBusy(false);
 
@@ -12961,6 +13185,8 @@
 
   }
 
+
+
   function closePodSmartCamera() {
 
     const video = document.getElementById('podCamVideo');
@@ -12971,7 +13197,11 @@
 
     POD_CAM_PROCESSING = false;
 
-    if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; }
+    if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; video.style.transform = ''; }
+
+    POD_CAM_ZOOM = 1;
+
+    renderPodCamToggles();
 
     const modal = document.getElementById('modalPodCamera');
 
@@ -12980,6 +13210,8 @@
     setPodCamShutterBusy(false);
 
   }
+
+
 
   function capturePodSmartPhoto() {
 
@@ -12997,11 +13229,21 @@
 
     if (!vw || !vh) return showToast('Kamera belum siap, coba lagi.');
 
-    const scale = Math.min(1, 2000 / Math.max(vw, vh));
+    const z = POD_CAM_ZOOM > 1 ? 2 : 1;
 
-    const cw = Math.max(1, Math.round(vw * scale));
+    const sw = vw / z;
 
-    const ch = Math.max(1, Math.round(vh * scale));
+    const sh = vh / z;
+
+    const sx = (vw - sw) / 2;
+
+    const sy = (vh - sh) / 2;
+
+    const scale = Math.min(1, 2000 / Math.max(sw, sh));
+
+    const cw = Math.max(1, Math.round(sw * scale));
+
+    const ch = Math.max(1, Math.round(sh * scale));
 
     const canvas = document.createElement('canvas');
 
@@ -13011,7 +13253,7 @@
 
     const ctx = canvas.getContext('2d');
 
-    ctx.drawImage(video, 0, 0, cw, ch);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
 
     let imageData = null;
 
@@ -13019,31 +13261,55 @@
 
     if (!imageData) return showToast('Gagal membaca kamera.');
 
+    const locPromise = POD_CAM_STAMP_LOC ? podGetLocationPromise(5000) : Promise.resolve(POD_CAM_POS);
+
     POD_CAM_PROCESSING = true;
 
     setPodCamShutterBusy(true);
 
-    setPodCamStatus('Memproses dokumen...');
+    setPodCamStatus(POD_CAM_STAMP_LOC && !POD_CAM_POS ? 'Mengambil lokasi & memproses...' : 'Memproses dokumen...');
 
     podSmartProcess(imageData).then(function (dataUrl) {
 
-      POD_CAM_PROCESSING = false;
-
-      setPodCamShutterBusy(false);
-
       const ok = dataUrl && dataUrl.indexOf('data:image/') === 0;
 
-      const finalUrl = ok ? dataUrl : canvas.toDataURL('image/jpeg', 0.82);
+      const base = ok ? dataUrl : canvas.toDataURL('image/jpeg', 0.82);
 
-      closePodSmartCamera();
+      locPromise.then(function (pos) {
 
-      if (!finalUrl || finalUrl.indexOf('data:image/') !== 0) return showToast('Gagal memproses foto.');
+        if (pos) POD_CAM_POS = pos;
 
-      submitPodPhotoDataUrl(rowNum, finalUrl);
+        const lines = [];
+
+        if (POD_CAM_STAMP_TIME) lines.push(podStampTimeText(new Date()));
+
+        if (POD_CAM_STAMP_LOC && POD_CAM_POS) lines.push(podLocationText(POD_CAM_POS));
+
+        const after = function (finalUrl) {
+
+          POD_CAM_PROCESSING = false;
+
+          setPodCamShutterBusy(false);
+
+          closePodSmartCamera();
+
+          if (!finalUrl || finalUrl.indexOf('data:image/') !== 0) return showToast('Gagal memproses foto.');
+
+          submitPodPhotoDataUrl(rowNum, finalUrl);
+
+        };
+
+        if (!lines.length) return after(base);
+
+        podStampPhoto(base, lines, after);
+
+      });
 
     });
 
   }
+
+
 
   function podOtsuThreshold(gray) {
 
@@ -13535,7 +13801,15 @@
 
     if (corners) {
 
-      const full = corners.map(function (c) { return [c[0] / dScale, c[1] / dScale]; });
+      const raw = corners.map(function (c) { return [c[0] / dScale, c[1] / dScale]; });
+
+      const cx = (raw[0][0] + raw[1][0] + raw[2][0] + raw[3][0]) / 4;
+
+      const cy = (raw[0][1] + raw[1][1] + raw[2][1] + raw[3][1]) / 4;
+
+      const grow = 1.07;
+
+      const full = raw.map(function (p) { return [Math.max(0, Math.min(w - 1, cx + (p[0] - cx) * grow)), Math.max(0, Math.min(h - 1, cy + (p[1] - cy) * grow))]; });
 
       const dist = function (p, q) { return Math.sqrt(Math.pow(p[0] - q[0], 2) + Math.pow(p[1] - q[1], 2)); };
 
