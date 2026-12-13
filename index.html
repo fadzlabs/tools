@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F35_20261213_106_PRO_CAMERA -->
+<!-- CARGO_BUILD_F36_20261213_107_FULL_STAMP -->
 
 <html lang="id">
 
@@ -2754,9 +2754,9 @@
 
       <div style="position:relative; flex:1; min-height:0; background:#000; overflow:hidden;">
 
-        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; display:block;"></video>
+        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#000; display:block;"></video>
 
-        <div id="podCamGuide" style="position:absolute; left:5%; top:5%; width:90%; height:90%; border:2px solid rgba(255,255,255,.92); border-radius:14px; box-shadow:0 0 0 9999px rgba(0,0,0,.28); pointer-events:none;"></div>
+        <div id="podCamGuide" style="position:absolute; left:3%; top:3%; width:94%; height:94%; border:1.5px solid rgba(255,255,255,.55); border-radius:14px; box-shadow:0 0 0 1px rgba(0,0,0,.18), inset 0 0 22px rgba(0,0,0,.12); pointer-events:none;"></div>
 
         <div style="position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 26px; background:linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0)); pointer-events:none;">
 
@@ -12967,7 +12967,7 @@
 
     renderPodCamToggles();
 
-    if (!POD_CAM_STAMP) { POD_CAM_POS = null; setPodCamStatus('Arahkan dokumen di dalam bingkai'); return; }
+    if (!POD_CAM_STAMP) { POD_CAM_POS = null; setPodCamStatus('Arahkan dokumen • miring otomatis diluruskan'); return; }
 
     setPodCamStatus('Mengambil lokasi...');
 
@@ -13057,31 +13057,21 @@
 
     if (!vw || !vh || !rect.width || !rect.height) return;
 
-    const scale = Math.min(rect.width / vw, rect.height / vh);
+    const padX = Math.round(rect.width * 0.03);
 
-    const cw = vw * scale;
+    const padY = Math.round(rect.height * 0.03);
 
-    const ch = vh * scale;
-
-    const left = (rect.width - cw) / 2;
-
-    const top = (rect.height - ch) / 2;
-
-    const ix = Math.round(cw * 0.05);
-
-    const iy = Math.round(ch * 0.05);
-
-    guide.style.left = Math.round(left + ix) + 'px';
+    guide.style.left = padX + 'px';
 
     guide.style.right = 'auto';
 
-    guide.style.top = Math.round(top + iy) + 'px';
+    guide.style.top = padY + 'px';
 
     guide.style.bottom = 'auto';
 
-    guide.style.width = Math.max(40, Math.round(cw - ix * 2)) + 'px';
+    guide.style.width = Math.max(40, Math.round(rect.width - padX * 2)) + 'px';
 
-    guide.style.height = Math.max(40, Math.round(ch - iy * 2)) + 'px';
+    guide.style.height = Math.max(40, Math.round(rect.height - padY * 2)) + 'px';
 
   }
 
@@ -13159,71 +13149,251 @@
 
         const sub = Math.max(11, Math.round(font * 0.72));
 
-        const padX = Math.round(font * 0.95);
+        const micro = Math.max(8, Math.round(font * 0.42));
 
-        const padY = Math.round(font * 0.62);
+        const padX = Math.round(font * 1.0);
 
-        const bar = Math.max(4, Math.round(font * 0.3));
+        const padY = Math.round(font * 0.68);
 
-        const gap = info.loc ? Math.round(sub * 0.55) : 0;
+        const bar = Math.max(4, Math.round(font * 0.26));
+
+        const barGap = Math.round(font * 0.38);
+
+        const sealD = Math.round(font * 1.5);
+
+        const sealGap = Math.round(font * 0.55);
+
+        const gap = info.loc ? Math.round(sub * 0.5) : 0;
+
+        const labelGap = Math.round(micro * 0.45);
+
+        const footGap = Math.round(micro * 0.8);
+
+        const footH = Math.round(micro * 0.9);
 
         ctx.font = '800 ' + font + 'px system-ui, sans-serif';
 
-        const w1 = ctx.measureText(info.time).width;
+        const wTime = ctx.measureText(info.time).width;
 
-        let w2 = 0;
+        let wLoc = 0;
 
-        if (info.loc) { ctx.font = '600 ' + sub + 'px system-ui, sans-serif'; w2 = ctx.measureText(info.loc).width; }
+        if (info.loc) { ctx.font = '600 ' + sub + 'px system-ui, sans-serif'; wLoc = ctx.measureText(info.loc).width + Math.round(sub * 1.45); }
 
-        const boxW = padX * 2 + bar + Math.max(w1, w2);
+        const textW = Math.max(wTime, wLoc);
 
-        const boxH = padY * 2 + font + (info.loc ? gap + sub : 0);
+        const boxW = padX * 2 + bar + barGap + textW + sealGap + sealD;
+
+        const boxH = padY + micro + labelGap + font + (info.loc ? gap + sub : 0) + footGap + footH + Math.round(padY * 0.55);
 
         const x = Math.round(W * 0.035);
 
-        const y = H - boxH - Math.round(H * 0.035);
+        const y = Math.max(Math.round(H * 0.035), H - boxH - Math.round(H * 0.035));
+
+        const radius = Math.round(font * 0.55);
 
         ctx.save();
 
-        ctx.shadowColor = 'rgba(0,0,0,.45)';
+        ctx.shadowColor = 'rgba(0,0,0,.5)';
 
-        ctx.shadowBlur = Math.round(font * 0.8);
+        ctx.shadowBlur = Math.round(font * 0.9);
 
-        ctx.shadowOffsetY = Math.round(font * 0.2);
+        ctx.shadowOffsetY = Math.round(font * 0.22);
 
-        ctx.fillStyle = 'rgba(8,12,20,.78)';
+        ctx.fillStyle = 'rgba(6,10,18,.84)';
 
-        podRoundRectPath(ctx, x, y, boxW, boxH, Math.round(font * 0.5));
+        podRoundRectPath(ctx, x, y, boxW, boxH, radius);
 
         ctx.fill();
 
         ctx.restore();
 
-        ctx.fillStyle = '#38bdf8';
+        ctx.save();
 
-        podRoundRectPath(ctx, x + padX, y + padY, bar, boxH - padY * 2, bar / 2);
+        podRoundRectPath(ctx, x, y, boxW, boxH, radius);
+
+        ctx.clip();
+
+        const sheen = ctx.createLinearGradient(x, y, x, y + boxH);
+
+        sheen.addColorStop(0, 'rgba(255,255,255,.10)');
+
+        sheen.addColorStop(.42, 'rgba(255,255,255,.02)');
+
+        sheen.addColorStop(1, 'rgba(0,0,0,.12)');
+
+        ctx.fillStyle = sheen;
+
+        ctx.fillRect(x, y, boxW, boxH);
+
+        ctx.strokeStyle = 'rgba(148,197,255,.055)';
+
+        ctx.lineWidth = Math.max(1, Math.round(font * 0.035));
+
+        const hatchStep = Math.max(4, Math.round(font * 0.55));
+
+        for (let hx = x - boxH; hx < x + boxW; hx += hatchStep) {
+
+          ctx.beginPath();
+
+          ctx.moveTo(hx, y + boxH);
+
+          ctx.lineTo(hx + boxH, y);
+
+          ctx.stroke();
+
+        }
+
+        const footText = 'CARGO TALLY  •  PROOF OF DELIVERY  •  CARGO TALLY  •  POD  •  ';
+
+        const footSize = Math.max(7, Math.round(font * 0.3));
+
+        ctx.font = '700 ' + footSize + 'px system-ui, sans-serif';
+
+        ctx.fillStyle = 'rgba(148,197,255,.18)';
+
+        ctx.textAlign = 'left';
+
+        ctx.textBaseline = 'alphabetic';
+
+        const footW = ctx.measureText(footText).width;
+
+        let fx = x + padX;
+
+        while (fx < x + boxW - padX) { ctx.fillText(footText, fx, y + boxH - Math.round(padY * 0.35)); fx += footW; }
+
+        ctx.restore();
+
+        ctx.strokeStyle = 'rgba(56,189,248,.42)';
+
+        ctx.lineWidth = Math.max(1, Math.round(font * 0.05));
+
+        podRoundRectPath(ctx, x + .5, y + .5, boxW - 1, boxH - 1, radius);
+
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255,255,255,.10)';
+
+        ctx.lineWidth = Math.max(1, Math.round(font * 0.035));
+
+        podRoundRectPath(ctx, x + font * 0.16, y + font * 0.16, boxW - font * 0.32, boxH - font * 0.32, Math.max(2, radius - font * 0.16));
+
+        ctx.stroke();
+
+        const grad = ctx.createLinearGradient(x + padX, y + padY, x + padX, y + boxH - padY);
+
+        grad.addColorStop(0, '#22d3ee');
+
+        grad.addColorStop(1, '#2563eb');
+
+        ctx.fillStyle = grad;
+
+        podRoundRectPath(ctx, x + padX, y + padY, bar, boxH - padY * 2 - Math.round(padY * .55), bar / 2);
 
         ctx.fill();
 
-        const tx = x + padX + bar + Math.round(font * 0.35);
+        const tx = x + padX + bar + barGap;
+
+        let ty = y + padY;
+
+        ctx.textBaseline = 'top';
+
+        ctx.fillStyle = 'rgba(125,211,252,.95)';
+
+        ctx.font = '800 ' + micro + 'px system-ui, sans-serif';
+
+        ctx.fillText('PROOF OF DELIVERY', tx, ty);
+
+        ty += micro + labelGap;
 
         ctx.fillStyle = '#fff';
 
         ctx.font = '800 ' + font + 'px system-ui, sans-serif';
 
-        ctx.textBaseline = 'top';
-
-        ctx.fillText(info.time, tx, y + padY);
+        ctx.fillText(info.time, tx, ty);
 
         if (info.loc) {
 
-          ctx.fillStyle = 'rgba(226,232,240,.92)';
+          const ly = ty + font + gap;
+
+          const pin = Math.max(8, Math.round(sub * 0.9));
+
+          ctx.fillStyle = '#38bdf8';
+
+          ctx.beginPath();
+
+          ctx.arc(tx + pin / 2, ly + pin * 0.42, pin * 0.34, 0, Math.PI * 2);
+
+          ctx.fill();
+
+          ctx.beginPath();
+
+          ctx.moveTo(tx + pin / 2 - pin * 0.3, ly + pin * 0.58);
+
+          ctx.lineTo(tx + pin / 2 + pin * 0.3, ly + pin * 0.58);
+
+          ctx.lineTo(tx + pin / 2, ly + pin);
+
+          ctx.closePath();
+
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(226,232,240,.94)';
 
           ctx.font = '600 ' + sub + 'px system-ui, sans-serif';
 
-          ctx.fillText(info.loc, tx, y + padY + font + gap);
+          ctx.fillText(info.loc, tx + Math.round(sub * 1.45), ly);
 
         }
+
+        const contentBottom = boxH - footGap - footH - Math.round(padY * 0.55);
+
+        const sx = x + boxW - padX - sealD / 2;
+
+        const sy = y + Math.round((padY + contentBottom) / 2);
+
+        ctx.strokeStyle = 'rgba(56,189,248,.75)';
+
+        ctx.lineWidth = Math.max(1.5, Math.round(font * 0.08));
+
+        ctx.beginPath();
+
+        ctx.arc(sx, sy, sealD / 2, 0, Math.PI * 2);
+
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255,255,255,.22)';
+
+        ctx.lineWidth = Math.max(1, Math.round(font * 0.03));
+
+        ctx.beginPath();
+
+        ctx.arc(sx, sy, sealD / 2 - Math.max(2, Math.round(font * 0.1)), 0, Math.PI * 2);
+
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(186,230,253,.95)';
+
+        ctx.font = '800 ' + Math.max(8, Math.round(font * 0.34)) + 'px system-ui, sans-serif';
+
+        ctx.textAlign = 'center';
+
+        ctx.textBaseline = 'middle';
+
+        ctx.fillText('POD', sx, sy - font * 0.02);
+
+        ctx.strokeStyle = 'rgba(56,189,248,.9)';
+
+        ctx.lineWidth = Math.max(1.2, Math.round(font * 0.06));
+
+        ctx.beginPath();
+
+        ctx.moveTo(sx - sealD * 0.14, sy + sealD * 0.18);
+
+        ctx.lineTo(sx - sealD * 0.03, sy + sealD * 0.28);
+
+        ctx.lineTo(sx + sealD * 0.17, sy + sealD * 0.06);
+
+        ctx.stroke();
 
         done(canvas.toDataURL('image/jpeg', 0.86));
 
@@ -13234,8 +13404,6 @@
     img.src = dataUrl;
 
   }
-
-
 
   function openPodSmartCamera() {
 
@@ -13295,7 +13463,7 @@
 
         setTimeout(layoutPodCamGuide, 400);
 
-        setPodCamStatus(POD_CAM_STAMP ? 'Stempel aktif: foto utuh tanpa crop.' : 'Arahkan dokumen di dalam bingkai');
+        setPodCamStatus(POD_CAM_STAMP ? 'Stempel aktif: foto utuh tanpa crop.' : 'Arahkan dokumen • miring otomatis diluruskan');
 
       })
 
