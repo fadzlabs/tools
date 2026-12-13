@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F34_20261213_105_CAMERA_POLISH -->
+<!-- CARGO_BUILD_F35_20261213_106_PRO_CAMERA -->
 
 <html lang="id">
 
@@ -2748,41 +2748,53 @@
 
   <!-- MODAL KAMERA DOKUMEN -->
 
-  <div class="modal-backdrop" id="modalPodCamera" onclick="if(event.target===this) closePodSmartCamera()">
+  <div class="modal-backdrop" id="modalPodCamera" style="padding:0;" onclick="if(event.target===this) closePodSmartCamera()">
 
-    <div class="modal-card" style="max-width:520px; padding:0; overflow:hidden; background:#0f172a;">
+    <div class="modal-card" style="max-width:none; width:100%; max-height:none; height:100vh; height:100dvh; border-radius:0; padding:0; overflow:hidden; background:#000; display:flex; flex-direction:column;">
 
-      <div style="position:relative; background:#000; overflow:hidden; height:56vh; display:flex; align-items:center; justify-content:center;">
+      <div style="position:relative; flex:1; min-height:0; background:#000; overflow:hidden;">
 
-        <div id="podCamStage" style="position:relative; height:100%; max-width:100%; display:inline-flex; align-items:center; justify-content:center;">
+        <video id="podCamVideo" autoplay muted playsinline style="position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; display:block;"></video>
 
-          <video id="podCamVideo" autoplay muted playsinline style="height:100%; width:auto; max-width:100%; object-fit:contain; background:#000; display:block;"></video>
+        <div id="podCamGuide" style="position:absolute; left:5%; top:5%; width:90%; height:90%; border:2px solid rgba(255,255,255,.92); border-radius:14px; box-shadow:0 0 0 9999px rgba(0,0,0,.28); pointer-events:none;"></div>
 
-          <div style="position:absolute; inset:6% 7%; border:2px solid rgba(255,255,255,.9); border-radius:12px; box-shadow:0 0 0 9999px rgba(0,0,0,.30); pointer-events:none;"></div>
+        <div style="position:absolute; top:0; left:0; right:0; display:flex; align-items:center; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 26px; background:linear-gradient(180deg, rgba(0,0,0,.62), rgba(0,0,0,0)); pointer-events:none;">
+
+          <div>
+
+            <div style="font-size:10px; font-weight:800; letter-spacing:.14em; color:rgba(255,255,255,.65);">POD</div>
+
+            <div style="font-size:14px; font-weight:800; color:#fff;">Kamera Dokumen</div>
+
+          </div>
+
+          <button type="button" onclick="closePodSmartCamera()" aria-label="Tutup kamera" style="margin-left:auto; pointer-events:auto; width:36px; height:36px; border-radius:999px; border:1px solid rgba(255,255,255,.35); background:rgba(15,23,42,.55); color:#fff; font-size:15px; font-weight:800; cursor:pointer;">✕</button>
 
         </div>
 
       </div>
 
-      <div id="podCamStatus" style="padding:6px 12px 2px; text-align:center; font-size:11.5px; font-weight:700; color:#fff; background:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Membuka kamera...</div>
+      <div style="background:#0b1220; padding:8px 14px calc(10px + env(safe-area-inset-bottom)); border-top:1px solid rgba(255,255,255,.08);">
 
-      <div style="display:flex; align-items:center; gap:6px; padding:8px 12px; background:#0f172a;">
+        <div id="podCamStatus" style="text-align:center; font-size:11.5px; font-weight:700; color:#cbd5e1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-bottom:8px;">Membuka kamera...</div>
 
-        <button id="podCamToggleTime" type="button" onclick="togglePodCamTime()" style="padding:3px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.10); color:rgba(255,255,255,.85); font-size:10.5px; font-weight:700; cursor:pointer;">Stempel waktu</button>
+        <div style="display:flex; align-items:center; gap:8px; padding-bottom:8px;">
 
-        <button id="podCamToggleLoc" type="button" onclick="togglePodCamLocation()" style="padding:3px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.10); color:rgba(255,255,255,.85); font-size:10.5px; font-weight:700; cursor:pointer;">Lokasi</button>
+          <button id="podCamStampToggle" type="button" onclick="togglePodCamStamp()" style="display:inline-flex; align-items:center; gap:7px; padding:6px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.28); background:rgba(255,255,255,.08); color:rgba(255,255,255,.9); font-size:11px; font-weight:800; cursor:pointer;"><span style="width:7px; height:7px; border-radius:50%; background:currentColor; opacity:.7;"></span>Waktu &amp; Lokasi</button>
 
-        <span style="margin-left:auto; font-size:10px; color:rgba(255,255,255,.55);">opsional</span>
+          <span id="podCamStampHint" style="margin-left:auto; font-size:10px; color:rgba(255,255,255,.5);">Aktif = tanpa crop + stempel</span>
 
-      </div>
+        </div>
 
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:4px 14px 12px; background:#0f172a;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
 
-        <button type="button" class="btn btn-outline btn-sm" style="color:#fff; background:rgba(255,255,255,.14); border-color:rgba(255,255,255,.45);" onclick="closePodSmartCamera()">Tutup</button>
+          <button type="button" class="btn btn-outline btn-sm" style="color:#fff; background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.35); min-width:74px;" onclick="closePodSmartCamera()">Tutup</button>
 
-        <button id="podCamShutter" type="button" onclick="capturePodSmartPhoto()" aria-label="Ambil foto" style="width:58px; height:58px; border-radius:999px; border:4px solid #fff; background:rgba(255,255,255,.9); cursor:pointer;"></button>
+          <button id="podCamShutter" type="button" onclick="capturePodSmartPhoto()" aria-label="Ambil foto" style="width:62px; height:62px; border-radius:999px; border:4px solid #fff; background:rgba(255,255,255,.92); cursor:pointer;"></button>
 
-        <button id="podCamZoom" type="button" onclick="togglePodCamZoom()" aria-label="Zoom" style="min-width:52px; padding:5px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.45); background:rgba(255,255,255,.14); color:#fff; font-size:11.5px; font-weight:800; cursor:pointer;">1x</button>
+          <button id="podCamZoom" type="button" onclick="togglePodCamZoom()" aria-label="Zoom" style="min-width:74px; padding:7px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); color:#fff; font-size:12px; font-weight:800; cursor:pointer;">1x</button>
+
+        </div>
 
       </div>
 
@@ -12913,73 +12925,63 @@
 
   let POD_CAM_ZOOM = 1;
 
-  let POD_CAM_STAMP_TIME = false;
-
-  let POD_CAM_STAMP_LOC = false;
+  let POD_CAM_STAMP = false;
 
   let POD_CAM_POS = null;
 
   function renderPodCamToggles() {
 
-    const bt = document.getElementById('podCamToggleTime');
+    const b = document.getElementById('podCamStampToggle');
 
-    const bl = document.getElementById('podCamToggleLoc');
+    const h = document.getElementById('podCamStampHint');
 
-    const bz = document.getElementById('podCamZoom');
+    const z = document.getElementById('podCamZoom');
 
-    if (bt) applyPodCamChip(bt, POD_CAM_STAMP_TIME);
+    if (b) applyPodCamChip(b, POD_CAM_STAMP);
 
-    if (bl) applyPodCamChip(bl, POD_CAM_STAMP_LOC);
+    if (h) {
 
-    if (bz) bz.textContent = POD_CAM_ZOOM + 'x';
+      h.textContent = POD_CAM_STAMP ? 'Tanpa crop • foto utuh' : 'Aktif = tanpa crop + stempel';
+
+      h.style.color = POD_CAM_STAMP ? 'rgba(56,189,248,.95)' : 'rgba(255,255,255,.5)';
+
+    }
+
+    if (z) z.textContent = POD_CAM_ZOOM + 'x';
 
   }
 
   function applyPodCamChip(el, on) {
 
-    el.style.background = on ? '#2563eb' : 'rgba(255,255,255,.10)';
+    el.style.background = on ? '#2563eb' : 'rgba(255,255,255,.08)';
 
     el.style.borderColor = on ? '#2563eb' : 'rgba(255,255,255,.28)';
 
-    el.style.color = on ? '#fff' : 'rgba(255,255,255,.85)';
+    el.style.color = on ? '#fff' : 'rgba(255,255,255,.9)';
 
   }
 
-  function togglePodCamTime() {
+  function togglePodCamStamp() {
 
-    POD_CAM_STAMP_TIME = !POD_CAM_STAMP_TIME;
-
-    renderPodCamToggles();
-
-    if (POD_CAM_STREAM) setPodCamStatus(POD_CAM_STAMP_TIME ? 'Stempel waktu aktif. Arahkan dokumen.' : 'Arahkan dokumen di dalam bingkai');
-
-  }
-
-  function togglePodCamLocation() {
-
-    POD_CAM_STAMP_LOC = !POD_CAM_STAMP_LOC;
+    POD_CAM_STAMP = !POD_CAM_STAMP;
 
     renderPodCamToggles();
 
-    if (!POD_CAM_STAMP_LOC) { POD_CAM_POS = null; setPodCamStatus('Arahkan dokumen di dalam bingkai'); return; }
+    if (!POD_CAM_STAMP) { POD_CAM_POS = null; setPodCamStatus('Arahkan dokumen di dalam bingkai'); return; }
 
     setPodCamStatus('Mengambil lokasi...');
 
     podGetLocationPromise(6000).then(function (pos) {
 
-      if (!POD_CAM_STAMP_LOC) return;
+      if (!POD_CAM_STAMP) return;
 
-      if (pos) { POD_CAM_POS = pos; setPodCamStatus('Lokasi siap. Arahkan dokumen.'); return; }
-
-      POD_CAM_STAMP_LOC = false;
+      if (pos) { POD_CAM_POS = pos; setPodCamStatus('Stempel aktif: foto utuh tanpa crop.'); return; }
 
       POD_CAM_POS = null;
 
-      renderPodCamToggles();
+      showToast('Lokasi tidak tersedia. Stempel waktu tetap aktif.');
 
-      showToast('Lokasi tidak tersedia.');
-
-      setPodCamStatus('Arahkan dokumen di dalam bingkai');
+      setPodCamStatus('Stempel waktu aktif (tanpa lokasi).');
 
     });
 
@@ -13039,23 +13041,97 @@
 
   }
 
+  function layoutPodCamGuide() {
+
+    const video = document.getElementById('podCamVideo');
+
+    const guide = document.getElementById('podCamGuide');
+
+    if (!video || !guide) return;
+
+    const rect = video.getBoundingClientRect();
+
+    const vw = Number(video.videoWidth) || 0;
+
+    const vh = Number(video.videoHeight) || 0;
+
+    if (!vw || !vh || !rect.width || !rect.height) return;
+
+    const scale = Math.min(rect.width / vw, rect.height / vh);
+
+    const cw = vw * scale;
+
+    const ch = vh * scale;
+
+    const left = (rect.width - cw) / 2;
+
+    const top = (rect.height - ch) / 2;
+
+    const ix = Math.round(cw * 0.05);
+
+    const iy = Math.round(ch * 0.05);
+
+    guide.style.left = Math.round(left + ix) + 'px';
+
+    guide.style.right = 'auto';
+
+    guide.style.top = Math.round(top + iy) + 'px';
+
+    guide.style.bottom = 'auto';
+
+    guide.style.width = Math.max(40, Math.round(cw - ix * 2)) + 'px';
+
+    guide.style.height = Math.max(40, Math.round(ch - iy * 2)) + 'px';
+
+  }
+
   function podStampTimeText(d) {
 
     const p = function (n) { return String(n).padStart(2, '0'); };
 
-    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + String(d.getFullYear()).slice(-2) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
 
   }
 
   function podLocationText(pos) {
 
-    return 'Lokasi ' + pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5) + (pos.acc ? ' ±' + pos.acc + 'm' : '');
+    return 'Lokasi ' + pos.lat.toFixed(5) + ', ' + pos.lng.toFixed(5) + (pos.acc ? ' ±' + pos.acc + ' m' : '');
 
   }
 
-  function podStampPhoto(dataUrl, lines, done) {
+  function podRoundRectPath(ctx, x, y, w, h, r) {
 
-    if (!lines || !lines.length) return done(dataUrl);
+    const rr = Math.min(r, w / 2, h / 2);
+
+    ctx.beginPath();
+
+    ctx.moveTo(x + rr, y);
+
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+
+    ctx.arcTo(x, y + h, x, y, rr);
+
+    ctx.arcTo(x, y, x + w, y, rr);
+
+    ctx.closePath();
+
+  }
+
+  function podJpegFromCanvas(canvas) {
+
+    let url = canvas.toDataURL('image/jpeg', 0.88);
+
+    if (url.length > 3900000) url = canvas.toDataURL('image/jpeg', 0.72);
+
+    return url;
+
+  }
+
+  function podStampPhoto(dataUrl, info, done) {
+
+    if (!info || (!info.time && !info.loc)) return done(dataUrl);
 
     const img = new Image();
 
@@ -13075,39 +13151,81 @@
 
         ctx.drawImage(img, 0, 0);
 
-        const font = Math.max(13, Math.round(canvas.width * 0.028));
+        const W = canvas.width;
 
-        const pad = Math.max(6, Math.round(font * 0.6));
+        const H = canvas.height;
 
-        const lineH = Math.round(font * 1.3);
+        const font = Math.max(15, Math.round(W * 0.027));
 
-        ctx.font = '700 ' + font + 'px sans-serif';
+        const sub = Math.max(11, Math.round(font * 0.72));
 
-        let boxW = 0;
+        const padX = Math.round(font * 0.95);
 
-        lines.forEach(function (l) { boxW = Math.max(boxW, ctx.measureText(l).width); });
+        const padY = Math.round(font * 0.62);
 
-        const boxH = lines.length * lineH + pad * 2;
+        const bar = Math.max(4, Math.round(font * 0.3));
 
-        const x = pad;
+        const gap = info.loc ? Math.round(sub * 0.55) : 0;
 
-        const y = canvas.height - boxH - pad;
+        ctx.font = '800 ' + font + 'px system-ui, sans-serif';
 
-        ctx.fillStyle = 'rgba(15,23,42,.66)';
+        const w1 = ctx.measureText(info.time).width;
 
-        ctx.fillRect(x, y, boxW + pad * 2, boxH);
+        let w2 = 0;
+
+        if (info.loc) { ctx.font = '600 ' + sub + 'px system-ui, sans-serif'; w2 = ctx.measureText(info.loc).width; }
+
+        const boxW = padX * 2 + bar + Math.max(w1, w2);
+
+        const boxH = padY * 2 + font + (info.loc ? gap + sub : 0);
+
+        const x = Math.round(W * 0.035);
+
+        const y = H - boxH - Math.round(H * 0.035);
+
+        ctx.save();
+
+        ctx.shadowColor = 'rgba(0,0,0,.45)';
+
+        ctx.shadowBlur = Math.round(font * 0.8);
+
+        ctx.shadowOffsetY = Math.round(font * 0.2);
+
+        ctx.fillStyle = 'rgba(8,12,20,.78)';
+
+        podRoundRectPath(ctx, x, y, boxW, boxH, Math.round(font * 0.5));
+
+        ctx.fill();
+
+        ctx.restore();
+
+        ctx.fillStyle = '#38bdf8';
+
+        podRoundRectPath(ctx, x + padX, y + padY, bar, boxH - padY * 2, bar / 2);
+
+        ctx.fill();
+
+        const tx = x + padX + bar + Math.round(font * 0.35);
 
         ctx.fillStyle = '#fff';
 
-        ctx.textBaseline = 'middle';
+        ctx.font = '800 ' + font + 'px system-ui, sans-serif';
 
-        lines.forEach(function (l, i) {
+        ctx.textBaseline = 'top';
 
-          ctx.fillText(l, x + pad, y + pad + lineH * i + lineH / 2);
+        ctx.fillText(info.time, tx, y + padY);
 
-        });
+        if (info.loc) {
 
-        done(canvas.toDataURL('image/jpeg', 0.85));
+          ctx.fillStyle = 'rgba(226,232,240,.92)';
+
+          ctx.font = '600 ' + sub + 'px system-ui, sans-serif';
+
+          ctx.fillText(info.loc, tx, y + padY + font + gap);
+
+        }
+
+        done(canvas.toDataURL('image/jpeg', 0.86));
 
       } catch (e) { done(dataUrl); }
 
@@ -13149,7 +13267,7 @@
 
     modal.classList.add('open');
 
-    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 2560 } } })
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1080 }, height: { ideal: 1920 } } })
 
       .then(function (stream) {
 
@@ -13165,11 +13283,19 @@
 
         video.srcObject = stream;
 
+        video.onloadedmetadata = layoutPodCamGuide;
+
+        video.onresize = layoutPodCamGuide;
+
         const p = video.play ? video.play() : null;
 
         if (p && typeof p.catch === 'function') p.catch(function () {});
 
-        setPodCamStatus('Arahkan dokumen di dalam bingkai');
+        setTimeout(layoutPodCamGuide, 60);
+
+        setTimeout(layoutPodCamGuide, 400);
+
+        setPodCamStatus(POD_CAM_STAMP ? 'Stempel aktif: foto utuh tanpa crop.' : 'Arahkan dokumen di dalam bingkai');
 
       })
 
@@ -13255,57 +13381,67 @@
 
     ctx.drawImage(video, sx, sy, sw, sh, 0, 0, cw, ch);
 
-    let imageData = null;
-
-    try { imageData = ctx.getImageData(0, 0, cw, ch); } catch (e) { imageData = null; }
-
-    if (!imageData) return showToast('Gagal membaca kamera.');
-
-    const locPromise = POD_CAM_STAMP_LOC ? podGetLocationPromise(5000) : Promise.resolve(POD_CAM_POS);
+    const locPromise = POD_CAM_STAMP ? (POD_CAM_POS ? Promise.resolve(POD_CAM_POS) : podGetLocationPromise(2500)) : null;
 
     POD_CAM_PROCESSING = true;
 
     setPodCamShutterBusy(true);
 
-    setPodCamStatus(POD_CAM_STAMP_LOC && !POD_CAM_POS ? 'Mengambil lokasi & memproses...' : 'Memproses dokumen...');
+    const finish = function (baseUrl) {
 
-    podSmartProcess(imageData).then(function (dataUrl) {
+      const after = function (finalUrl) {
 
-      const ok = dataUrl && dataUrl.indexOf('data:image/') === 0;
+        POD_CAM_PROCESSING = false;
 
-      const base = ok ? dataUrl : canvas.toDataURL('image/jpeg', 0.82);
+        setPodCamShutterBusy(false);
+
+        closePodSmartCamera();
+
+        if (!finalUrl || finalUrl.indexOf('data:image/') !== 0) return showToast('Gagal memproses foto.');
+
+        submitPodPhotoDataUrl(rowNum, finalUrl);
+
+      };
+
+      if (!POD_CAM_STAMP) return after(baseUrl);
 
       locPromise.then(function (pos) {
 
         if (pos) POD_CAM_POS = pos;
 
-        const lines = [];
+        const info = { time: podStampTimeText(new Date()), loc: pos ? podLocationText(pos) : '' };
 
-        if (POD_CAM_STAMP_TIME) lines.push(podStampTimeText(new Date()));
-
-        if (POD_CAM_STAMP_LOC && POD_CAM_POS) lines.push(podLocationText(POD_CAM_POS));
-
-        const after = function (finalUrl) {
-
-          POD_CAM_PROCESSING = false;
-
-          setPodCamShutterBusy(false);
-
-          closePodSmartCamera();
-
-          if (!finalUrl || finalUrl.indexOf('data:image/') !== 0) return showToast('Gagal memproses foto.');
-
-          submitPodPhotoDataUrl(rowNum, finalUrl);
-
-        };
-
-        if (!lines.length) return after(base);
-
-        podStampPhoto(base, lines, after);
+        podStampPhoto(baseUrl, info, after);
 
       });
 
-    });
+    };
+
+    if (!POD_CAM_STAMP) {
+
+      setPodCamStatus('Memproses dokumen...');
+
+      let imageData = null;
+
+      try { imageData = ctx.getImageData(0, 0, cw, ch); } catch (e) { imageData = null; }
+
+      if (!imageData) { POD_CAM_PROCESSING = false; setPodCamShutterBusy(false); return showToast('Gagal membaca kamera.'); }
+
+      podSmartProcess(imageData).then(function (dataUrl) {
+
+        const ok = dataUrl && dataUrl.indexOf('data:image/') === 0;
+
+        finish(ok ? dataUrl : podJpegFromCanvas(canvas));
+
+      });
+
+    } else {
+
+      setPodCamStatus('Menyiapkan foto tanpa crop...');
+
+      finish(podJpegFromCanvas(canvas));
+
+    }
 
   }
 
@@ -13817,7 +13953,7 @@
 
       const docH = Math.max(32, (dist(full[0], full[3]) + dist(full[1], full[2])) / 2);
 
-      const oScale = Math.min(1, 1600 / Math.max(docW, docH));
+      const oScale = Math.min(1, 2000 / Math.max(docW, docH));
 
       const ow = Math.max(1, Math.round(docW * oScale));
 
@@ -13831,7 +13967,7 @@
 
     if (!out) {
 
-      const oScale = Math.min(1, 1600 / Math.max(w, h));
+      const oScale = Math.min(1, 2000 / Math.max(w, h));
 
       const ow = Math.max(1, Math.round(w * oScale));
 
@@ -13875,7 +14011,7 @@
 
       '    }\n' +
 
-      '    canvas.convertToBlob({ type: "image/jpeg", quality: 0.82 }).then(function (blob) {\n' +
+      '    canvas.convertToBlob({ type: "image/jpeg", quality: 0.88 }).then(function (blob) {\n' +
 
       '      if (blob.size > 2.8 * 1024 * 1024) { canvas.convertToBlob({ type: "image/jpeg", quality: 0.7 }).then(send); return; }\n' +
 
@@ -13909,7 +14045,7 @@
 
     canvas.getContext('2d').putImageData(new ImageData(out.data, out.width, out.height), 0, 0);
 
-    let dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.88);
 
     if (dataUrl.length > 3900000) dataUrl = canvas.toDataURL('image/jpeg', 0.7);
 
