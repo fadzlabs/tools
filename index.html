@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F24_20261210_95_TZ_DEVICE -->
+<!-- CARGO_BUILD_F25_20261213_96_POD_FIX_FOTO -->
 
 <html lang="id">
 
@@ -1860,7 +1860,7 @@
 
           <table>
 
-            <thead><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th>Qty</th><th>POD</th><th>Hilang</th></tr></thead>
+            <thead><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th>Qty</th><th>POD</th><th>Hilang</th><th>Foto</th></tr></thead>
 
             <tbody id="podTableBody"></tbody>
 
@@ -2667,6 +2667,48 @@
         <button type="button" class="btn btn-outline btn-sm" onclick="openPodRincian()">Buka Rincian Sesi</button>
 
       </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- MODAL FOTO POD -->
+
+  <div class="modal-backdrop" id="modalPodPhoto" onclick="if(event.target===this) closeModal('modalPodPhoto')">
+
+    <div class="modal-card" style="max-width:420px;">
+
+      <div class="card-title">
+
+        <span>Foto POD</span>
+
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal('modalPodPhoto')">✕</button>
+
+      </div>
+
+      <div id="podPhotoPreviewWrap" style="display:none; margin-bottom:10px;">
+
+        <img id="podPhotoPreview" alt="Foto POD" style="width:100%; border-radius:10px; border:1px solid var(--line); background:var(--surface-2);">
+
+      </div>
+
+      <div id="podPhotoEmptyText" style="font-size:12px; color:var(--muted); margin-bottom:10px;">Belum ada foto untuk baris ini. Foto bersifat opsional.</div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+
+        <button type="button" class="btn btn-primary btn-sm" onclick="pickPodPhoto('camera')">Kamera</button>
+
+        <button type="button" class="btn btn-outline btn-sm" onclick="pickPodPhoto('gallery')">Galeri</button>
+
+        <button type="button" class="btn btn-danger btn-sm" id="podPhotoDeleteBtn" style="display:none;" onclick="deletePodPhotoCurrent()">Hapus foto</button>
+
+      </div>
+
+      <input type="file" id="podPhotoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="onPodPhotoPicked(this)">
+
+      <input type="file" id="podPhotoGalleryInput" accept="image/*" style="display:none;" onchange="onPodPhotoPicked(this)">
 
     </div>
 
@@ -4681,6 +4723,8 @@
   function applyInitialData(res) {
 
     APP_DATA = res;
+
+    POD_PHOTOS = res.podPhotos || {};
 
     AI_STATUS = res.aiStatus || {};
 
@@ -12431,13 +12475,35 @@
 
 
 
+  let POD_PENDING = {};
+
+  let POD_FLUSH_TIMER = null;
+
+  let POD_SENDING = false;
+
+  let POD_PHOTOS = {};
+
+  let POD_PHOTO_ROW = 0;
+
+  let POD_PHOTO_UPLOADING = {};
+
+
+
   function renderPodTable() {
 
     const tbody = document.getElementById('podTableBody');
 
     const outs = (APP_DATA.activities || []).filter(a => a.activity === 'OUT').slice().reverse().slice(0, 25);
 
-    tbody.innerHTML = outs.map(o => `
+    tbody.innerHTML = outs.map(o => {
+
+      const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
+
+      const photo = POD_PHOTOS[o.rowNumber];
+
+      const uploading = Boolean(POD_PHOTO_UPLOADING[o.rowNumber]);
+
+      return `
 
       <tr>
 
@@ -12453,17 +12519,21 @@
 
         <td>
 
-          <input type="checkbox" ${o.returnProof ? 'checked' : ''} style="width:20px; height:20px; min-height:20px;"
+          <input type="checkbox" ${podOn ? 'checked' : ''} style="width:20px; height:20px; min-height:20px;"
 
             onchange="onTogglePod(${o.rowNumber}, this.checked)">
 
         </td>
 
-        <td>${!o.returnProof ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang" style="cursor:pointer;" onclick="promptLost(' + o.rowNumber + ')">Hilang ' + parseLostQty(o.remark) + '</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="promptLost(' + o.rowNumber + ')">Tandai</button>')}</td>
+        <td>${!podOn ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang" style="cursor:pointer;" onclick="promptLost(' + o.rowNumber + ')">Hilang ' + parseLostQty(o.remark) + '</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="promptLost(' + o.rowNumber + ')">Tandai</button>')}</td>
+
+        <td>${uploading ? '<span style="font-size:10.5px; color:var(--muted);">Mengunggah...</span>' : (photo ? '<span class="badge badge-accent" style="cursor:pointer;" onclick="openPodPhotoModal(' + o.rowNumber + ')">Lihat foto</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="openPodPhotoModal(' + o.rowNumber + ')">+ Foto</button>')}</td>
 
       </tr>
 
-    `).join('');
+    `;
+
+    }).join('');
 
   }
 
@@ -12471,13 +12541,257 @@
 
   function onTogglePod(rowNum, checked) {
 
+    POD_PENDING[rowNum] = Boolean(checked);
+
+    if (POD_FLUSH_TIMER) clearTimeout(POD_FLUSH_TIMER);
+
+    POD_FLUSH_TIMER = setTimeout(() => { POD_FLUSH_TIMER = null; flushPodQueue(false); }, 600);
+
+  }
+
+
+
+  function flushPodQueue(isRetry) {
+
+    if (POD_SENDING) return;
+
+    const keys = Object.keys(POD_PENDING);
+
+    if (!keys.length) return;
+
+    const sent = {};
+
+    const updates = keys.map(k => { sent[k] = POD_PENDING[k]; return { rowNumber: Number(k), status: sent[k] }; });
+
+    keys.forEach(k => { delete POD_PENDING[k]; });
+
+    POD_SENDING = true;
+
     google.script.run
 
-      .withSuccessHandler(() => { showToast('POD tersimpan'); loadData(); })
+      .withSuccessHandler(res => {
 
-      .withFailureHandler(err => alert('Gagal update POD: ' + err.message))
+        POD_SENDING = false;
 
-      .togglePodStatus(rowNum, checked, getAuthToken());
+        const results = (res && res.results) || [];
+
+        results.forEach(r => {
+
+          const a = (APP_DATA.activities || []).find(x => x.rowNumber === r.rowNumber);
+
+          if (!a) return;
+
+          a.returnProof = Boolean(r.ok ? r.status : !sent[r.rowNumber]);
+
+        });
+
+        renderPodTable();
+
+        if (results.some(r => r.ok)) showToast('POD tersimpan');
+
+        if (Object.keys(POD_PENDING).length) flushPodQueue(false);
+
+      })
+
+      .withFailureHandler(err => {
+
+        POD_SENDING = false;
+
+        if (!isRetry) {
+
+          Object.keys(sent).forEach(k => { if (!(k in POD_PENDING)) POD_PENDING[k] = sent[k]; });
+
+          showToast('Koneksi lambat, mencoba lagi...');
+
+          setTimeout(() => flushPodQueue(true), 1500);
+
+          return;
+
+        }
+
+        Object.keys(sent).forEach(k => { delete POD_PENDING[k]; });
+
+        renderPodTable();
+
+        showToast('POD gagal tersimpan: ' + (err && err.message ? err.message : err));
+
+        if (Object.keys(POD_PENDING).length) flushPodQueue(false);
+
+      })
+
+      .setPodStatusBatch(updates, getAuthToken());
+
+  }
+
+
+
+  function openPodPhotoModal(rowNum) {
+
+    POD_PHOTO_ROW = rowNum;
+
+    const photo = POD_PHOTOS[rowNum];
+
+    const img = document.getElementById('podPhotoPreview');
+
+    const wrap = document.getElementById('podPhotoPreviewWrap');
+
+    if (photo && photo.url) {
+
+      img.src = photo.url;
+
+      wrap.style.display = 'block';
+
+    } else {
+
+      img.removeAttribute('src');
+
+      wrap.style.display = 'none';
+
+    }
+
+    document.getElementById('podPhotoEmptyText').style.display = (photo && photo.url) ? 'none' : 'block';
+
+    document.getElementById('podPhotoDeleteBtn').style.display = (photo && photo.url) ? 'inline-flex' : 'none';
+
+    document.getElementById('modalPodPhoto').classList.add('open');
+
+  }
+
+
+
+  function pickPodPhoto(kind) {
+
+    const input = document.getElementById(kind === 'camera' ? 'podPhotoCameraInput' : 'podPhotoGalleryInput');
+
+    if (input) { input.value = ''; input.click(); }
+
+  }
+
+
+
+  function onPodPhotoPicked(input) {
+
+    const file = input && input.files && input.files[0];
+
+    const rowNum = POD_PHOTO_ROW;
+
+    if (input) input.value = '';
+
+    if (!file || !rowNum) return;
+
+    if (!/^image\//.test(file.type || '')) return showToast('File harus berupa foto.');
+
+    showToast('Menyiapkan foto...');
+
+    compressPodPhoto(file, function (dataUrl) {
+
+      if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) return showToast('Gagal membaca foto.');
+
+      POD_PHOTO_UPLOADING[rowNum] = true;
+
+      closeModal('modalPodPhoto');
+
+      renderPodTable();
+
+      google.script.run
+
+        .withSuccessHandler(res => {
+
+          delete POD_PHOTO_UPLOADING[rowNum];
+
+          if (res && res.url) POD_PHOTOS[rowNum] = { url: res.url, fileId: res.fileId, at: '' };
+
+          renderPodTable();
+
+          showToast('Foto POD tersimpan');
+
+        })
+
+        .withFailureHandler(err => {
+
+          delete POD_PHOTO_UPLOADING[rowNum];
+
+          renderPodTable();
+
+          showToast('Gagal unggah foto: ' + (err && err.message ? err.message : err));
+
+        })
+
+        .uploadPodPhoto({ rowNumber: rowNum, dataUrl: dataUrl, requestId: generateRequestId('PODFOTO'), device: 'WebApp' }, getAuthToken());
+
+    });
+
+  }
+
+
+
+  function compressPodPhoto(file, done) {
+
+    const reader = new FileReader();
+
+    reader.onerror = function () { done(''); };
+
+    reader.onload = function () {
+
+      const img = new Image();
+
+      img.onerror = function () { done(''); };
+
+      img.onload = function () {
+
+        try {
+
+          const maxSide = 1600;
+
+          const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+
+          const canvas = document.createElement('canvas');
+
+          canvas.width = Math.max(1, Math.round((img.width || 1) * scale));
+
+          canvas.height = Math.max(1, Math.round((img.height || 1) * scale));
+
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          done(canvas.toDataURL('image/jpeg', 0.82));
+
+        } catch (e) { done(''); }
+
+      };
+
+      img.src = String(reader.result || '');
+
+    };
+
+    reader.readAsDataURL(file);
+
+  }
+
+
+
+  function deletePodPhotoCurrent() {
+
+    const rowNum = POD_PHOTO_ROW;
+
+    if (!rowNum) return;
+
+    google.script.run
+
+      .withSuccessHandler(() => {
+
+        delete POD_PHOTOS[rowNum];
+
+        closeModal('modalPodPhoto');
+
+        renderPodTable();
+
+        showToast('Foto POD dihapus');
+
+      })
+
+      .withFailureHandler(err => showToast('Gagal hapus foto: ' + (err && err.message ? err.message : err)))
+
+      .deletePodPhoto(rowNum, getAuthToken());
 
   }
 
