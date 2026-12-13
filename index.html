@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F25_20261213_96_POD_FIX_FOTO -->
+<!-- CARGO_BUILD_F26_20261213_97_POD_POLICY_AUTOFOTO -->
 
 <html lang="id">
 
@@ -12525,7 +12525,7 @@
 
         </td>
 
-        <td>${!podOn ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang" style="cursor:pointer;" onclick="promptLost(' + o.rowNumber + ')">Hilang ' + parseLostQty(o.remark) + '</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="promptLost(' + o.rowNumber + ')">Tandai</button>')}</td>
+        <td>${!podOn ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang">Hilang ' + parseLostQty(o.remark) + '</span>' : '<span style="color:var(--muted);">–</span>')}</td>
 
         <td>${uploading ? '<span style="font-size:10.5px; color:var(--muted);">Mengunggah...</span>' : (photo ? '<span class="badge badge-accent" style="cursor:pointer;" onclick="openPodPhotoModal(' + o.rowNumber + ')">Lihat foto</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="openPodPhotoModal(' + o.rowNumber + ')">+ Foto</button>')}</td>
 
@@ -12541,7 +12541,17 @@
 
   function onTogglePod(rowNum, checked) {
 
-    POD_PENDING[rowNum] = Boolean(checked);
+    const podVal = Boolean(checked);
+
+    POD_PENDING[rowNum] = podVal;
+
+    if (podVal) {
+
+      const photoModal = document.getElementById('modalPodPhoto');
+
+      if (!photoModal || !photoModal.classList.contains('open')) openPodPhotoModal(rowNum);
+
+    }
 
     if (POD_FLUSH_TIMER) clearTimeout(POD_FLUSH_TIMER);
 
@@ -15982,11 +15992,9 @@ const KAS_PER_PAGE = 20;
 
     function handleAuthFailure(raw) {
       var m = String(raw || '');
-      if (m.indexOf('AUTH_REQUIRED') === -1 && m.indexOf('FORBIDDEN') === -1) return false;
+      if (m.indexOf('AUTH_REQUIRED') === -1) return false;
       var s = readSession();
-      if (m.indexOf('AUTH_REQUIRED') !== -1) {
-        try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
-      }
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
       showGate(s ? 'Sesi berakhir atau tidak valid. Masukkan PIN lagi.' : '');
       return true;
     }
