@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F50_20261214_121_PETA_SIN_AKTIF -->
+<!-- CARGO_BUILD_F51_20261214_122_PETA_FIT_ALAMAT -->
 
 <html lang="id">
 
@@ -2410,7 +2410,7 @@
         <div class="peta-actions-row">
           <button type="button" class="peta-btn peta-btn-primary" id="peta-find">Cari titik &amp; pratinjau</button>
           <label class="peta-check" id="peta-fill-wrap" hidden>
-            <input type="checkbox" id="peta-fill-db"> Isi juga ke Customer Database
+            <input type="checkbox" id="peta-fill-db"><span id="peta-fill-label">Isi juga ke Customer Database</span>
           </label>
         </div>
         <div class="peta-msg" id="peta-address-msg" hidden></div>
@@ -2691,7 +2691,7 @@
       if (btn) btn.addEventListener('click', function (e) {
         e.preventDefault();
         var dest = findDest(btn.getAttribute('data-marking') || '');
-        if (dest) openConfirm(dest);
+        if (dest) changeAddress(dest);
       });
       var kbtn = node.querySelector('[data-peta-kontak]');
       if (kbtn) kbtn.addEventListener('click', function (e) {
@@ -3231,6 +3231,16 @@
       item.appendChild(sinPartai);
       item.appendChild(addrDiv);
 
+      var addrBtn = document.createElement('button');
+      addrBtn.type = 'button';
+      addrBtn.className = 'peta-btn peta-btn-sm';
+      addrBtn.textContent = (dest.addresses || []).length ? 'Ganti alamat' : 'Tambah alamat';
+      addrBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        changeAddress(dest);
+      });
+      item.appendChild(addrBtn);
+
       var contacts = contactsFor(dest);
       if (contacts.length) {
         var contactLine = document.createElement('div');
@@ -3373,8 +3383,9 @@
     S.filter.vehicle = el.filterVehicle.value;
   }
 
-  function fitAll() {
+  function fitAll(opts) {
     if (!S.map) return;
+    var quiet = opts === true;
     var pts = [];
     if (S.origin && isFinite(S.origin.lat) && isFinite(S.origin.lng)) pts.push([S.origin.lat, S.origin.lng]);
     visibleDests().forEach(function (d) {
@@ -3382,7 +3393,10 @@
       if (a) pts.push([a.lat, a.lng]);
     });
     if (S.myPos) pts.push([S.myPos.lat, S.myPos.lng]);
-    if (!pts.length) { toast('Belum ada titik untuk ditampilkan.'); return; }
+    if (!pts.length) {
+      if (!quiet) toast('Belum ada titik untuk ditampilkan.');
+      return;
+    }
     if (pts.length === 1) { S.map.setView(pts[0], 14); return; }
     S.map.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 16 });
   }
@@ -3409,7 +3423,11 @@
       renderOriginChip();
       renderAll();
       setMapStatus('');
-      if (S.origin && S.map && !S.originCentered) {
+      if (S.fitOnNextRefresh && S.map) {
+        S.fitOnNextRefresh = false;
+        S.originCentered = true;
+        fitAll(true);
+      } else if (S.origin && S.map && !S.originCentered) {
         S.originCentered = true;
         S.map.setView([S.origin.lat, S.origin.lng], 12);
       } else if (!S.origin && !S.myPos) {
@@ -3432,16 +3450,27 @@
     if (el.modalContacts) el.modalContacts.hidden = name !== 'contacts';
   }
 
+  function changeAddress(dest) {
+    if (!dest) return;
+    var list = dest.addresses || [];
+    if (!list.length) { openAddressForm(dest); return; }
+    openConfirm(dest, { change: true });
+  }
+
   function openConfirm(dest, opts) {
     if (!dest) return;
     S.current = dest;
     S.confirmAfter = opts && typeof opts.after === 'function' ? opts.after : null;
     S.confirmReadyAfter = !!(opts && opts.readyAfter);
+    var change = !!(opts && opts.change);
     var body = el.confirmBody;
     if (!body) return;
     body.innerHTML = '';
     var title = el.confirmTitle;
-    if (title) title.textContent = 'Alamat kirim untuk ' + dest.marking + ' masih sama?';
+    if (title) title.textContent = change ? 'Pilih alamat kirim — ' + dest.marking : 'Alamat kirim untuk ' + dest.marking + ' masih sama?';
+    if (el.confirmYes) el.confirmYes.textContent = change ? 'Pakai alamat ini' : 'Ya, sama';
+    if (el.confirmNo) el.confirmNo.textContent = change ? 'Alamat baru' : 'Bukan, alamat lain';
+    if (el.confirmSkip) el.confirmSkip.textContent = change ? 'Tutup' : 'Lewati dulu';
     var wrap = document.createElement('div');
     wrap.className = 'peta-confirm-list';
     var list = dest.addresses || [];
@@ -3470,6 +3499,17 @@
       wrap.appendChild(label);
     });
     body.appendChild(wrap);
+    if (!dest.readyOnly) {
+      var dbWrap = document.createElement('label');
+      dbWrap.className = 'peta-check';
+      dbWrap.style.marginTop = '8px';
+      var dbChk = document.createElement('input');
+      dbChk.type = 'checkbox';
+      dbChk.id = 'peta-confirm-db';
+      dbWrap.appendChild(dbChk);
+      dbWrap.appendChild(document.createTextNode('Perbarui alamat di Customer Database'));
+      body.appendChild(dbWrap);
+    }
     setModal('confirm');
   }
 
@@ -3488,12 +3528,15 @@
     if (!dest || S.busy) return;
     var id = selectedConfirmId();
     if (!id) { toast('Pilih alamat terlebih dulu.'); return; }
+    var dbChk = document.getElementById('peta-confirm-db');
+    var updateDb = !!(dbChk && dbChk.checked);
     S.busy = true;
     if (el.confirmYes) el.confirmYes.disabled = true;
-    api('peta_confirmToday', { marking: dest.marking, addressId: id }).then(function () {
+    api('peta_confirmToday', { marking: dest.marking, addressId: id, updateDb: updateDb }).then(function (res) {
       var list = dest.addresses || [];
       var idx = -1;
       for (var i = 0; i < list.length; i++) if (list[i].id === id) { idx = i; break; }
+      var chosenAddr = idx >= 0 ? (list[idx].address || '') : '';
       if (idx > 0) {
         var chosen = list.splice(idx, 1)[0];
         list.unshift(chosen);
@@ -3502,13 +3545,17 @@
       dest.addresses = list;
       dest.defaultAddress = list[0] || null;
       dest.confirmedToday = { addressId: id, at: '' };
+      if (updateDb && res && res.dbUpdated) {
+        dest.address = (res && res.address) || chosenAddr || dest.address;
+        dest.dbAddressEmpty = false;
+      }
       var after = S.confirmAfter;
       var readyAfter = S.confirmReadyAfter;
       S.confirmAfter = null;
       S.confirmReadyAfter = false;
       closeConfirm();
       renderAll();
-      toast('Alamat dikonfirmasi.');
+      toast(updateDb && res && res.dbUpdated ? 'Alamat & Customer Database diperbarui.' : 'Alamat dikonfirmasi.');
       if (typeof after === 'function') after();
       else if (readyAfter) setDispatch(dest, 'ready');
     }).catch(function (err) {
@@ -3684,7 +3731,15 @@
       }
     }
     if (dest.address && el.f_street) el.f_street.value = dest.address;
-    if (el.fillWrap) el.fillWrap.hidden = !dest.dbAddressEmpty;
+    if (el.fillWrap) {
+      el.fillWrap.hidden = !!dest.readyOnly;
+      if (el.fillDb) el.fillDb.checked = false;
+      if (el.fillLabel) {
+        el.fillLabel.textContent = dest.dbAddressEmpty
+          ? 'Isi juga ke Customer Database'
+          : 'Ganti alamat di Customer Database dengan alamat ini';
+      }
+    }
     setModal('address');
     setTimeout(function () {
       if (el.previewMap && S.previewMap) S.previewMap.invalidateSize();
@@ -3866,6 +3921,7 @@
     var ll = S.previewMarker.getLatLng();
     var sumber = S.previewMoved ? 'manual' : (S.previewHit.sumber || 'manual');
     var presisi = S.previewMoved ? 'MANUAL' : (S.previewHit.presisi || '');
+    var fill = !!(el.fillDb && el.fillDb.checked);
     saveAddressAndConfirm(dest, {
       address: S.previewFullAddress || composeAddress(),
       lat: ll.lat,
@@ -3873,7 +3929,8 @@
       presisi: presisi,
       sumber: sumber,
       placeId: S.previewHit.placeId || '',
-      fillCustomerDb: !!(el.fillDb && el.fillDb.checked)
+      fillCustomerDb: fill,
+      replaceCustomerDb: fill && !dest.dbAddressEmpty
     });
   }
 
@@ -3881,6 +3938,7 @@
     var dest = S.manualDest || S.current;
     if (!dest || !S.manualMarker || S.busy) return;
     var ll = S.manualMarker.getLatLng();
+    var fill = !!(el.fillDb && el.fillDb.checked);
     saveAddressAndConfirm(dest, {
       address: S.manualFullAddress || composeAddress(),
       lat: ll.lat,
@@ -3888,7 +3946,8 @@
       presisi: 'MANUAL',
       sumber: 'manual',
       placeId: '',
-      fillCustomerDb: !!(el.fillDb && el.fillDb.checked)
+      fillCustomerDb: fill,
+      replaceCustomerDb: fill && !dest.dbAddressEmpty
     });
   }
 
@@ -3911,7 +3970,10 @@
     dest.addresses = list;
     dest.defaultAddress = newAddr;
     dest.confirmedToday = { addressId: saved.addressId, at: saved.lastUsed };
-    if (saved.filledCustomerDb) dest.dbAddressEmpty = false;
+    if (saved.filledCustomerDb) {
+      dest.dbAddressEmpty = false;
+      dest.address = saved.address;
+    }
     return newAddr;
   }
 
@@ -3932,7 +3994,8 @@
       presisi: payload.presisi,
       sumber: payload.sumber,
       placeId: payload.placeId,
-      fillCustomerDb: payload.fillCustomerDb
+      fillCustomerDb: payload.fillCustomerDb,
+      replaceCustomerDb: payload.replaceCustomerDb === true
     };
     api('peta_saveAddress', body).then(function (saved) {
       return api('peta_confirmToday', { marking: dest.marking, addressId: saved.addressId }).then(
@@ -4300,6 +4363,7 @@
     el.dbNote = $('peta-db-note');
     el.fillWrap = $('peta-fill-wrap');
     el.fillDb = $('peta-fill-db');
+    el.fillLabel = $('peta-fill-label');
     el.addressMsg = $('peta-address-msg');
     el.previewWrap = $('peta-preview-wrap');
     el.manualWrap = $('peta-manual-wrap');
@@ -4414,6 +4478,7 @@
         return;
       }
       clearError();
+      S.fitOnNextRefresh = true;
       updateCounter(S.counter, S.limit);
       ensureLeaflet().then(function () {
         initMap();
