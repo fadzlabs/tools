@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F56_20261214_127_PETA_CATATAN_ARMADA_TERPISAH -->
+<!-- CARGO_BUILD_F57_20261214_128_PETA_INFO_KE_SHEET -->
 
 <html lang="id">
 
@@ -2501,7 +2501,7 @@
           <label class="peta-span">Armada khusus (opsional)<input id="peta-f-vehicle" autocomplete="off" maxlength="40" placeholder="Contoh: GrandMax — kosong = semua armada bisa masuk"></label>
           <label class="peta-span">Catatan pengiriman (opsional)<textarea id="peta-f-note" class="peta-note-input" rows="2" maxlength="200" placeholder="Contoh: titip di pos, bongkar lewat pintu belakang"></textarea></label>
         </div>
-        <div class="peta-preview-hint">Kontak, catatan &amp; armada ikut tersimpan. Kosong = dihapus; armada kosong = semua bisa masuk.</div>
+        <div class="peta-preview-hint">Kontak, catatan &amp; armada ikut tersimpan ke Customer Database (armada → Vehicle, catatan → Catatan). Kosong = dihapus; armada kosong = semua bisa masuk.</div>
         <div class="peta-actions-row">
           <button type="button" class="peta-btn peta-btn-primary" id="peta-find">Cari titik &amp; pratinjau</button>
           <label class="peta-check" id="peta-fill-wrap" hidden>
@@ -2597,7 +2597,7 @@
     <div class="peta-modal" role="dialog" aria-modal="true" aria-labelledby="peta-note-title">
       <div class="peta-modal-head"><b id="peta-note-title">Catatan pengiriman</b></div>
       <div class="peta-modal-body">
-        <div class="peta-note">Tersimpan per MARKING dan tampil di daftar serta popup peta. Catatan untuk info pengiriman bebas; armada khusus untuk batasi jenis mobil, misalnya "GrandMax".</div>
+        <div class="peta-note">Tersimpan per MARKING, tampil di daftar/popup, dan ditulis ke Customer Database (armada → kolom Vehicle, catatan → kolom Catatan) pada baris alamat terpilih.</div>
         <label class="peta-field">Catatan pengiriman (opsional)
           <textarea id="peta-note-input" class="peta-note-input" rows="2" maxlength="200" placeholder="Contoh: titip di pos, bongkar lewat pintu belakang"></textarea>
         </label>
@@ -2670,6 +2670,7 @@
     noteBase: '',
     noteVehicleBase: '',
     noteBusy: false,
+    infoSynced: false,
     previewMap: null,
     previewMarker: null,
     previewHit: null,
@@ -3065,6 +3066,14 @@
     if (!v) return { note: '', vehicle: '' };
     if (typeof v === 'string') return { note: String(v), vehicle: '' };
     return { note: String(v.note || ''), vehicle: String(v.vehicle || '') };
+  }
+
+  function selectedAddressFor(dest) {
+    if (!dest) return '';
+    if (dest.defaultAddress && dest.defaultAddress.address) return String(dest.defaultAddress.address);
+    var list = dest.addresses || [];
+    if (list.length && list[0] && list[0].address) return String(list[0].address);
+    return dest.address ? String(dest.address) : '';
   }
 
   function timeBucket(t) {
@@ -3683,6 +3692,10 @@
       renderOriginChip();
       renderAll();
       setMapStatus('');
+      if (!S.infoSynced && data && data.notes && Object.keys(data.notes).length) {
+        S.infoSynced = true;
+        api('peta_syncInfo', {}).catch(function () {});
+      }
       if (S.fitOnNextRefresh && S.map) {
         S.fitOnNextRefresh = false;
         S.originCentered = true;
@@ -4008,7 +4021,7 @@
     S.noteBusy = true;
     if (el.noteSave) el.noteSave.disabled = true;
     noteMsg('info', 'Menyimpan catatan...');
-    api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle }).then(function (res) {
+    api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, address: selectedAddressFor(dest) }).then(function (res) {
       var saved = {
         note: res && res.note != null ? String(res.note) : note,
         vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
@@ -4016,7 +4029,10 @@
       applyNote(dest, saved);
       closeNote();
       renderAll();
-      toast(saved.note || saved.vehicle ? 'Catatan tersimpan.' : 'Catatan dihapus.');
+      var tail = '';
+      if (res && res.sheetStatus === 'row-not-found') tail = ' Baris database belum cocok.';
+      else if (res && res.sheetStatus === 'column-taken') tail = ' Kolom H sheet sudah terpakai.';
+      toast((saved.note || saved.vehicle ? 'Catatan tersimpan.' : 'Catatan dihapus.') + tail);
     }).catch(function (err) {
       noteMsg('err', 'Gagal menyimpan catatan: ' + (err && err.message ? err.message : String(err)));
     }).then(function () {
@@ -4350,7 +4366,7 @@
     var note = el.f_note ? el.f_note.value.trim().slice(0, 200) : '';
     var vehicle = el.f_vehicle ? el.f_vehicle.value.trim().slice(0, 40) : '';
     if (note === String(S.formNote || '') && vehicle === String(S.formVehicle || '')) return Promise.resolve(false);
-    return api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle }).then(function (res) {
+    return api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, address: selectedAddressFor(dest) }).then(function (res) {
       var saved = {
         note: res && res.note != null ? String(res.note) : note,
         vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
@@ -4930,6 +4946,7 @@
       }
       clearError();
       S.fitOnNextRefresh = true;
+      S.infoSynced = false;
       updateCounter(S.counter, S.limit);
       ensureLeaflet().then(function () {
         initMap();
