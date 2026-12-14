@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F49_20261214_120_PETA_TILE_ESRI -->
+<!-- CARGO_BUILD_F50_20261214_121_PETA_SIN_AKTIF -->
 
 <html lang="id">
 
@@ -2876,18 +2876,30 @@
       if (!d || !d.mark) return;
       var k = markKey(d.mark);
       if (!k) return;
-      if (!acc[k]) acc[k] = { sins: {}, partais: {} };
+      if (!acc[k]) acc[k] = { readySins: {}, readyPartais: {}, allSins: {}, allPartais: {} };
       var sin = String(d.sin || d.sinNum || '').trim();
-      if (sin) acc[k].sins[sin] = true;
       var partai = String(d.partai || '').trim();
-      if (partai) acc[k].partais[partai] = true;
+      if (sin) acc[k].allSins[sin] = true;
+      if (partai) acc[k].allPartais[partai] = true;
+      if (!d.isReadyToShip) return;
+      if (sin) {
+        var qty = Number(d.balanceQty);
+        if (!isFinite(qty) || qty < 0) qty = 0;
+        acc[k].readySins[sin] = (acc[k].readySins[sin] || 0) + qty;
+      }
+      if (partai) acc[k].readyPartais[partai] = true;
     });
     var out = {};
     Object.keys(acc).forEach(function (k) {
-      out[k] = {
-        sin: Object.keys(acc[k].sins).sort().join(' / '),
-        partai: Object.keys(acc[k].partais).sort().join(' / ')
-      };
+      var a = acc[k];
+      var ready = Object.keys(a.readySins).sort();
+      var useReady = ready.length > 0;
+      var sins = useReady ? ready.map(function (s) {
+        var qty = a.readySins[s];
+        return qty > 0 ? s + ' (' + qty + ' koli)' : s;
+      }) : Object.keys(a.allSins).sort();
+      var partais = useReady ? Object.keys(a.readyPartais).sort() : Object.keys(a.allPartais).sort();
+      out[k] = { sin: sins.join(' / '), partai: partais.join(' / ') };
     });
     return out;
   }
