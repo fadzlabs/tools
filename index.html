@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F57_20261214_128_PETA_INFO_KE_SHEET -->
+<!-- CARGO_BUILD_F58_20261214_129_PETA_UPDATE_DB_BUTTON -->
 
 <html lang="id">
 
@@ -2431,6 +2431,7 @@
         <span class="peta-chip peta-chip-osm" id="peta-osm-badge" hidden>pakai OSM</span>
         <button type="button" class="peta-btn" id="peta-origin-set">Titik gudang</button>
         <button type="button" class="peta-btn" id="peta-refresh">Segarkan</button>
+        <button type="button" class="peta-btn" id="peta-sync-db" title="Tulis catatan &amp; armada yang tersimpan di aplikasi ke Customer Database (kolom Vehicle &amp; Catatan).">Update Database</button>
         <button type="button" class="peta-btn" id="peta-center">Pusatkan ke lokasi saya</button>
         <button type="button" class="peta-btn" id="peta-fit">Tampilkan semua titik</button>
       </div>
@@ -2671,6 +2672,7 @@
     noteVehicleBase: '',
     noteBusy: false,
     infoSynced: false,
+    syncBusy: false,
     previewMap: null,
     previewMarker: null,
     previewHit: null,
@@ -3670,6 +3672,38 @@
     S.map.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 16 });
   }
 
+  function syncDatabase(manual) {
+    if (S.syncBusy) return;
+    S.syncBusy = true;
+    var label = 'Update Database';
+    if (el.syncDb) {
+      label = el.syncDb.textContent || label;
+      el.syncDb.disabled = true;
+      el.syncDb.textContent = 'Menyinkronkan...';
+    }
+    api('peta_syncInfo', manual ? { force: true } : {}).then(function (res) {
+      if (!manual) return;
+      var d = res || {};
+      if (d.sheetStatus === 'no-sheet') toast('Customer Database belum tersedia; catatan tidak bisa ditulis ke sheet.');
+      else if (d.sheetStatus === 'column-taken') toast('Kolom H Customer Database sudah dipakai data lain; catatan tidak bisa ditulis.');
+      else if (!d.checked) toast('Tidak ada catatan tersimpan untuk disinkronkan.');
+      else if (d.throttled) toast('Sinkron otomatis baru berjalan; tunggu ±30 detik lalu coba lagi.');
+      else {
+        var msg = 'Database diperbarui: ' + (d.updated || 0) + ' baris.';
+        if (d.skipped) msg += ' ' + d.skipped + ' marking belum cocok dengan baris database.';
+        toast(msg);
+      }
+    }).catch(function (err) {
+      if (manual) toast('Gagal sinkron ke database: ' + (err && err.message ? err.message : String(err)));
+    }).then(function () {
+      S.syncBusy = false;
+      if (el.syncDb) {
+        el.syncDb.disabled = false;
+        el.syncDb.textContent = label;
+      }
+    });
+  }
+
   function refresh() {
     if (S.loading) return;
     S.loading = true;
@@ -3694,7 +3728,7 @@
       setMapStatus('');
       if (!S.infoSynced && data && data.notes && Object.keys(data.notes).length) {
         S.infoSynced = true;
-        api('peta_syncInfo', {}).catch(function () {});
+        syncDatabase(false);
       }
       if (S.fitOnNextRefresh && S.map) {
         S.fitOnNextRefresh = false;
@@ -4767,6 +4801,7 @@
     el.sort = $('peta-sort');
     el.route = $('peta-route');
     el.refresh = $('peta-refresh');
+    el.syncDb = $('peta-sync-db');
     el.center = $('peta-center');
     el.fit = $('peta-fit');
     el.originChip = $('peta-origin-chip');
@@ -4835,6 +4870,7 @@
     el.originMap = $('peta-origin-map');
 
     if (el.refresh) el.refresh.addEventListener('click', function () { refresh(); });
+    if (el.syncDb) el.syncDb.addEventListener('click', function () { syncDatabase(true); });
     if (el.center) el.center.addEventListener('click', function () { locate(true); });
     if (el.fit) el.fit.addEventListener('click', fitAll);
     if (el.route) el.route.addEventListener('click', routeSelected);
