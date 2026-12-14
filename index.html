@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F55_20261214_126_PETA_CATATAN_ARMADA -->
+<!-- CARGO_BUILD_F56_20261214_127_PETA_CATATAN_ARMADA_TERPISAH -->
 
 <html lang="id">
 
@@ -2356,10 +2356,16 @@
   }
   #peta-root .peta-note-presets { display: flex; flex-wrap: wrap; gap: 6px; }
   #peta-root .peta-note-presets .peta-btn { font-size: 10.5px; padding: 4px 8px; }
+  #peta-root .peta-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: #374151; }
+  #peta-root input.peta-vehicle-input {
+    min-height: 32px; font-size: 12px; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid var(--line, #e5e7eb); width: 100%; font-family: inherit; font-weight: 400; color: #111827;
+  }
   #peta-root .peta-popup-note {
     margin-top: 4px; padding: 4px 6px; border-radius: 6px; background: #f1f5f9;
     color: #334155; font-size: 11px; line-height: 1.4;
   }
+  #peta-root .peta-popup-vehicle { background: #fff7ed; color: #9a3412; }
   #peta-root .peta-actions-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   #peta-root .peta-check { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 700; color: #374151; }
   #peta-root .peta-check input { width: 15px; height: 15px; accent-color: #111827; }
@@ -2492,9 +2498,10 @@
         <div class="peta-grid">
           <label>Nama PIC (opsional)<input id="peta-f-pic" autocomplete="off"></label>
           <label>No. HP / WhatsApp (opsional)<input id="peta-f-phone" autocomplete="off" inputmode="tel"></label>
-          <label class="peta-span">Catatan armada / akses (opsional)<textarea id="peta-f-note" class="peta-note-input" rows="2" maxlength="200" placeholder="Contoh: hanya armada kecil / gang sempit"></textarea></label>
+          <label class="peta-span">Armada khusus (opsional)<input id="peta-f-vehicle" autocomplete="off" maxlength="40" placeholder="Contoh: GrandMax — kosong = semua armada bisa masuk"></label>
+          <label class="peta-span">Catatan pengiriman (opsional)<textarea id="peta-f-note" class="peta-note-input" rows="2" maxlength="200" placeholder="Contoh: titip di pos, bongkar lewat pintu belakang"></textarea></label>
         </div>
-        <div class="peta-preview-hint">Kontak &amp; catatan ikut tersimpan. PIC kosong = tetap; catatan kosong = dihapus.</div>
+        <div class="peta-preview-hint">Kontak, catatan &amp; armada ikut tersimpan. Kosong = dihapus; armada kosong = semua bisa masuk.</div>
         <div class="peta-actions-row">
           <button type="button" class="peta-btn peta-btn-primary" id="peta-find">Cari titik &amp; pratinjau</button>
           <label class="peta-check" id="peta-fill-wrap" hidden>
@@ -2588,16 +2595,27 @@
 
   <div class="peta-overlay" id="peta-modal-note" hidden>
     <div class="peta-modal" role="dialog" aria-modal="true" aria-labelledby="peta-note-title">
-      <div class="peta-modal-head"><b id="peta-note-title">Catatan armada</b></div>
+      <div class="peta-modal-head"><b id="peta-note-title">Catatan pengiriman</b></div>
       <div class="peta-modal-body">
-        <div class="peta-note">Catatan ini tersimpan per MARKING dan tampil di daftar serta popup peta. Gunakan untuk info akses armada, misalnya "tidak bisa armada besar".</div>
+        <div class="peta-note">Tersimpan per MARKING dan tampil di daftar serta popup peta. Catatan untuk info pengiriman bebas; armada khusus untuk batasi jenis mobil, misalnya "GrandMax".</div>
+        <label class="peta-field">Catatan pengiriman (opsional)
+          <textarea id="peta-note-input" class="peta-note-input" rows="2" maxlength="200" placeholder="Contoh: titip di pos, bongkar lewat pintu belakang"></textarea>
+        </label>
         <div class="peta-note-presets" id="peta-note-presets">
-          <button type="button" class="peta-btn peta-btn-sm" data-note="Bisa armada besar">Bisa armada besar</button>
-          <button type="button" class="peta-btn peta-btn-sm" data-note="Tidak bisa armada besar">Tidak bisa armada besar</button>
-          <button type="button" class="peta-btn peta-btn-sm" data-note="Hanya armada kecil / gang sempit">Hanya armada kecil</button>
-          <button type="button" class="peta-btn peta-btn-sm" data-note="Ada batas tinggi / tonase">Batas tinggi / tonase</button>
+          <button type="button" class="peta-btn peta-btn-sm" data-note="Titip di pos keamanan">Titip di pos</button>
+          <button type="button" class="peta-btn peta-btn-sm" data-note="Bongkar lewat pintu belakang">Pintu belakang</button>
+          <button type="button" class="peta-btn peta-btn-sm" data-note="Hubungi PIC sebelum datang">Hubungi PIC dulu</button>
+          <button type="button" class="peta-btn peta-btn-sm" data-note="Bongkar pagi sebelum jam 10">Bongkar pagi</button>
         </div>
-        <textarea id="peta-note-input" class="peta-note-input" rows="2" maxlength="200" placeholder="Catatan armada / akses untuk MARKING ini"></textarea>
+        <label class="peta-field">Armada khusus (opsional)
+          <input id="peta-note-vehicle" class="peta-vehicle-input" autocomplete="off" maxlength="40" placeholder="Kosong = semua armada bisa masuk">
+        </label>
+        <div class="peta-note-presets" id="peta-vehicle-presets">
+          <button type="button" class="peta-btn peta-btn-sm" data-vehicle="GrandMax">GrandMax</button>
+          <button type="button" class="peta-btn peta-btn-sm" data-vehicle="L300">L300</button>
+          <button type="button" class="peta-btn peta-btn-sm" data-vehicle="CDD">CDD</button>
+          <button type="button" class="peta-btn peta-btn-sm" data-vehicle="Tronton">Tronton</button>
+        </div>
         <div class="peta-msg" id="peta-note-msg" hidden></div>
       </div>
       <div class="peta-modal-foot">
@@ -2647,8 +2665,10 @@
     contactsDest: null,
     formContact: null,
     formNote: '',
+    formVehicle: '',
     noteDest: null,
     noteBase: '',
+    noteVehicleBase: '',
     noteBusy: false,
     previewMap: null,
     previewMarker: null,
@@ -3038,10 +3058,13 @@
     return [];
   }
 
-  function noteFor(dest) {
-    if (!dest) return '';
+  function infoFor(dest) {
+    if (!dest) return { note: '', vehicle: '' };
     var src = (S.data && S.data.notes) || {};
-    return String(src[markKey(dest.marking)] || '');
+    var v = src[markKey(dest.marking)];
+    if (!v) return { note: '', vehicle: '' };
+    if (typeof v === 'string') return { note: String(v), vehicle: '' };
+    return { note: String(v.note || ''), vehicle: String(v.vehicle || '') };
   }
 
   function timeBucket(t) {
@@ -3278,8 +3301,9 @@
       if (contacts.length > 3) html += '<div class="peta-popup-meta">+' + (contacts.length - 3) + ' kontak lain</div>';
     }
     html += '<div class="peta-popup-meta">Vehicle: ' + esc(dest.vehicle || '-') + ' • Operasional: ' + esc(dest.operationalTime || '-') + '</div>';
-    var note = noteFor(dest);
-    if (note) html += '<div class="peta-popup-note"><b>Catatan armada:</b> ' + esc(note) + '</div>';
+    var info = infoFor(dest);
+    if (info.note) html += '<div class="peta-popup-note"><b>Catatan:</b> ' + esc(info.note) + '</div>';
+    if (info.vehicle) html += '<div class="peta-popup-note peta-popup-vehicle"><b>Armada:</b> ' + esc(info.vehicle) + ' saja</div>';
     if (addr.sumber) html += '<div class="peta-src">Titik: ' + esc(addr.sumber) + (addr.presisi ? ' (' + esc(addr.presisi) + ')' : '') + '</div>';
     html += '<div class="peta-popup-actions">';
     html += '<a class="peta-btn peta-btn-sm" href="https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
@@ -3454,17 +3478,20 @@
       });
       item.appendChild(addrBtn);
 
-      var note = noteFor(dest);
+      var info = infoFor(dest);
+      var infoParts = [];
+      if (info.note) infoParts.push(info.note);
+      if (info.vehicle) infoParts.push('Armada: ' + info.vehicle + ' saja');
       var noteLine = document.createElement('div');
-      noteLine.className = 'peta-item-note' + (note ? '' : ' peta-item-note-empty');
+      noteLine.className = 'peta-item-note' + (infoParts.length ? '' : ' peta-item-note-empty');
       var noteLabel = document.createElement('b');
-      noteLabel.textContent = 'Armada:';
+      noteLabel.textContent = 'Catatan:';
       var noteText = document.createElement('span');
-      noteText.textContent = note || 'belum ada catatan';
+      noteText.textContent = infoParts.join(' \u2022 ') || 'belum ada catatan';
       var noteBtn = document.createElement('button');
       noteBtn.type = 'button';
       noteBtn.className = 'peta-btn peta-btn-sm';
-      noteBtn.textContent = note ? 'Ubah' : '+ Catatan';
+      noteBtn.textContent = infoParts.length ? 'Ubah' : '+ Catatan';
       noteBtn.addEventListener('click', function (e) {
         e.stopPropagation();
         openNote(dest);
@@ -3823,6 +3850,7 @@
     S.contactsDest = null;
     S.noteDest = null;
     S.noteBase = '';
+    S.noteVehicleBase = '';
     S.previewDest = null;
     S.previewHit = null;
     S.previewMoved = false;
@@ -3931,11 +3959,13 @@
     if (S.modal === 'contacts') setModal(null);
   }
 
-  function applyNote(dest, note) {
+  function applyNote(dest, info) {
     if (!S.data) S.data = {};
     if (!S.data.notes) S.data.notes = {};
     var key = markKey(dest.marking);
-    if (note) S.data.notes[key] = note;
+    var note = info && info.note ? String(info.note) : '';
+    var vehicle = info && info.vehicle ? String(info.vehicle) : '';
+    if (note || vehicle) S.data.notes[key] = { note: note, vehicle: vehicle };
     else delete S.data.notes[key];
   }
 
@@ -3948,10 +3978,13 @@
 
   function openNote(dest) {
     if (!dest) return;
+    var info = infoFor(dest);
     S.noteDest = dest;
-    S.noteBase = noteFor(dest);
-    if (el.noteTitle) el.noteTitle.textContent = 'Catatan armada — ' + dest.marking;
+    S.noteBase = info.note;
+    S.noteVehicleBase = info.vehicle;
+    if (el.noteTitle) el.noteTitle.textContent = 'Catatan pengiriman — ' + dest.marking;
     if (el.noteInput) el.noteInput.value = S.noteBase;
+    if (el.noteVehicle) el.noteVehicle.value = S.noteVehicleBase;
     noteMsg('', '');
     setModal('note');
     setTimeout(function () {
@@ -3962,6 +3995,7 @@
   function closeNote() {
     S.noteDest = null;
     S.noteBase = '';
+    S.noteVehicleBase = '';
     if (S.modal === 'note') setModal(null);
   }
 
@@ -3969,16 +4003,20 @@
     var dest = S.noteDest;
     if (!dest || S.noteBusy) return;
     var note = el.noteInput ? el.noteInput.value.trim().slice(0, 200) : '';
-    if (note === S.noteBase) { closeNote(); return; }
+    var vehicle = el.noteVehicle ? el.noteVehicle.value.trim().slice(0, 40) : '';
+    if (note === S.noteBase && vehicle === S.noteVehicleBase) { closeNote(); return; }
     S.noteBusy = true;
     if (el.noteSave) el.noteSave.disabled = true;
     noteMsg('info', 'Menyimpan catatan...');
-    api('peta_saveNote', { marking: dest.marking, note: note }).then(function (res) {
-      var saved = res && res.note != null ? String(res.note) : note;
+    api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle }).then(function (res) {
+      var saved = {
+        note: res && res.note != null ? String(res.note) : note,
+        vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
+      };
       applyNote(dest, saved);
       closeNote();
       renderAll();
-      toast(saved ? 'Catatan tersimpan.' : 'Catatan dihapus.');
+      toast(saved.note || saved.vehicle ? 'Catatan tersimpan.' : 'Catatan dihapus.');
     }).catch(function (err) {
       noteMsg('err', 'Gagal menyimpan catatan: ' + (err && err.message ? err.message : String(err)));
     }).then(function () {
@@ -3988,7 +4026,7 @@
   }
 
   function clearAddressForm() {
-    ['street', 'village', 'district', 'city', 'province', 'postal', 'landmark', 'pic', 'phone', 'note'].forEach(function (k) {
+    ['street', 'village', 'district', 'city', 'province', 'postal', 'landmark', 'pic', 'phone', 'vehicle', 'note'].forEach(function (k) {
       if (el['f_' + k]) el['f_' + k].value = '';
     });
     if (el.fillDb) el.fillDb.checked = false;
@@ -4030,8 +4068,11 @@
     };
     if (el.f_pic) el.f_pic.value = S.formContact.name;
     if (el.f_phone) el.f_phone.value = S.formContact.phone;
-    S.formNote = noteFor(dest);
+    var destInfo = infoFor(dest);
+    S.formNote = destInfo.note;
+    S.formVehicle = destInfo.vehicle;
     if (el.f_note) el.f_note.value = S.formNote;
+    if (el.f_vehicle) el.f_vehicle.value = S.formVehicle;
     if (el.fillWrap) {
       el.fillWrap.hidden = !!dest.readyOnly;
       if (el.fillDb) el.fillDb.checked = false;
@@ -4303,15 +4344,20 @@
     });
   }
 
-  // Catatan dari form alamat: kosong = hapus catatan MARKING ini.
+  // Catatan & armada dari form alamat: kosong = hapus info MARKING ini.
   function maybeSaveFormNote(dest) {
     if (!dest) return Promise.resolve(false);
     var note = el.f_note ? el.f_note.value.trim().slice(0, 200) : '';
-    if (note === String(S.formNote || '')) return Promise.resolve(false);
-    return api('peta_saveNote', { marking: dest.marking, note: note }).then(function (res) {
-      var saved = res && res.note != null ? String(res.note) : note;
+    var vehicle = el.f_vehicle ? el.f_vehicle.value.trim().slice(0, 40) : '';
+    if (note === String(S.formNote || '') && vehicle === String(S.formVehicle || '')) return Promise.resolve(false);
+    return api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle }).then(function (res) {
+      var saved = {
+        note: res && res.note != null ? String(res.note) : note,
+        vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
+      };
       applyNote(dest, saved);
-      S.formNote = saved;
+      S.formNote = saved.note;
+      S.formVehicle = saved.vehicle;
       return true;
     });
   }
@@ -4718,6 +4764,7 @@
     el.modalNote = $('peta-modal-note');
     el.noteTitle = $('peta-note-title');
     el.noteInput = $('peta-note-input');
+    el.noteVehicle = $('peta-note-vehicle');
     el.noteMsg = $('peta-note-msg');
     el.noteSave = $('peta-note-save');
     el.noteClear = $('peta-note-clear');
@@ -4752,6 +4799,7 @@
     el.f_landmark = $('peta-f-landmark');
     el.f_pic = $('peta-f-pic');
     el.f_phone = $('peta-f-phone');
+    el.f_vehicle = $('peta-f-vehicle');
     el.f_note = $('peta-f-note');
     el.previewMap = $('peta-preview-map');
     el.manualMap = $('peta-manual-map');
@@ -4841,7 +4889,9 @@
     if (contactsCancel) contactsCancel.addEventListener('click', closeContacts);
     if (el.noteSave) el.noteSave.addEventListener('click', saveNoteModal);
     if (el.noteClear) el.noteClear.addEventListener('click', function () {
-      if (el.noteInput) { el.noteInput.value = ''; try { el.noteInput.focus(); } catch (e) {} }
+      if (el.noteInput) el.noteInput.value = '';
+      if (el.noteVehicle) el.noteVehicle.value = '';
+      try { if (el.noteInput) el.noteInput.focus(); } catch (e) {}
     });
     var noteCancel = $('peta-note-cancel');
     if (noteCancel) noteCancel.addEventListener('click', closeNote);
@@ -4850,6 +4900,12 @@
       var btn = e.target && e.target.closest ? e.target.closest('[data-note]') : null;
       if (!btn) return;
       if (el.noteInput) { el.noteInput.value = btn.getAttribute('data-note') || ''; try { el.noteInput.focus(); } catch (err) {} }
+    });
+    var vehiclePresets = $('peta-vehicle-presets');
+    if (vehiclePresets) vehiclePresets.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-vehicle]') : null;
+      if (!btn) return;
+      if (el.noteVehicle) { el.noteVehicle.value = btn.getAttribute('data-vehicle') || ''; try { el.noteVehicle.focus(); } catch (err) {} }
     });
     if (el.originAddress) el.originAddress.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); originFind(); }
