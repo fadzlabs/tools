@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F52_20261214_123_PETA_MOBILE_KILAT -->
+<!-- CARGO_BUILD_F54_20261214_125_PETA_ALAMAT_KONTAK -->
 
 <html lang="id">
 
@@ -2191,9 +2191,27 @@
   #peta-root #peta-map { width: 100%; height: 100%; border-radius: 12px; background: #e5e7eb; z-index: 1; }
   #peta-root .peta-origin-label {
     background: #111827; color: #fff; border: none; border-radius: 6px;
-    font-size: 10px; font-weight: 700; padding: 1px 6px; box-shadow: none;
+    font-size: 10px; font-weight: 700; padding: 1px 6px; box-shadow: 0 2px 8px rgba(15,23,42,.3);
   }
   #peta-root .peta-origin-label::before { display: none; }
+  #peta-root .peta-origin-pin {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; border-radius: 50%; background: #111827; color: #fff;
+    box-shadow: 0 0 0 2px #fff, 0 3px 8px rgba(15,23,42,.45);
+  }
+  #peta-root .peta-origin-pin::before {
+    content: ''; position: absolute; inset: -5px; border-radius: 50%;
+    border: 2px solid rgba(17,24,39,.22);
+  }
+  #peta-root .peta-origin-pin svg { width: 15px; height: 15px; display: block; }
+  #peta-root .peta-me-pin {
+    display: flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; border-radius: 50%; background: rgba(37,99,235,.16);
+  }
+  #peta-root .peta-me-pin span {
+    width: 10px; height: 10px; border-radius: 50%; background: #2563eb;
+    box-shadow: 0 0 0 2px #fff, 0 2px 6px rgba(15,23,42,.35);
+  }
   #peta-root .peta-contact-row { display: flex; gap: 6px; align-items: center; }
   #peta-root .peta-contact-row input {
     flex: 1 1 0; min-width: 0; min-height: 30px; font-size: 12px; padding: 4px 8px;
@@ -2451,6 +2469,11 @@
           <label>Kode pos<input id="peta-f-postal" autocomplete="off" inputmode="numeric"></label>
           <label>Patokan / nama gedung<input id="peta-f-landmark" autocomplete="off"></label>
         </div>
+        <div class="peta-grid">
+          <label>Nama PIC (opsional)<input id="peta-f-pic" autocomplete="off"></label>
+          <label>No. HP / WhatsApp (opsional)<input id="peta-f-phone" autocomplete="off" inputmode="tel"></label>
+        </div>
+        <div class="peta-preview-hint">Kontak ikut tersimpan bersama alamat. Kosongkan bila tidak ingin mengubah.</div>
         <div class="peta-actions-row">
           <button type="button" class="peta-btn peta-btn-primary" id="peta-find">Cari titik &amp; pratinjau</button>
           <label class="peta-check" id="peta-fill-wrap" hidden>
@@ -2552,6 +2575,7 @@
   var STATUS_COLORS = { ready: '#16a34a', urgent: '#dc2626', none: '#9ca3af' };
   var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', none: 'Belum ditandai' };
   var STATUS_ORDER = ['ready', 'urgent', 'none'];
+  var ORIGIN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8"/><path d="M7 16.5h10"/></svg>';
   var S = {
     bound: false,
     loading: false,
@@ -2578,6 +2602,7 @@
     confirmReadyAfter: false,
     addressReadyAfter: false,
     contactsDest: null,
+    formContact: null,
     previewMap: null,
     previewMarker: null,
     previewHit: null,
@@ -2805,8 +2830,15 @@
     if (!S.map || !S.meLayer) return;
     S.meLayer.clearLayers();
     if (!S.myPos) return;
-    S.meMarker = L.circleMarker([S.myPos.lat, S.myPos.lng], {
-      radius: 8, color: '#ffffff', weight: 2, fillColor: '#4b5563', fillOpacity: 1
+    S.meMarker = L.marker([S.myPos.lat, S.myPos.lng], {
+      icon: L.divIcon({
+        className: 'peta-me-wrap',
+        html: '<span class="peta-me-pin"><span></span></span>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+        popupAnchor: [0, -12]
+      }),
+      keyboard: false
     }).bindPopup('<div class="peta-popup"><b>Lokasi Saya</b>' +
       (S.myPos.acc ? '<div class="peta-popup-meta">Akurasi ±' + Math.round(S.myPos.acc) + ' m</div>' : '') + '</div>');
     S.meMarker.addTo(S.meLayer);
@@ -2816,12 +2848,19 @@
     if (!S.map || !S.originLayer) return;
     S.originLayer.clearLayers();
     if (!S.origin || !isFinite(S.origin.lat) || !isFinite(S.origin.lng)) return;
-    var marker = L.circleMarker([S.origin.lat, S.origin.lng], {
-      radius: 10, color: '#111827', weight: 3, fillColor: '#ffffff', fillOpacity: 1
+    var marker = L.marker([S.origin.lat, S.origin.lng], {
+      icon: L.divIcon({
+        className: 'peta-origin-wrap',
+        html: '<span class="peta-origin-pin">' + ORIGIN_ICON_SVG + '</span>',
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+        popupAnchor: [0, -17]
+      }),
+      keyboard: false
     });
     marker.bindPopup('<div class="peta-popup"><b>Titik Gudang</b>' +
       '<div class="peta-popup-addr">' + esc(S.origin.address || (S.origin.lat + ', ' + S.origin.lng)) + '</div></div>');
-    marker.bindTooltip('Gudang', { permanent: true, direction: 'top', offset: [0, -10], className: 'peta-origin-label' });
+    marker.bindTooltip('Gudang', { permanent: true, direction: 'top', offset: [0, -17], className: 'peta-origin-label' });
     marker.addTo(S.originLayer);
   }
 
@@ -3808,7 +3847,7 @@
   }
 
   function clearAddressForm() {
-    ['street', 'village', 'district', 'city', 'province', 'postal', 'landmark'].forEach(function (k) {
+    ['street', 'village', 'district', 'city', 'province', 'postal', 'landmark', 'pic', 'phone'].forEach(function (k) {
       if (el['f_' + k]) el['f_' + k].value = '';
     });
     if (el.fillDb) el.fillDb.checked = false;
@@ -3843,6 +3882,13 @@
       }
     }
     if (dest.address && el.f_street) el.f_street.value = dest.address;
+    var primary = contactsFor(dest)[0] || null;
+    S.formContact = {
+      name: primary ? String(primary.name || '') : '',
+      phone: primary ? String(primary.phone || '') : ''
+    };
+    if (el.f_pic) el.f_pic.value = S.formContact.name;
+    if (el.f_phone) el.f_phone.value = S.formContact.phone;
     if (el.fillWrap) {
       el.fillWrap.hidden = !!dest.readyOnly;
       if (el.fillDb) el.fillDb.checked = false;
@@ -4089,6 +4135,31 @@
     return newAddr;
   }
 
+  // Simpan kontak dari form alamat: field kosong = pertahankan nilai lama,
+  // kontak lain di luar PIC utama tidak diubah.
+  function maybeSaveFormContact(dest) {
+    if (!dest) return Promise.resolve(false);
+    var base = S.formContact || { name: '', phone: '' };
+    var name = el.f_pic ? el.f_pic.value.trim() : '';
+    var phone = el.f_phone ? el.f_phone.value.trim() : '';
+    if (!name) name = base.name;
+    if (!phone) phone = base.phone;
+    if (!name && !phone) return Promise.resolve(false);
+    if (name === base.name && phone === base.phone) return Promise.resolve(false);
+    var list = contactsFor(dest).map(function (c) { return { name: c.name || '', phone: c.phone || '' }; });
+    if (list.length) list[0] = { name: name, phone: phone };
+    else list = [{ name: name, phone: phone }];
+    return api('peta_saveContacts', { marking: dest.marking, contacts: list }).then(function (res) {
+      if (!S.data) S.data = {};
+      if (!S.data.contacts) S.data.contacts = {};
+      var key = markKey(dest.marking);
+      if (res && res.contacts && res.contacts.length) S.data.contacts[key] = res.contacts;
+      else delete S.data.contacts[key];
+      S.formContact = { name: name, phone: phone };
+      return true;
+    });
+  }
+
   function saveAddressAndConfirm(dest, payload) {
     if (!payload.address || payload.address.length < 5) {
       showAddressMsg('err', 'Alamat terlalu pendek.');
@@ -4116,10 +4187,20 @@
       );
     }).then(function (saved) {
       applySavedAddress(dest, saved);
+      return maybeSaveFormContact(dest).then(
+        function (savedContact) { return { contactSaved: savedContact, contactErr: null }; },
+        function (err) { return { contactSaved: false, contactErr: err }; }
+      );
+    }).then(function (contact) {
       var readyAfter = S.addressReadyAfter;
       closeAllModals();
       renderAll();
-      toast('Alamat tersimpan.');
+      if (contact && contact.contactErr) {
+        toast('Alamat tersimpan, tetapi kontak gagal disimpan: ' +
+          (contact.contactErr.message ? contact.contactErr.message : String(contact.contactErr)));
+      } else {
+        toast(contact && contact.contactSaved ? 'Alamat & kontak tersimpan.' : 'Alamat tersimpan.');
+      }
       if (readyAfter) setDispatch(dest, 'ready');
     }).catch(function (err) {
       showAddressMsg('err', 'Gagal menyimpan titik: ' + (err && err.message ? err.message : String(err)));
@@ -4492,6 +4573,8 @@
     el.f_province = $('peta-f-province');
     el.f_postal = $('peta-f-postal');
     el.f_landmark = $('peta-f-landmark');
+    el.f_pic = $('peta-f-pic');
+    el.f_phone = $('peta-f-phone');
     el.previewMap = $('peta-preview-map');
     el.manualMap = $('peta-manual-map');
     el.quickTitle = $('peta-quick-title');
