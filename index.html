@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F62_20261217_133_POD_SEARCH_FILTER -->
+<!-- CARGO_BUILD_F63_20261217_134_POD_OVERLAY -->
 
 <html lang="id">
 
@@ -1731,11 +1731,11 @@
 
           <div style="display:flex; gap:6px;">
 
-            <button type="button" class="btn btn-outline btn-sm" onclick="toggleMuatPodSection()">
+            <button type="button" id="muatPodBtn" class="btn btn-outline btn-sm" title="Checklist POD" onclick="toggleMuatPodSection()">
 
               <svg class="ico" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
 
-              <span>POD</span>
+              <span id="muatPodBtnLabel">POD</span>
 
             </button>
 
@@ -1831,7 +1831,7 @@
 
 
 
-        <div class="chips" style="margin-bottom:0;">
+        <div class="chips" id="outFilterChips" style="margin-bottom:0;">
 
           <div class="chip active" onclick="setOutFilter('ALL', this)">Stok</div>
 
@@ -1845,43 +1845,47 @@
 
 
 
-      <div class="card" id="muatPodCard" style="display:none;">
+      <div class="modal-backdrop" id="muatPodCard" onclick="if(event.target===this) toggleMuatPodSection(false)">
 
-        <div class="card-title">
+        <div class="modal-card" style="max-width:760px; max-height:88vh; display:flex; flex-direction:column; overflow:hidden;">
 
-          <span>Checklist POD</span>
+          <div class="card-title" style="flex:0 0 auto;">
 
-          <button type="button" class="btn btn-outline btn-sm" onclick="toggleMuatPodSection(false)">Tutup</button>
+            <span>Checklist POD</span>
 
-        </div>
-
-        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
-
-          <input id="podSearch" type="search" placeholder="Cari Mark / SIN / sesi / tanggal..." autocomplete="off" oninput="renderPodTable()" style="flex:1 1 180px; min-width:150px; min-height:32px; font-size:12px; padding:5px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--text);">
-
-          <div class="chips" style="margin-bottom:0;">
-
-            <div class="chip active" data-pod-filter="ALL" onclick="setPodFilter('ALL', this)">Semua</div>
-
-            <div class="chip" data-pod-filter="OPEN" onclick="setPodFilter('OPEN', this)">Belum POD</div>
-
-            <div class="chip" data-pod-filter="DONE" onclick="setPodFilter('DONE', this)">Sudah POD</div>
+            <button type="button" class="btn btn-outline btn-sm" onclick="toggleMuatPodSection(false)">Tutup</button>
 
           </div>
 
-        </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; flex:0 0 auto;">
 
-        <div id="podInfo" style="font-size:11px; color:var(--muted); margin-bottom:6px;"></div>
+            <input id="podSearch" type="search" placeholder="Cari Mark / SIN / sesi / tanggal..." autocomplete="off" oninput="renderPodTable()" style="flex:1 1 180px; min-width:150px; min-height:32px; font-size:12px; padding:5px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--text);">
 
-        <div style="overflow-x:auto;">
+            <div class="chips" style="margin-bottom:0;">
 
-          <table>
+              <div class="chip active" data-pod-filter="ALL" onclick="setPodFilter('ALL', this)">Semua</div>
 
-            <thead><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th>Qty</th><th>POD</th><th>Hilang</th><th>Foto</th></tr></thead>
+              <div class="chip" data-pod-filter="OPEN" onclick="setPodFilter('OPEN', this)">Belum POD</div>
 
-            <tbody id="podTableBody"></tbody>
+              <div class="chip" data-pod-filter="DONE" onclick="setPodFilter('DONE', this)">Sudah POD</div>
 
-          </table>
+            </div>
+
+          </div>
+
+          <div id="podInfo" style="font-size:11px; color:var(--muted); margin-bottom:6px; flex:0 0 auto;"></div>
+
+          <div style="flex:1 1 auto; min-height:0; overflow:auto;">
+
+            <table>
+
+              <thead style="position:sticky; top:0; z-index:1; background:var(--surface);"><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th>Qty</th><th>POD</th><th>Hilang</th><th>Foto</th></tr></thead>
+
+              <tbody id="podTableBody"></tbody>
+
+            </table>
+
+          </div>
 
         </div>
 
@@ -6958,9 +6962,11 @@
 
     const card = document.getElementById('muatPodCard');
 
-    const nextOpen = typeof forceState === 'boolean' ? forceState : card.style.display === 'none';
+    if (!card) return;
 
-    card.style.display = nextOpen ? 'block' : 'none';
+    const nextOpen = typeof forceState === 'boolean' ? forceState : !card.classList.contains('open');
+
+    card.classList.toggle('open', nextOpen);
 
     if (nextOpen) renderPodTable();
 
@@ -14601,7 +14607,7 @@
 
     OUT_FILTER = f;
 
-    document.querySelectorAll('#view-muat .chip').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('#outFilterChips .chip').forEach(c => c.classList.remove('active'));
 
     el.classList.add('active');
 
@@ -15556,7 +15562,43 @@
 
   }
 
+  function podOpenCount() {
+
+    let n = 0;
+
+    (APP_DATA.activities || []).forEach(a => {
+
+      if (a.activity !== 'OUT') return;
+
+      const podOn = (a.rowNumber in POD_PENDING) ? POD_PENDING[a.rowNumber] : Boolean(a.returnProof);
+
+      if (!podOn) n += 1;
+
+    });
+
+    return n;
+
+  }
+
+  function updateMuatPodBtn() {
+
+    const lbl = document.getElementById('muatPodBtnLabel');
+
+    const btn = document.getElementById('muatPodBtn');
+
+    if (!lbl) return;
+
+    const n = podOpenCount();
+
+    lbl.textContent = n > 0 ? 'POD (' + n + ')' : 'POD';
+
+    if (btn) btn.title = n > 0 ? 'Checklist POD — ' + n + ' baris belum POD' : 'Checklist POD';
+
+  }
+
   function renderPodTable() {
+
+    updateMuatPodBtn();
 
     const tbody = document.getElementById('podTableBody');
 
@@ -15687,6 +15729,8 @@
     const podVal = Boolean(checked);
 
     POD_PENDING[rowNum] = podVal;
+
+    updateMuatPodBtn();
 
     if (podVal) {
 
