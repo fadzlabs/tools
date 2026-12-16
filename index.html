@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F59_20261215_130_POD_FOTO_GALERI_MULTI_AREA_PETA -->
+<!-- CARGO_BUILD_F60_20261216_131_SYNC_DB_PENUH -->
 
 <html lang="id">
 
@@ -3686,8 +3686,9 @@
       var d = res || {};
       if (d.sheetStatus === 'no-sheet') toast('Customer Database belum tersedia; catatan tidak bisa ditulis ke sheet.');
       else if (d.sheetStatus === 'column-taken') toast('Kolom H Customer Database sudah dipakai data lain; catatan tidak bisa ditulis.');
-      else if (!d.checked) toast('Tidak ada catatan tersimpan untuk disinkronkan.');
+      else if (!d.checked) toast('Tidak ada data app yang bisa disinkronkan ke database.');
       else if (d.throttled) toast('Sinkron otomatis baru berjalan; tunggu ±30 detik lalu coba lagi.');
+      else if (!d.updated && !d.skipped) toast('Database sudah sesuai dengan data app; tidak ada yang perlu ditulis.');
       else {
         var msg = 'Database diperbarui: ' + (d.updated || 0) + ' baris.';
         if (d.skipped) msg += ' ' + d.skipped + ' marking belum cocok dengan baris database.';
@@ -3726,7 +3727,7 @@
       renderOriginChip();
       renderAll();
       setMapStatus('');
-      if (!S.infoSynced && data && data.notes && Object.keys(data.notes).length) {
+      if (!S.infoSynced) {
         S.infoSynced = true;
         syncDatabase(false);
       }
