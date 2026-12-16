@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F63_20261217_134_POD_OVERLAY -->
+<!-- CARGO_BUILD_F64_20261217_135_GAGAL_KIRIM_REDEL -->
 
 <html lang="id">
 
@@ -1838,6 +1838,8 @@
           <div class="chip" onclick="setOutFilter('KLOP', this)">Siap Kirim</div>
 
           <div class="chip" onclick="setOutFilter('QUEUED', this)">Antrean</div>
+
+          <div class="chip" id="chipOutRedel" onclick="setOutFilter('REDEL', this)">Re-Del</div>
 
         </div>
 
@@ -6144,6 +6146,54 @@
 
   </div>
 
+  <!-- MODAL GAGAL KIRIM -->
+
+  <div class="modal-backdrop" id="modalGagalKirim" onclick="if(event.target===this) closeModal('modalGagalKirim')">
+
+    <div class="modal-card">
+
+      <div class="card-title">Gagal Kirim</div>
+
+      <div id="gagalKirimInfo" style="font-size:12px; color:var(--muted); margin-bottom:10px;"></div>
+
+      <div style="margin-bottom:10px;">
+
+        <label style="display:block; margin-bottom:6px;">Kondisi barang</label>
+
+        <label style="display:flex; align-items:flex-start; gap:8px; margin-bottom:8px; cursor:pointer;">
+
+          <input type="radio" name="gagalKirimMode" value="GDG" checked style="width:18px; height:18px; margin-top:1px;">
+
+          <span><b>Turun gudang</b><br><span style="font-size:11px; color:var(--muted);">Barang kembali ke stok (dicatat IN retur otomatis).</span></span>
+
+        </label>
+
+        <label style="display:flex; align-items:flex-start; gap:8px; cursor:pointer;">
+
+          <input type="radio" name="gagalKirimMode" value="ARM" style="width:18px; height:18px; margin-top:1px;">
+
+          <span><b>Tetap di armada</b><br><span style="font-size:11px; color:var(--muted);">Barang tidak turun gudang; nanti di-Re-Del dengan tanggal baru.</span></span>
+
+        </label>
+
+      </div>
+
+      <div style="margin-bottom:10px;"><label for="gagalKirimReason">Alasan (opsional)</label><input type="text" id="gagalKirimReason" placeholder="Contoh: customer tutup / alamat penuh"></div>
+
+      <div style="font-size:11px; color:var(--muted); margin-bottom:10px;">Re-Del dilakukan dari chip <b>Re-Del</b> di tab Muat, dengan tanggal &amp; sesi baru.</div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+
+        <button type="button" class="btn btn-outline" onclick="closeModal('modalGagalKirim')">Batal</button>
+
+        <button type="button" class="btn btn-danger" id="gagalKirimSubmit" onclick="submitGagalKirim()">Tandai Gagal</button>
+
+      </div>
+
+    </div>
+
+  </div>
+
 
 <script>
 
@@ -7517,7 +7567,7 @@
 
                 <div style="font-size:11px; color:var(--muted); margin-top:2px;">
 
-                  Sesi <b>#${sesiNo}</b> • Stok <b>${q.maxStock || q.qty}</b> Koli
+                  ${q.redelOf ? '<span class="badge badge-accent" style="font-size:9px;">Re-Del</span> ' : ''}Sesi <b>#${sesiNo}</b> • Stok <b>${q.maxStock || q.qty}</b> Koli
 
                   ${q.partai ? ` • P:<b>${escapeHtml(q.partai)}</b>` : ''}
 
@@ -8650,7 +8700,7 @@
 
     return OUT_QUEUE
 
-      .filter(q => q.sinNum === cleanSin && q.mark.toUpperCase() === String(mark).toUpperCase())
+      .filter(q => !q.redelOf && q.sinNum === cleanSin && q.mark.toUpperCase() === String(mark).toUpperCase())
 
       .reduce((s, q) => s + (Number(q.qty) || 0), 0);
 
@@ -9688,7 +9738,7 @@
     const pendingPod = tracking.reduce((s, r) => s + (r.pendingPod > 0 ? r.pendingPod : 0), 0);
 
     const pendingDoRows = (APP_DATA.activities || []).filter(
-      a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0
+      a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && !isGagalRemark(a.remark)
     );
 
     const pendingDoKoli = pendingDoRows.reduce((s, a) => s + (Number(a.actualPackages) || 0), 0);
@@ -9747,7 +9797,7 @@
 
     const rows = (APP_DATA.activities || [])
 
-      .filter(a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0)
+      .filter(a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && !isGagalRemark(a.remark))
 
       .sort((a, b) => (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0));
 
@@ -9985,7 +10035,7 @@
       const q = Number(a.actualPackages) || 0;
       if (a.activity === 'OUT') {
         r.outQty += q;
-        if (!a.returnProof && q > 0) { r.podRows += 1; r.podKoli += q; }
+        if (!a.returnProof && q > 0 && !isGagalRemark(a.remark)) { r.podRows += 1; r.podKoli += q; }
       } else {
         r.inQty += q;
       }
@@ -10078,7 +10128,7 @@
       rows.forEach(a => {
         const q = Number(a.actualPackages) || 0;
         g2.total += q;
-        if (g.mode === 'OUT' && !a.returnProof && q > 0) { g2.podRows += 1; g2.podKoli += q; }
+        if (g.mode === 'OUT' && !a.returnProof && q > 0 && !isGagalRemark(a.remark)) { g2.podRows += 1; g2.podKoli += q; }
       });
       return g2;
     }).filter(Boolean);
@@ -10260,7 +10310,7 @@
       g.rows.push(a);
       const q = Number(a.actualPackages) || 0;
       g.total += q;
-      if (mode === 'OUT' && !a.returnProof && q > 0) { g.podRows += 1; g.podKoli += q; }
+      if (mode === 'OUT' && !a.returnProof && q > 0 && !isGagalRemark(a.remark)) { g.podRows += 1; g.podKoli += q; }
       g.maxRow = Math.max(g.maxRow, Number(a.rowNumber) || 0);
       g.searchParts.push(String(a.client || ''), String(a.sin || ''));
     });
@@ -10413,6 +10463,10 @@
       const isOut = a.activity === 'OUT';
       const voided = isVoidedActivity(a);
       const qty = Number(a.actualPackages) || 0;
+      const gagalMode = voided ? '' : parseGagalMode(a.remark);
+      const isGagal = Boolean(gagalMode);
+      const isRedel = !voided && isOut && parseRedelOf(a.remark) > 0;
+      const redelChild = isGagal ? getActiveRedelChild(a.rowNumber) : null;
       const tn = getActivityTn(a);
       const extras = [];
       if (tn) extras.push('TN:' + escapeHtml(tn));
@@ -10427,10 +10481,15 @@
             ${getSinColoredHtml(a.sin)}
             <span>${cargoMarkHtml(a.client)}</span>
             ${voided ? '<span class="badge badge-lebih" style="font-size:9px;">VOID</span>' : ''}
+            ${isGagal ? '<span class="badge badge-lebih" style="font-size:9px;">GAGAL · ' + gagalModeLabel(gagalMode) + '</span>' : ''}
+            ${isRedel ? '<span class="badge badge-accent" style="font-size:9px;">Re-Del</span>' : ''}
+            ${(isGagal && redelChild) ? '<span class="badge badge-klop" style="font-size:9px;">Sudah Re-Del ' + escapeHtml(cargoDateText(redelChild.date)) + '</span>' : ''}
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
             <span style="font-weight:800;">${voided ? '<s>' + qty + '</s>' : qty} koli</span>
             ${(!voided && isOut && a.returnProof) ? ('<button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px; color:#b45309; border-color:#f59e0b;" onclick="promptLost(' + (Number(a.rowNumber) || 0) + ')">Hilang' + (parseLostQty(a.remark) > 0 ? ' ' + parseLostQty(a.remark) : '') + '</button>') : ''}
+            ${(!voided && isOut && !a.returnProof && !isGagal) ? ('<button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px; color:#dc2626; border-color:#ef4444;" onclick="openGagalKirimModal(' + (Number(a.rowNumber) || 0) + ')">Gagal Kirim</button>') : ''}
+            ${(isGagal && !redelChild) ? ('<button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px;" onclick="confirmBatalGagal(' + (Number(a.rowNumber) || 0) + ')">Batal Gagal</button>') : ''}
             <button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px;" onclick="openActivityEdit(${Number(a.rowNumber) || 0})" ${voided ? 'disabled' : ''}>Edit</button>
             <button type="button" class="btn btn-outline btn-sm" style="min-height:28px; padding:3px 8px; font-size:11px;" onclick="openActivityVoid(${Number(a.rowNumber) || 0})" ${voided ? 'disabled' : ''}>Void</button>
           </div>
@@ -10513,6 +10572,79 @@
       google.script.run.withSuccessHandler(done).withFailureHandler(failed)
         .voidActivityRow(ACTIVITY_ACTION.rowNumber, reason, generateRequestId('VOID'), 'Cargo Warehouse WebApp', ACTIVITY_ACTION.expected, getAuthToken());
     }
+  }
+
+  let GAGAL_KIRIM_TARGET = null;
+
+  function openGagalKirimModal(rowNumber) {
+    const a = findActivityByRow(rowNumber);
+    if (!a) return showToast('Baris aktivitas tidak ditemukan. Muat ulang data.');
+    if (isVoidedActivity(a)) return showToast('Baris void tidak bisa ditandai gagal kirim.');
+    if (a.activity !== 'OUT') return showToast('Gagal kirim hanya untuk baris OUT.');
+    if (a.returnProof) return showToast('Baris OUT ini sudah ada bukti (POD).');
+    if (parseGagalMode(a.remark)) return showToast('Baris ini sudah ditandai gagal kirim.');
+    if (getActiveRedelChild(a.rowNumber)) return showToast('Baris ini sudah di-Re-Del.');
+    GAGAL_KIRIM_TARGET = { rowNumber: Number(a.rowNumber), expected: buildActivityExpected(a) };
+    document.getElementById('gagalKirimInfo').textContent = `${cargoDateText(a.date)} • Sesi #${extractOutSessionNum(a)} • ${getSinDisplayRincian(a.sin)} • ${a.client || 'Mark kosong'} • Qty ${Number(a.actualPackages) || 0} koli`;
+    const reasonEl = document.getElementById('gagalKirimReason');
+    if (reasonEl) reasonEl.value = '';
+    document.querySelectorAll('#modalGagalKirim input[name="gagalKirimMode"]').forEach(r => { r.checked = r.value === 'GDG'; });
+    const submit = document.getElementById('gagalKirimSubmit');
+    if (submit) { submit.disabled = false; submit.textContent = 'Tandai Gagal'; }
+    document.getElementById('modalGagalKirim').classList.add('open');
+  }
+
+  function submitGagalKirim() {
+    if (!GAGAL_KIRIM_TARGET) return;
+    const target = GAGAL_KIRIM_TARGET;
+    const submit = document.getElementById('gagalKirimSubmit');
+    if (submit && submit.disabled) return;
+    const checked = document.querySelector('#modalGagalKirim input[name="gagalKirimMode"]:checked');
+    const mode = checked && checked.value === 'ARM' ? 'ARM' : 'GDG';
+    const reasonEl = document.getElementById('gagalKirimReason');
+    const reason = String((reasonEl && reasonEl.value) || '').trim();
+    if (submit) { submit.disabled = true; submit.textContent = 'Menyimpan...'; }
+    const done = res => {
+      if (submit) { submit.disabled = false; submit.textContent = 'Tandai Gagal'; }
+      if (!res || res.success === false) {
+        showToast((res && res.message) || 'Gagal menandai gagal kirim.');
+        return;
+      }
+      closeModal('modalGagalKirim');
+      GAGAL_KIRIM_TARGET = null;
+      showToast(mode === 'GDG' ? 'Gagal kirim — barang turun gudang, stok kembali' : 'Gagal kirim — barang tetap di armada');
+      loadData();
+    };
+    const failed = err => {
+      if (submit) { submit.disabled = false; submit.textContent = 'Tandai Gagal'; }
+      showToast('Gagal: ' + (err && err.message ? err.message : err));
+    };
+    google.script.run.withSuccessHandler(done).withFailureHandler(failed)
+      .markGagalKirim(target.rowNumber, mode, reason, generateRequestId('GAGAL'), 'Cargo Warehouse WebApp', target.expected, getAuthToken());
+  }
+
+  function confirmBatalGagal(rowNumber) {
+    const a = findActivityByRow(rowNumber);
+    if (!a) return showToast('Baris aktivitas tidak ditemukan. Muat ulang data.');
+    if (!isGagalRemark(a.remark)) return showToast('Baris ini bukan gagal kirim aktif.');
+    if (getActiveRedelChild(a.rowNumber)) return showToast('Baris ini sudah di-Re-Del. Void baris Re-Del dulu.');
+    const mode = parseGagalMode(a.remark);
+    showConfirmPopup({
+      title: 'Batalkan Gagal Kirim?',
+      message: 'Tanda gagal kirim ' + (a.client || '') + ' (' + gagalModeLabel(mode) + ') dihapus.' + (mode === 'GDG' ? ' Baris retur IN-nya ikut di-void.' : ''),
+      confirmLabel: 'Ya, Batalkan',
+      danger: true,
+      onConfirm: function () {
+        google.script.run
+          .withSuccessHandler(res => {
+            if (!res || res.success === false) return showToast((res && res.message) || 'Gagal membatalkan gagal kirim.');
+            showToast('Gagal kirim dibatalkan');
+            loadData();
+          })
+          .withFailureHandler(err => showToast('Gagal: ' + (err && err.message ? err.message : err)))
+          .batalGagalKirim(Number(a.rowNumber), generateRequestId('BATALGAGAL'), 'Cargo Warehouse WebApp', buildActivityExpected(a), getAuthToken());
+      }
+    });
   }
 
   function setSesiMode(mode) {
@@ -10633,7 +10765,7 @@
       if (a.activity === 'OUT') outQty += q; else inQty += q;
     });
     const saldo = inQty - outQty;
-    const podActs = acts.filter(a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0);
+    const podActs = acts.filter(a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && !isGagalRemark(a.remark));
     const podKoli = podActs.reduce((s, a) => s + (Number(a.actualPackages) || 0), 0);
 
     const balByRow = {};
@@ -10721,7 +10853,7 @@
       const dt = String(a.date || '').slice(0, 10);
       if (a.activity === 'OUT') {
         outQty += q;
-        if (!a.returnProof && q > 0) { podRows += 1; podKoli += q; }
+        if (!a.returnProof && q > 0 && !isGagalRemark(a.remark)) { podRows += 1; podKoli += q; }
         outSessions['OUT||' + dt + '||' + extractOutSessionNum(a) + '||' + String(a.armada || '').trim()] = true;
       } else {
         inQty += q;
@@ -10787,7 +10919,7 @@
       }
       const q = Number(a.actualPackages) || 0;
       g.koli += q;
-      if (!isIn && !a.returnProof && q > 0) g.podKoli += q;
+      if (!isIn && !a.returnProof && q > 0 && !isGagalRemark(a.remark)) g.podKoli += q;
       if (!isIn) g.lost += parseLostQty(a.remark);
       g.maxRow = Math.max(g.maxRow, Number(a.rowNumber) || 0);
       const note = String(a.remark || '').trim().replace(/\s+/g, ' ');
@@ -10831,7 +10963,7 @@
       const g = ensureMarkAgg(a.client);
       if (!g) return;
       const q = Number(a.actualPackages) || 0;
-      if (a.activity === 'OUT') { g.outQty += q; if (!a.returnProof && q > 0) g.podKoli += q; }
+      if (a.activity === 'OUT') { g.outQty += q; if (!a.returnProof && q > 0 && !isGagalRemark(a.remark)) g.podKoli += q; }
       else g.inQty += q;
       const rn = Number(a.rowNumber) || 0;
       if (rn >= g.lastRow) { g.lastRow = rn; g.lastDate = String(a.date || '').slice(0, 10); }
@@ -11969,6 +12101,24 @@
 
 
 
+  function outRowReportExtra(r) {
+
+    if (!r) return '';
+
+    const remark = String(r.remark || '');
+
+    if (remark.indexOf('[VOID]') === 0) return '';
+
+    const gm = parseGagalMode(remark);
+
+    if (gm) return ' · GAGAL KIRIM (' + gagalModeLabel(gm) + ')';
+
+    if (parseRedelOf(remark) > 0) return ' · Re-Del';
+
+    return '';
+
+  }
+
   function buildMuatMobilOrDayText() {
 
     const selVal = document.getElementById('repBatchSelect').value || '';
@@ -11999,7 +12149,9 @@
 
           qty: q.qty,
 
-          manifest: 0
+          manifest: 0,
+
+          extra: q.redelOf ? ' · Re-Del' : ''
 
         };
 
@@ -12045,7 +12197,9 @@
 
           qty: r.actualPackages,
 
-          manifest: 0
+          manifest: 0,
+
+          extra: outRowReportExtra(r)
 
         };
 
@@ -12087,7 +12241,7 @@
 
         manifest: 0,
 
-        extra: ` [Sesi #${sKirim}]`
+        extra: ` [Sesi #${sKirim}]` + outRowReportExtra(r)
 
       };
 
@@ -12288,7 +12442,8 @@
           client: (md && md.client) || q.mark,
           mark: q.mark,
           qty: q.qty,
-          manifest: 0
+          manifest: 0,
+          extra: q.redel ? ' · Re-Del' : ''
         };
       });
     const armTxt = armada ? ` | Armada: ${armada}` : '';
@@ -14603,13 +14758,181 @@
 
   /* ==================== MUAT (OUTBOUND SESI PER HARI) ==================== */
 
+  function updateOutFilterChips() {
+
+    const chip = document.getElementById('chipOutRedel');
+
+    if (!chip) return;
+
+    const n = getRedelCandidates().length;
+
+    chip.textContent = n > 0 ? 'Re-Del (' + n + ')' : 'Re-Del';
+
+  }
+
+  function renderRedelCardList(container, sinFilter, search) {
+
+    let list = getRedelCandidates();
+
+    if (sinFilter) list = list.filter(a => lclKey(a.sin || '') === sinFilter);
+
+    if (search) {
+
+      list = list.filter(a => [a.client, a.sin, lclLabel(a.sin), a.date, a.remark].join(' ').toLowerCase().includes(search));
+
+    }
+
+    container.innerHTML = '';
+
+    list.forEach(a => {
+
+      const sinNum = lclKey(a.sin || '');
+
+      const mark = String(a.client || '').trim();
+
+      const col = getSinColor(sinNum);
+
+      const mode = parseGagalMode(a.remark);
+
+      const qty = Number(a.actualPackages) || 0;
+
+      const queued = OUT_QUEUE.find(q => q.redelOf && String(q.sinNum) === sinNum && String(q.mark || '').toUpperCase() === mark.toUpperCase());
+
+      const note = stripLossTag(a.remark);
+
+      const card = document.createElement('div');
+
+      card.className = 'tally-item';
+
+      card.style.borderLeft = '4px solid ' + col.hex;
+
+      card.innerHTML = `
+
+        <div class="tally-top">
+
+          <div class="tally-top-main">
+
+            <div class="mark-name mark-name-lg">
+
+              <span class="badge" style="background:${col.bg}; color:${col.hex}; border:1px solid ${col.hex}; margin-right:5px; vertical-align:middle;">${escapeHtml(a.sin || lclLabel(sinNum))}</span>
+
+              ${escapeHtml(mark)}
+
+            </div>
+
+            <div class="mark-sub">
+
+              <span class="sesi-pill">Gagal ${escapeHtml(cargoDateText(a.date))}</span>
+
+              <span class="badge badge-lebih" style="font-size:9px;">${escapeHtml(gagalModeLabel(mode))}</span>
+
+              <span>Sesi <b>#${extractOutSessionNum(a)}</b></span>
+
+              ${a.partai ? `<span>• P: <b>${escapeHtml(a.partai)}</b></span>` : ''}
+
+            </div>
+
+            ${note ? `<div style="font-size:11px; color:var(--muted); margin-top:2px;">Cat: ${escapeHtml(note)}</div>` : ''}
+
+          </div>
+
+          <div class="tally-status-badge" style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+
+            <span style="font-weight:800;">${qty} koli</span>
+
+            ${queued ? '<span class="badge badge-accent" style="font-size:9px;">Di antrean</span>' : `<button type="button" class="btn btn-primary btn-sm" style="min-height:28px; padding:3px 9px; font-size:11px;" onclick="queueRedelRow(${Number(a.rowNumber) || 0})">+ Re-Del</button>`}
+
+          </div>
+
+        </div>`;
+
+      container.appendChild(card);
+
+    });
+
+    if (container.children.length === 0) {
+
+      container.innerHTML = '<div class="card" style="text-align:center; color:var(--muted);">Tidak ada baris gagal kirim yang menunggu Re-Del.</div>';
+
+    }
+
+  }
+
+  function queueRedelRow(rowNumber) {
+
+    const a = findActivityByRow(rowNumber);
+
+    if (!a) return showToast('Baris gagal kirim tidak ditemukan. Muat ulang data.');
+
+    if (isVoidedActivity(a) || a.activity !== 'OUT' || !parseGagalMode(a.remark)) return showToast('Baris ini bukan gagal kirim aktif.');
+
+    if (getActiveRedelChild(Number(a.rowNumber))) return showToast('Baris ini sudah di-Re-Del.');
+
+    const sinNum = lclKey(a.sin || '');
+
+    const mark = String(a.client || '').trim();
+
+    if (!sinNum || !mark) return showToast('SIN/mark baris tidak lengkap.');
+
+    const dupIdx = OUT_QUEUE.findIndex(q => String(q.sinNum) === sinNum && String(q.mark || '').toUpperCase() === mark.toUpperCase());
+
+    if (dupIdx >= 0) return showToast('Mark ini sudah ada di antrean sesi ini — selesaikan/buang dulu.');
+
+    const qty = Number(a.actualPackages) || 0;
+
+    if (qty <= 0) return showToast('Qty baris gagal kirim 0.');
+
+    const meta = findAutoMetaForMark(sinNum, mark) || {};
+
+    const key = sinNum + '||' + mark;
+
+    OUT_QUEUE.push({
+
+      sinNum: sinNum,
+
+      sinCode: a.sin || lclLabel(sinNum),
+
+      mark: mark,
+
+      qty: qty,
+
+      maxStock: qty,
+
+      partai: meta.partai || a.partai || '',
+
+      tn: '',
+
+      returnProof: false,
+
+      remark: '',
+
+      redelOf: Number(a.rowNumber)
+
+    });
+
+    OUT_STEPS_MAP[key] = [{ type: 'CUSTOM', val: qty }];
+
+    closeTallyPopover(true);
+
+    persistOutQueue();
+
+    persistOutSteps();
+
+    renderOutCardList();
+
+    renderWarehouseMap();
+
+    showToast('Re-Del ' + mark + ' masuk antrean sesi ini');
+
+  }
+
   function setOutFilter(f, el) {
 
     OUT_FILTER = f;
 
     document.querySelectorAll('#outFilterChips .chip').forEach(c => c.classList.remove('active'));
 
-    el.classList.add('active');
+    if (el) el.classList.add('active');
 
     renderOutCardList();
 
@@ -14622,6 +14945,8 @@
     closeTallyPopover(true);
 
     syncOutSessionBadge();
+
+    updateOutFilterChips();
 
     const container = document.getElementById('outCardList');
 
@@ -14636,6 +14961,14 @@
     const sesiNo = getActiveOutSessionNumber();
 
 
+
+    if (OUT_FILTER === 'REDEL') {
+
+      renderRedelCardList(container, sinFilter, search);
+
+      return;
+
+    }
 
     let candidates = (APP_DATA.tracking || []).filter(t => t.balanceQty > 0);
 
@@ -15031,7 +15364,7 @@
 
     } else {
 
-      const idx = OUT_QUEUE.findIndex(q => q.sinNum === String(sinNum) && q.mark.toUpperCase() === mark.toUpperCase());
+      const idx = OUT_QUEUE.findIndex(q => !q.redelOf && q.sinNum === String(sinNum) && q.mark.toUpperCase() === mark.toUpperCase());
 
       if (idx >= 0) stepOutQueueItem(idx, actualDelta);
 
@@ -15055,7 +15388,7 @@
 
     const capped = Math.min(trk.balanceQty, Math.max(0, Number(newVal) || 0));
 
-    const idx = OUT_QUEUE.findIndex(q => q.sinNum === String(sinNum) && q.mark.toUpperCase() === mark.toUpperCase());
+    const idx = OUT_QUEUE.findIndex(q => !q.redelOf && q.sinNum === String(sinNum) && q.mark.toUpperCase() === mark.toUpperCase());
 
 
 
@@ -15149,13 +15482,23 @@
 
     const existingIdx = OUT_QUEUE.findIndex(
 
-      q => q.sinNum === entry.sinNum && q.mark.toUpperCase() === entry.mark.toUpperCase()
+      q => !q.redelOf && q.sinNum === entry.sinNum && q.mark.toUpperCase() === entry.mark.toUpperCase()
 
     );
 
     const addQ = Number(entry.qty) || 0;
 
     if (addQ === 0) return;
+
+    const redelIdx = OUT_QUEUE.findIndex(q => q.redelOf && q.sinNum === entry.sinNum && q.mark.toUpperCase() === entry.mark.toUpperCase());
+
+    if (redelIdx >= 0) {
+
+      showToast(entry.mark + ' ada di antrean sebagai Re-Del — selesaikan/buang dulu.');
+
+      return;
+
+    }
 
     const resolvedTn = entry.tn || findAutoMetaForMark(entry.sinNum, entry.mark).tn || getAutoTnForSin(entry.sinNum) || '';
 
@@ -15403,11 +15746,13 @@
 
       if (vehicleInfo) item.armada = vehicleInfo;
 
+      if (q.redelOf) item.redelOf = Number(q.redelOf);
+
       return item;
 
     });
 
-    const outSnapshot = OUT_QUEUE.map(q => ({ sinNum: q.sinNum, mark: String(q.mark || '').trim(), partai: q.partai || '', qty: Number(q.qty) || 0 }));
+    const outSnapshot = OUT_QUEUE.map(q => ({ sinNum: q.sinNum, mark: String(q.mark || '').trim(), partai: q.partai || '', qty: Number(q.qty) || 0, redel: Boolean(q.redelOf) }));
 
     const outDateVal = document.getElementById('outDate').value;
 
@@ -15570,6 +15915,8 @@
 
       if (a.activity !== 'OUT') return;
 
+      if (isGagalRemark(a.remark)) return;
+
       const podOn = (a.rowNumber in POD_PENDING) ? POD_PENDING[a.rowNumber] : Boolean(a.returnProof);
 
       if (!podOn) n += 1;
@@ -15615,6 +15962,10 @@
     const matches = allOut.filter(o => {
 
       const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
+
+      const gagalMode = isGagalRemark(o.remark) ? parseGagalMode(o.remark) : '';
+
+      if (gagalMode && POD_FILTER.mode !== 'ALL') return false;
 
       if (POD_FILTER.mode === 'OPEN' && podOn) return false;
 
@@ -15684,6 +16035,10 @@
 
       const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
 
+      const gagalMode = isGagalRemark(o.remark) ? parseGagalMode(o.remark) : '';
+
+      const redelChild = gagalMode ? getActiveRedelChild(o.rowNumber) : null;
+
       const photoCount = getPodPhotos(o.rowNumber).length;
 
       const uploading = Boolean(POD_PHOTO_UPLOADING[o.rowNumber]);
@@ -15704,13 +16059,13 @@
 
         <td>
 
-          <input type="checkbox" ${podOn ? 'checked' : ''} style="width:20px; height:20px; min-height:20px;"
-
-            onchange="onTogglePod(${o.rowNumber}, this.checked)">
+          ${gagalMode
+            ? ('<span class="badge badge-lebih" style="font-size:9px;">GAGAL · ' + gagalModeLabel(gagalMode) + '</span>' + (redelChild ? ' <span class="badge badge-accent" style="font-size:9px;">Re-Del ' + escapeHtml(fmtDateShort(redelChild.date)) + '</span>' : ' <button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="confirmBatalGagal(' + o.rowNumber + ')">Batal</button>'))
+            : ('<input type="checkbox" ' + (podOn ? 'checked' : '') + ' style="width:20px; height:20px; min-height:20px;" onchange="onTogglePod(' + o.rowNumber + ', this.checked)">' + (!podOn ? ' <button type="button" class="btn btn-outline btn-sm" style="min-height:20px; padding:1px 6px; font-size:9.5px; color:#dc2626; border-color:#ef4444;" onclick="openGagalKirimModal(' + o.rowNumber + ')">Gagal</button>' : ''))}
 
         </td>
 
-        <td>${!podOn ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang">Hilang ' + parseLostQty(o.remark) + '</span>' : '<span style="color:var(--muted);">–</span>')}</td>
+        <td>${gagalMode ? '<span style="color:var(--muted);">–</span>' : (!podOn ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang">Hilang ' + parseLostQty(o.remark) + '</span>' : '<span style="color:var(--muted);">–</span>'))}</td>
 
         <td>${uploading ? '<span style="font-size:10.5px; color:var(--muted);">Mengunggah...</span>' : (photoCount ? '<span class="badge badge-accent" style="cursor:pointer;" onclick="openPodPhotoModal(' + o.rowNumber + ')">Foto ' + photoCount + '/' + POD_PHOTO_MAX + '</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="openPodPhotoModal(' + o.rowNumber + ')">+ Foto</button>')}</td>
 
@@ -17987,6 +18342,52 @@ const KAS_PER_PAGE = 20;
     return t ? escapeHtml(t) : '<span class="badge badge-kurang">Mark kosong</span>';
   }
 
+  function parseGagalMode(remark) {
+    const m = String(remark == null ? '' : remark).match(/\[GAGAL:(GDG|ARM)\]/i);
+    return m ? m[1].toUpperCase() : '';
+  }
+
+  function parseRedelOf(remark) {
+    const m = String(remark == null ? '' : remark).match(/\[REDEL:#(\d+)\]/i);
+    return m ? (Number(m[1]) || 0) : 0;
+  }
+
+  function parseReturOf(remark) {
+    const m = String(remark == null ? '' : remark).match(/\[RETUR:#(\d+)\]/i);
+    return m ? (Number(m[1]) || 0) : 0;
+  }
+
+  function parsePenyeimbangOf(remark) {
+    const m = String(remark == null ? '' : remark).match(/\[PENYEIMBANG:#(\d+)\]/i);
+    return m ? (Number(m[1]) || 0) : 0;
+  }
+
+  function isGagalRemark(remark) {
+    const r = String(remark == null ? '' : remark);
+    return r.indexOf('[VOID]') !== 0 && parseGagalMode(r) !== '';
+  }
+
+  function gagalModeLabel(mode) {
+    return String(mode || '').toUpperCase() === 'ARM' ? 'Tetap di armada' : 'Turun gudang';
+  }
+
+  function getActiveRedelChild(rowNumber) {
+    const rn = Number(rowNumber) || 0;
+    if (!rn) return null;
+    return (APP_DATA.activities || []).find(a => !isVoidedActivity(a) && parseRedelOf(a.remark) === rn) || null;
+  }
+
+  function getRedelCandidates() {
+    const acts = APP_DATA.activities || [];
+    const childOf = {};
+    acts.forEach(a => {
+      if (isVoidedActivity(a)) return;
+      const p = parseRedelOf(a.remark);
+      if (p > 0) childOf[p] = true;
+    });
+    return acts.filter(a => a.activity === 'OUT' && !isVoidedActivity(a) && parseGagalMode(a.remark) && !childOf[Number(a.rowNumber)]).sort((a, b) => (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0));
+  }
+
   function parseLostQty(remark) {
     const m = String(remark == null ? '' : remark).match(/\[HILANG:(\d+)\]/i);
     return m ? (Number(m[1]) || 0) : 0;
@@ -18034,7 +18435,7 @@ const KAS_PER_PAGE = 20;
   }
 
   function stripLossTag(remark) {
-    return String(remark == null ? '' : remark).replace(/\s*\[HILANG(?:-IN)?:\d+\]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+    return String(remark == null ? '' : remark).replace(/\s*\[(?:HILANG(?:-IN)?:\d+|GAGAL:(?:GDG|ARM)|REDEL:#\d+|RETUR:#\d+|PENYEIMBANG:#\d+)\]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
   }
 
   function lostBadgeHtml(n) {
@@ -18044,8 +18445,18 @@ const KAS_PER_PAGE = 20;
   function remarkDisplayHtml(remark) {
     const n = parseLostQty(remark);
     const nIn = parseLostInQty(remark);
-    const t = stripLossTag(remark);
+    const raw = String(remark == null ? '' : remark);
+    const active = raw.indexOf('[VOID]') !== 0;
+    const gagal = active ? parseGagalMode(raw) : '';
+    const isRedel = active && parseRedelOf(raw) > 0;
+    const isRetur = active && parseReturOf(raw) > 0;
+    const isPb = active && parsePenyeimbangOf(raw) > 0;
+    const t = stripLossTag(raw);
     const parts = [];
+    if (gagal) parts.push('<span class="badge badge-lebih" style="font-size:9px;">GAGAL · ' + gagalModeLabel(gagal) + '</span>');
+    if (isRedel) parts.push('<span class="badge badge-accent" style="font-size:9px;">Re-Del</span>');
+    if (isRetur) parts.push('<span class="badge badge-klop" style="font-size:9px;">Retur gagal kirim</span>');
+    if (isPb) parts.push('<span class="badge badge-idle" style="font-size:9px;">Penyeimbang Re-Del</span>');
     if (t) parts.push(escapeHtml(t));
     if (n > 0) parts.push(lostBadgeHtml(n));
     if (nIn > 0) parts.push(lostBadgeHtml(nIn));
@@ -19267,9 +19678,19 @@ const KAS_PER_PAGE = 20;
       lastDateBySinMark: {},
       lastTypeBySinMark: {}
     };
+    var pbTargets = {};
+    var pbRows = {};
+    (acts || []).forEach(function (a) {
+      var pbOf = parsePenyeimbangOf(a.remark);
+      if (pbOf > 0) {
+        pbRows[a.rowNumber] = true;
+        pbTargets[pbOf] = true;
+      }
+    });
     (acts || []).forEach(function (a) {
       var sin = cargoIdxSinKey(a.sin);
       if (!sin) return;
+      if (pbRows[a.rowNumber]) return;
       var markUp = cargoIdxMark(a.client);
       var key = sin + '||' + markUp;
       var qty = Number(a.actualPackages) || 0;
@@ -19286,9 +19707,11 @@ const KAS_PER_PAGE = 20;
           var bNum = parseInt(a.batch, 10);
           if (!isNaN(bNum) && bNum > (ix.maxBatchBySin[sin] || 0)) ix.maxBatchBySin[sin] = bNum;
       } else if (activity === 'OUT') {
-        ix.outBySinMark[key] = (ix.outBySinMark[key] || 0) + qty;
-        ix.outBySin[sin] = (ix.outBySin[sin] || 0) + qty;
-        if (!a.returnProof && qty > 0) {
+        if (!pbTargets[a.rowNumber]) {
+          ix.outBySinMark[key] = (ix.outBySinMark[key] || 0) + qty;
+          ix.outBySin[sin] = (ix.outBySin[sin] || 0) + qty;
+        }
+        if (!a.returnProof && qty > 0 && !isGagalRemark(a.remark)) {
           ix.outNoPodCount += 1;
           ix.outNoPodKoli += qty;
           ix.outNoPodCountBySin[sin] = (ix.outNoPodCountBySin[sin] || 0) + 1;
@@ -19717,7 +20140,7 @@ const KAS_PER_PAGE = 20;
       }
       var q = Number(a.actualPackages) || 0;
       g.koli += q;
-      if (!isIn && !a.returnProof && q > 0) g.podKoli += q;
+      if (!isIn && !a.returnProof && q > 0 && !isGagalRemark(a.remark)) g.podKoli += q;
       if (!isIn) g.lost += parseLostQty(a.remark);
       g.maxRow = Math.max(g.maxRow, Number(a.rowNumber) || 0);
       var note = String(a.remark || '').trim().replace(/\s+/g, ' ');
@@ -20001,7 +20424,7 @@ const KAS_PER_PAGE = 20;
 
   window.openPodDetail = function () {
     var rows = (APP_DATA.activities || [])
-      .filter(function (a) { return a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0; })
+      .filter(function (a) { return a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && !isGagalRemark(a.remark); })
       .sort(function (a, b) { return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0); });
     var windowKoli = rows.reduce(function (s, a) { return s + (Number(a.actualPackages) || 0); }, 0);
     var ix = ensureCargoIndex();
@@ -20597,7 +21020,7 @@ const KAS_PER_PAGE = 20;
           var ctx = getCtx();
           if (!ctx.active) return out;
           var rows = (APP_DATA.activities || []).filter(function (a) {
-            return a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && actOk(ctx, a);
+            return a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && !isGagalRemark(a.remark) && actOk(ctx, a);
           }).sort(function (a, b) { return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0); });
           var windowKoli = rows.reduce(function (s, a) { return s + (Number(a.actualPackages) || 0); }, 0);
           var totals = podTotals(ctx);
