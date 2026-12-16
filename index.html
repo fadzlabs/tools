@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F65_20261217_136_POD_EPIC_LAPORAN -->
+<!-- CARGO_BUILD_F66_20261217_137_PETA_CARTO_CACHE -->
 
 <html lang="id">
 
@@ -2747,6 +2747,10 @@
   if (window.PetaPengiriman) return;
 
   var INDONESIA_CENTER = [-2.5, 118];
+  var CARTO_TILE_URL = 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5rf0_1_35d8e617fab468dff1130c8c';
+  var CACHE_KEY = 'CARGO_PETA_CACHE_V1';
+  var VIEW_KEY = 'CARGO_PETA_VIEW_V1';
+  var CACHE_TTL_MS = 60000;
   var STATUS_COLORS = { ready: '#16a34a', urgent: '#dc2626', none: '#9ca3af' };
   var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', none: 'Belum ditandai' };
   var STATUS_ORDER = ['ready', 'urgent', 'none'];
@@ -2807,7 +2811,8 @@
     busy: false,
     coarse: false,
     mapLocked: false,
-    relockTimer: 0
+    relockTimer: 0,
+    viewReady: false
   };
   var el = {};
 
@@ -2926,10 +2931,91 @@
   }
 
   function baseTileLayer() {
-    return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-      maxZoom: 19,
-      attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ'
+    return L.tileLayer(CARTO_TILE_URL, {
+      maxZoom: 18,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
     });
+  }
+
+  function localDayKey() {
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  function loadCache() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var rec = JSON.parse(raw);
+      if (!rec || rec.v !== 1 || !rec.data || !rec.data.destinations) return null;
+      if (rec.day !== localDayKey()) return null;
+      return rec;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function cacheFresh(rec) {
+    if (!rec || rec.day !== localDayKey() || typeof rec.at !== 'number') return false;
+    var age = Date.now() - rec.at;
+    return age >= 0 && age < CACHE_TTL_MS;
+  }
+
+  function saveCache() {
+    if (!S.data || !S.data.destinations) return;
+    try {
+      S.data.origin = S.origin || null;
+      localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, at: Date.now(), day: localDayKey(), data: S.data }));
+    } catch (e) {}
+  }
+
+  function fmtCacheTime(ts) {
+    var d = new Date(ts);
+    var h = d.getHours();
+    var m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  function setCachedStatus(rec) {
+    setMapStatus('Data tersimpan ' + fmtCacheTime(rec.at) + ' — tidak memuat ulang. Tekan Segarkan untuk memperbarui.');
+  }
+
+  function loadView() {
+    try {
+      var raw = localStorage.getItem(VIEW_KEY);
+      if (!raw) return null;
+      var v = JSON.parse(raw);
+      if (!v || typeof v.lat !== 'number' || typeof v.lng !== 'number' || typeof v.zoom !== 'number') return null;
+      if (!isFinite(v.lat) || !isFinite(v.lng) || !isFinite(v.zoom)) return null;
+      return v;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveView() {
+    if (!S.map) return;
+    try {
+      var c = S.map.getCenter();
+      if (!c || !isFinite(c.lat) || !isFinite(c.lng)) return;
+      localStorage.setItem(VIEW_KEY, JSON.stringify({ lat: c.lat, lng: c.lng, zoom: S.map.getZoom() }));
+    } catch (e) {}
+  }
+
+  function restoreView(rec) {
+    if (!S.map || S.viewReady) return;
+    S.viewReady = true;
+    S.originCentered = true;
+    S.fitOnNextRefresh = false;
+    var v = loadView();
+    if (v) {
+      var z = Math.max(1, Math.min(18, Math.round(v.zoom)));
+      S.map.setView([v.lat, v.lng], z, { animate: false });
+      return;
+    }
+    fitAll(true);
   }
 
   function coarsePointer() {
@@ -2989,6 +3075,7 @@
     S.map.on('movestart zoomstart', function () {
       if (!S.mapLocked) armMapRelock();
     });
+    S.map.on('moveend', saveView);
     S.map.on('popupopen', function (ev) {
       if (S.mapLocked) setMapLocked(false);
       var node = ev.popup && ev.popup.getElement ? ev.popup.getElement() : null;
@@ -3690,6 +3777,7 @@
           S.data.dispatches[mapKey || dest.marking] = dest.dispatch;
         }
       }
+      saveCache();
       toast(status === 'ready' ? 'Ditandai Siap.' : status === 'urgent' ? 'Ditandai Urgent.' : 'Tanda dikembalikan.');
     }).catch(function (err) {
       toast('Gagal menyimpan tanda: ' + (err && err.message ? err.message : String(err)));
@@ -3819,32 +3907,44 @@
     });
   }
 
-  function refresh() {
+  function applyData(data, fromCache) {
+    S.data = data || { destinations: [] };
+    S.origin = data && data.origin ? data.origin : null;
+    var dispMap = {};
+    Object.keys((S.data && S.data.dispatches) || {}).forEach(function (k) { dispMap[markKey(k)] = S.data.dispatches[k]; });
+    ((S.data && S.data.destinations) || []).forEach(function (d) {
+      if (!d.dispatch && dispMap[markKey(d.marking)]) d.dispatch = dispMap[markKey(d.marking)];
+    });
+    S.markInfo = markInfoMap();
+    ((S.data && S.data.destinations) || []).forEach(function (d) { applyMarkInfo(d, S.markInfo); });
+    Object.keys(S.readyCache || {}).forEach(function (k) { applyMarkInfo(S.readyCache[k], S.markInfo); });
+    updateCounter(data && data.geocodeToday, data && data.geocodeLimit);
+    if (!fromCache) clearDoneDispatches();
+    refreshVehicles();
+    renderOriginChip();
+    renderAll();
+  }
+
+  function refresh(opts) {
     if (S.loading) return;
+    var keepView = !!(opts && opts.keepView);
     S.loading = true;
     clearError();
-    setMapStatus('Memuat data tujuan...');
+    setMapStatus(S.data ? 'Memperbarui data...' : 'Memuat data tujuan...');
     api('peta_getTujuan').then(function (data) {
-      S.data = data || { destinations: [] };
-      S.origin = data && data.origin ? data.origin : null;
-      var dispMap = {};
-      Object.keys((S.data && S.data.dispatches) || {}).forEach(function (k) { dispMap[markKey(k)] = S.data.dispatches[k]; });
-      ((S.data && S.data.destinations) || []).forEach(function (d) {
-        if (!d.dispatch && dispMap[markKey(d.marking)]) d.dispatch = dispMap[markKey(d.marking)];
-      });
-      S.markInfo = markInfoMap();
-      ((S.data && S.data.destinations) || []).forEach(function (d) { applyMarkInfo(d, S.markInfo); });
-      Object.keys(S.readyCache || {}).forEach(function (k) { applyMarkInfo(S.readyCache[k], S.markInfo); });
-      updateCounter(data && data.geocodeToday, data && data.geocodeLimit);
-      clearDoneDispatches();
-      refreshVehicles();
-      renderOriginChip();
-      renderAll();
+      applyData(data, false);
+      saveCache();
       setMapStatus('');
       if (!S.infoSynced) {
         S.infoSynced = true;
         syncDatabase(false);
       }
+      if (keepView) {
+        if (!S.viewReady) restoreView(loadCache());
+        else if (!S.origin && !S.myPos) locate(false);
+        return;
+      }
+      S.viewReady = true;
       if (S.fitOnNextRefresh && S.map) {
         S.fitOnNextRefresh = false;
         S.originCentered = true;
@@ -3972,6 +4072,7 @@
         dest.address = (res && res.address) || chosenAddr || dest.address;
         dest.dbAddressEmpty = false;
       }
+      saveCache();
       var after = S.confirmAfter;
       var readyAfter = S.confirmReadyAfter;
       S.confirmAfter = null;
@@ -4105,6 +4206,7 @@
       var key = markKey(dest.marking);
       if (res && res.contacts && res.contacts.length) S.data.contacts[key] = res.contacts;
       else delete S.data.contacts[key];
+      saveCache();
       closeContacts();
       renderAll();
       toast('Kontak tersimpan.');
@@ -4129,6 +4231,7 @@
     var vehicle = info && info.vehicle ? String(info.vehicle) : '';
     if (note || vehicle) S.data.notes[key] = { note: note, vehicle: vehicle };
     else delete S.data.notes[key];
+    saveCache();
   }
 
   function noteMsg(kind, text) {
@@ -4566,6 +4669,7 @@
     }).then(function (out) {
       var readyAfter = S.addressReadyAfter;
       var contact = out ? out.contact : null;
+      saveCache();
       closeAllModals();
       renderAll();
       var failed = [];
@@ -4707,6 +4811,7 @@
     }).then(function () {
       closeQuick();
       renderAll();
+      saveCache();
       toast('Titik tersimpan — ditandai Siap.');
       setDispatch(dest, 'ready');
     }).catch(function (err) {
@@ -4818,6 +4923,7 @@
       closeOrigin();
       renderOriginChip();
       renderAll();
+      saveCache();
       if (S.map) S.map.setView([S.origin.lat, S.origin.lng], Math.max(S.map.getZoom(), 13));
       toast('Titik gudang tersimpan.');
     }).catch(function (err) {
@@ -4839,6 +4945,7 @@
       closeOrigin();
       renderOriginChip();
       renderAll();
+      saveCache();
       toast('Titik gudang dikosongkan — memakai lokasi perangkat.');
       locate(false);
     }).catch(function (err) {
@@ -5096,15 +5203,26 @@
         return;
       }
       clearError();
-      S.fitOnNextRefresh = true;
       S.infoSynced = false;
       updateCounter(S.counter, S.limit);
       ensureLeaflet().then(function () {
         initMap();
         if (S.coarse && S.map) setMapLocked(true);
         setTimeout(function () { if (S.map) S.map.invalidateSize(); }, 60);
+        var rec = loadCache();
+        if (rec && !S.data) {
+          applyData(rec.data, true);
+          restoreView(rec);
+        }
         renderOriginChip();
-        refresh();
+        if (rec && S.data && cacheFresh(rec)) {
+          if (!S.viewReady) restoreView(rec);
+          setCachedStatus(rec);
+          return;
+        }
+        if (!S.data) S.fitOnNextRefresh = true;
+        else if (!S.viewReady) restoreView(rec);
+        refresh({ keepView: !!S.data });
       }).catch(function (err) {
         showError(err && err.message ? err.message : 'Peta tidak bisa dimuat.');
       });
