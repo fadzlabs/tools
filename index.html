@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F64_20261217_135_GAGAL_KIRIM_REDEL -->
+<!-- CARGO_BUILD_F65_20261217_136_POD_EPIC_LAPORAN -->
 
 <html lang="id">
 
@@ -1236,6 +1236,73 @@
 @keyframes cargoSaveSpin { to { transform: rotate(360deg); } }
 #savePendingSpinner { width:16px; height:16px; border:2px solid rgba(255,255,255,0.4); border-top-color:#fff; border-radius:50%; animation:cargoSaveSpin 0.8s linear infinite; flex:0 0 auto; }
 
+    /* ===== Checklist POD: epic & ringan ===== */
+    .pod-modal { padding: 0; max-width: 820px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px; }
+    .pod-hero { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; background: linear-gradient(135deg, #0f172a 0%, #172554 55%, #0b3b66 100%); color: #fff; }
+    .pod-hero-left { display: flex; align-items: center; gap: 11px; min-width: 0; }
+    .pod-hero-ico { width: 36px; height: 36px; border-radius: 11px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18); display: grid; place-items: center; flex: 0 0 auto; }
+    .pod-hero-ico .ico { width: 19px; height: 19px; }
+    .pod-hero-title { font-size: 16px; font-weight: 800; letter-spacing: -0.2px; line-height: 1.2; }
+    .pod-hero-sub { font-size: 11px; color: rgba(255,255,255,0.72); margin-top: 3px; line-height: 1.35; }
+    .pod-hero-sub b { color: #fff; }
+    .pod-hero-sub .pod-stat-open { color: #fbbf24; }
+    .pod-hero-sub .pod-stat-done { color: #4ade80; }
+    .pod-hero-sub .pod-stat-gagal { color: #f87171; }
+    .pod-hero-sub .pod-stat-sep { opacity: 0.45; margin: 0 2px; }
+    .pod-close { width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; flex: 0 0 auto; display: grid; place-items: center; padding: 0; }
+    .pod-close:hover { background: rgba(255,255,255,0.2); }
+    .pod-toolbar { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px 8px; background: var(--surface); border-bottom: 1px solid var(--line); }
+    .pod-search { flex: 1 1 190px; min-width: 150px; display: flex; align-items: center; gap: 6px; padding: 0 10px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); }
+    .pod-search:focus-within { border-color: var(--accent); background: var(--surface); box-shadow: 0 0 0 3px rgba(0,122,255,0.12); }
+    .pod-search .ico { width: 15px; height: 15px; color: var(--muted); }
+    .pod-search input { flex: 1; width: auto; min-width: 0; border: none; outline: none; background: transparent; color: var(--text); font-size: 12px; min-height: 0; padding: 0; margin: 0; }
+    .pod-chips { display: flex; gap: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+    .pod-chip { border: none; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 700; padding: 5px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; line-height: 1.2; }
+    .pod-chip:hover { color: var(--text); }
+    .pod-chip.active { background: var(--primary); color: #fff; box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+    .pod-info { flex: 0 0 auto; font-size: 11px; color: var(--muted); padding: 7px 16px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+    .pod-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; background: var(--surface); }
+    .pod-table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 12.5px; }
+    .pod-table thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 8px 8px; font-size: 10px; font-weight: 800; letter-spacing: 0.05em; color: var(--muted); border-bottom: 1px solid var(--line); box-shadow: 0 1px 0 var(--line); white-space: nowrap; }
+    .pod-table tbody td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .pod-table tbody tr:last-child td { border-bottom: none; }
+    .pod-table tbody tr:hover td { background: var(--surface-2); }
+    .pod-table tbody tr.pod-row-done td { background: #fafdfb; }
+    .pod-table tbody tr.pod-row-gagal td { background: #fff7f7; }
+    .pod-table tbody tr.pod-row-gagal:hover td { background: #fef2f2; }
+    .pod-table tbody tr.pod-row-gagal td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
+    .pod-table .pod-td-date { white-space: nowrap; color: var(--muted); font-weight: 600; font-size: 12px; }
+    .pod-table .pod-sesi { display: inline-block; background: #f1f5f9; color: #334155; border-radius: 7px; padding: 2px 7px; font-weight: 800; font-size: 11.5px; }
+    .pod-table .pod-td-sin { white-space: nowrap; font-weight: 600; color: #475569; font-size: 12px; }
+    .pod-table .pod-td-mark b { font-weight: 800; color: var(--text); }
+    .pod-table .pod-td-qty { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .pod-table .pod-td-pod { min-width: 150px; }
+    .pod-table .pod-td-hilang, .pod-table .pod-td-foto { white-space: nowrap; }
+    .pod-dash { color: #cbd5e1; font-weight: 700; }
+    .pod-cell { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .pod-check { position: relative; display: inline-flex; align-items: center; cursor: pointer; flex: 0 0 auto; }
+    .pod-check input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
+    .pod-check span { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
+    .pod-check span::after { content: ''; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) scale(0); margin-top: -2px; transition: transform 0.15s ease; }
+    .pod-check input:checked + span { background: var(--ok); border-color: var(--ok); box-shadow: 0 2px 6px rgba(22,163,74,0.35); }
+    .pod-check input:checked + span::after { transform: rotate(45deg) scale(1); }
+    .pod-check:hover span { border-color: var(--ok); }
+    .pod-check input:focus-visible + span { box-shadow: 0 0 0 3px rgba(0,122,255,0.25); }
+    .pod-ghost { display: inline-flex; align-items: center; gap: 3px; border: none; background: transparent; color: #94a3b8; font-size: 10px; font-weight: 700; min-height: 24px; padding: 3px 7px; border-radius: 7px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease; }
+    .pod-ghost .ico { width: 12px; height: 12px; }
+    .pod-ghost:hover { background: #fef2f2; color: #dc2626; }
+    .pod-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: 0.01em; white-space: nowrap; line-height: 1.5; }
+    .pod-tag-gagal { background: #fee2e2; color: #b91c1c; }
+    .pod-tag-redel { background: #e0f2fe; color: #0369a1; }
+    .pod-tag-hilang { background: #fee2e2; color: #991b1b; }
+    .pod-tag-foto { border: none; background: #e0f2fe; color: #0369a1; cursor: pointer; }
+    .pod-tag-foto:hover { background: #bae6fd; }
+    .pod-photo-add { display: inline-flex; align-items: center; min-height: 24px; border: 1px dashed #cbd5e1; background: transparent; color: #94a3b8; font-size: 10px; font-weight: 700; padding: 3px 9px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: all 0.12s ease; }
+    .pod-photo-add:hover { border-color: var(--accent); color: var(--accent); background: #eff6ff; }
+    .pod-uploading { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    @media (hover: hover) { .pod-row:not(:hover) .pod-photo-add { opacity: 0.55; } .pod-row:not(:hover) .pod-ghost { opacity: 0.55; } }
+    @media (max-width: 560px) { .pod-hero { padding: 12px; } .pod-toolbar { padding: 8px 10px; } .pod-info { padding: 6px 12px; } .pod-chips { width: 100%; } .pod-chip { flex: 1; padding: 6px 8px; } }
+
 </style>
 
 </head>
@@ -1849,39 +1916,61 @@
 
       <div class="modal-backdrop" id="muatPodCard" onclick="if(event.target===this) toggleMuatPodSection(false)">
 
-        <div class="modal-card" style="max-width:760px; max-height:88vh; display:flex; flex-direction:column; overflow:hidden;">
+        <div class="modal-card pod-modal">
 
-          <div class="card-title" style="flex:0 0 auto;">
+          <div class="pod-hero">
 
-            <span>Checklist POD</span>
+            <div class="pod-hero-left">
 
-            <button type="button" class="btn btn-outline btn-sm" onclick="toggleMuatPodSection(false)">Tutup</button>
+              <div class="pod-hero-ico">
+
+                <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+
+              </div>
+
+              <div>
+
+                <div class="pod-hero-title">Checklist POD</div>
+
+                <div class="pod-hero-sub" id="podStats">Memuat data...</div>
+
+              </div>
+
+            </div>
+
+            <button type="button" class="pod-close" onclick="toggleMuatPodSection(false)" aria-label="Tutup">✕</button>
 
           </div>
 
-          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px; flex:0 0 auto;">
+          <div class="pod-toolbar">
 
-            <input id="podSearch" type="search" placeholder="Cari Mark / SIN / sesi / tanggal..." autocomplete="off" oninput="renderPodTable()" style="flex:1 1 180px; min-width:150px; min-height:32px; font-size:12px; padding:5px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--text);">
+            <div class="pod-search">
 
-            <div class="chips" style="margin-bottom:0;">
+              <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
 
-              <div class="chip active" data-pod-filter="ALL" onclick="setPodFilter('ALL', this)">Semua</div>
+              <input id="podSearch" type="search" placeholder="Cari Mark / SIN / sesi / tanggal..." autocomplete="off" oninput="renderPodTable()">
 
-              <div class="chip" data-pod-filter="OPEN" onclick="setPodFilter('OPEN', this)">Belum POD</div>
+            </div>
 
-              <div class="chip" data-pod-filter="DONE" onclick="setPodFilter('DONE', this)">Sudah POD</div>
+            <div class="pod-chips">
+
+              <button type="button" class="pod-chip active" data-pod-filter="ALL" onclick="setPodFilter('ALL', this)">Semua</button>
+
+              <button type="button" class="pod-chip" data-pod-filter="OPEN" onclick="setPodFilter('OPEN', this)">Belum POD</button>
+
+              <button type="button" class="pod-chip" data-pod-filter="DONE" onclick="setPodFilter('DONE', this)">Sudah POD</button>
 
             </div>
 
           </div>
 
-          <div id="podInfo" style="font-size:11px; color:var(--muted); margin-bottom:6px; flex:0 0 auto;"></div>
+          <div id="podInfo" class="pod-info"></div>
 
-          <div style="flex:1 1 auto; min-height:0; overflow:auto;">
+          <div class="pod-scroll">
 
-            <table>
+            <table class="pod-table">
 
-              <thead style="position:sticky; top:0; z-index:1; background:var(--surface);"><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th>Qty</th><th>POD</th><th>Hilang</th><th>Foto</th></tr></thead>
+              <thead><tr><th>Tgl</th><th>Sesi</th><th>SIN</th><th>Mark</th><th style="text-align:right;">Qty</th><th>POD</th><th>Hilang</th><th>Foto</th></tr></thead>
 
               <tbody id="podTableBody"></tbody>
 
@@ -11795,6 +11884,8 @@
 
     let grandTotal = 0;
 
+    let excludedTotal = 0;
+
     const reportKind = (modeLabel === 'Bongkar' || modeLabel === 'IN') ? 'BONGKAR' : 'OUT';
 
 
@@ -11841,9 +11932,17 @@
 
       groups[gKey].items.push(`• ${e.mark} ${qtyText}${klopSign}${extraSuffix}`);
 
-      groups[gKey].subtotal += q;
+      if (e.noTotal) {
 
-      grandTotal += q;
+        excludedTotal += q;
+
+      } else {
+
+        groups[gKey].subtotal += q;
+
+        grandTotal += q;
+
+      }
 
     });
 
@@ -11869,6 +11968,12 @@
 
     lines.push(`Total ${modeLabel}: ${grandTotal} Koli`);
 
+    if (excludedTotal > 0) {
+
+      lines.push('Gagal Kirim: ' + excludedTotal + ' Koli (tidak dihitung)');
+
+    }
+
     if (reportKind === 'OUT') {
 
       let totalCbm = 0;
@@ -11878,6 +11983,8 @@
       let dimMissing = 0;
 
       entries.forEach(e => {
+
+        if (e.noTotal) return;
 
         const qty = Number(e.qty) || 0;
 
@@ -12003,7 +12110,7 @@
 
     const rows = (APP_DATA.activities || []).filter(
 
-      a => lclKey(a.sin) === primarySin && a.activity === 'IN' && (a.date || '-') === dt && String(a.batch || '1') === String(bNum)
+      a => lclKey(a.sin) === primarySin && a.activity === 'IN' && (a.date || '-') === dt && String(a.batch || '1') === String(bNum) && parsePenyeimbangOf(a.remark) === 0
 
     );
 
@@ -12033,7 +12140,9 @@
 
         manifest: man,
 
-        isKlop: man > 0 && Number(r.actualPackages) === man
+        isKlop: man > 0 && Number(r.actualPackages) === man,
+
+        extra: inRowReportExtra(r)
 
       };
 
@@ -12101,6 +12210,22 @@
 
 
 
+  function inRowReportExtra(r) {
+
+    if (!r) return '';
+
+    const remark = String(r.remark || '');
+
+    if (remark.indexOf('[VOID]') === 0) return '';
+
+    if (parseReturOf(remark) > 0) return ' · Retur gagal kirim';
+
+    return '';
+
+  }
+
+
+
   function outRowReportExtra(r) {
 
     if (!r) return '';
@@ -12111,7 +12236,13 @@
 
     const gm = parseGagalMode(remark);
 
-    if (gm) return ' · GAGAL KIRIM (' + gagalModeLabel(gm) + ')';
+    if (gm) {
+
+      const child = getActiveRedelChild(r.rowNumber);
+
+      return ' · GAGAL KIRIM (' + gagalModeLabel(gm) + ')' + (child ? ' → Re-Del ' + fmtDateShort(child.date) : '');
+
+    }
 
     if (parseRedelOf(remark) > 0) return ' · Re-Del';
 
@@ -12199,7 +12330,9 @@
 
           manifest: 0,
 
-          extra: outRowReportExtra(r)
+          extra: outRowReportExtra(r),
+
+          noTotal: isGagalRemark(r.remark)
 
         };
 
@@ -12241,7 +12374,9 @@
 
         manifest: 0,
 
-        extra: ` [Sesi #${sKirim}]` + outRowReportExtra(r)
+        extra: ` [Sesi #${sKirim}]` + outRowReportExtra(r),
+
+        noTotal: isGagalRemark(r.remark)
 
       };
 
@@ -15959,6 +16094,34 @@
 
     const allOut = (APP_DATA.activities || []).filter(a => a.activity === 'OUT').slice().reverse();
 
+    let cntOpen = 0;
+
+    let cntDone = 0;
+
+    let cntGagal = 0;
+
+    allOut.forEach(o => {
+
+      const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
+
+      if (isGagalRemark(o.remark)) { cntGagal += 1; return; }
+
+      if (podOn) cntDone += 1; else cntOpen += 1;
+
+    });
+
+    const podStats = document.getElementById('podStats');
+
+    if (podStats) {
+
+      podStats.innerHTML = allOut.length
+
+        ? ('<b>' + allOut.length + '</b> baris OUT <span class="pod-stat-sep">•</span> <b class="pod-stat-open">' + cntOpen + '</b> belum POD <span class="pod-stat-sep">•</span> <b class="pod-stat-done">' + cntDone + '</b> sudah POD' + (cntGagal ? ' <span class="pod-stat-sep">•</span> <b class="pod-stat-gagal">' + cntGagal + '</b> gagal kirim' : ''))
+
+        : 'Belum ada data OUT.';
+
+    }
+
     const matches = allOut.filter(o => {
 
       const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
@@ -16043,31 +16206,49 @@
 
       const uploading = Boolean(POD_PHOTO_UPLOADING[o.rowNumber]);
 
+      const lostQty = parseLostQty(o.remark);
+
+      const rowCls = gagalMode ? 'pod-row pod-row-gagal' : ('pod-row' + (podOn ? ' pod-row-done' : ''));
+
+      const gagalBtn = '<button type="button" class="pod-ghost pod-ghost-danger" title="Tandai gagal kirim" onclick="openGagalKirimModal(' + o.rowNumber + ')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>Gagal</button>';
+
+      const podCell = gagalMode
+
+        ? ('<div class="pod-cell"><span class="pod-tag pod-tag-gagal">Gagal · ' + gagalModeLabel(gagalMode) + '</span>' + (redelChild ? '<span class="pod-tag pod-tag-redel">Re-Del ' + escapeHtml(fmtDateShort(redelChild.date)) + '</span>' : '<button type="button" class="pod-ghost pod-ghost-danger" title="Batalkan gagal kirim" onclick="confirmBatalGagal(' + o.rowNumber + ')">Batal</button>') + '</div>')
+
+        : ('<div class="pod-cell"><label class="pod-check" title="Tandai sudah POD"><input type="checkbox" ' + (podOn ? 'checked ' : '') + 'onchange="onTogglePod(' + o.rowNumber + ', this.checked)"><span></span></label>' + (!podOn ? gagalBtn : '') + '</div>');
+
+      const hilangCell = (!gagalMode && podOn && lostQty > 0) ? ('<span class="pod-tag pod-tag-hilang">Hilang ' + lostQty + '</span>') : '<span class="pod-dash">–</span>';
+
+      const fotoCell = uploading
+
+        ? '<span class="pod-uploading">Mengunggah...</span>'
+
+        : (photoCount
+
+          ? '<button type="button" class="pod-tag pod-tag-foto" title="Lihat foto POD" onclick="openPodPhotoModal(' + o.rowNumber + ')">Foto ' + photoCount + '/' + POD_PHOTO_MAX + '</button>'
+
+          : '<button type="button" class="pod-photo-add" title="Tambah foto POD" onclick="openPodPhotoModal(' + o.rowNumber + ')">+ Foto</button>');
+
       return `
 
-      <tr>
+      <tr class="${rowCls}">
 
-        <td>${escapeHtml(fmtDateShort(o.date))}</td>
+        <td class="pod-td-date">${escapeHtml(fmtDateShort(o.date))}</td>
 
-        <td><b>#${extractOutSessionNum(o)}</b></td>
+        <td><span class="pod-sesi">#${extractOutSessionNum(o)}</span></td>
 
-        <td>${lclLabel(o.sin)}</td>
+        <td class="pod-td-sin">${lclLabel(o.sin)}</td>
 
-        <td><b>${escapeHtml(o.client)}</b></td>
+        <td class="pod-td-mark"><b>${escapeHtml(o.client)}</b></td>
 
-        <td>${escapeHtml(o.actualPackages)}</td>
+        <td class="pod-td-qty"><b>${escapeHtml(o.actualPackages)}</b></td>
 
-        <td>
+        <td class="pod-td-pod">${podCell}</td>
 
-          ${gagalMode
-            ? ('<span class="badge badge-lebih" style="font-size:9px;">GAGAL · ' + gagalModeLabel(gagalMode) + '</span>' + (redelChild ? ' <span class="badge badge-accent" style="font-size:9px;">Re-Del ' + escapeHtml(fmtDateShort(redelChild.date)) + '</span>' : ' <button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="confirmBatalGagal(' + o.rowNumber + ')">Batal</button>'))
-            : ('<input type="checkbox" ' + (podOn ? 'checked' : '') + ' style="width:20px; height:20px; min-height:20px;" onchange="onTogglePod(' + o.rowNumber + ', this.checked)">' + (!podOn ? ' <button type="button" class="btn btn-outline btn-sm" style="min-height:20px; padding:1px 6px; font-size:9.5px; color:#dc2626; border-color:#ef4444;" onclick="openGagalKirimModal(' + o.rowNumber + ')">Gagal</button>' : ''))}
+        <td class="pod-td-hilang">${hilangCell}</td>
 
-        </td>
-
-        <td>${gagalMode ? '<span style="color:var(--muted);">–</span>' : (!podOn ? '<span style="color:var(--muted);">–</span>' : (parseLostQty(o.remark) > 0 ? '<span class="badge badge-done-hilang">Hilang ' + parseLostQty(o.remark) + '</span>' : '<span style="color:var(--muted);">–</span>'))}</td>
-
-        <td>${uploading ? '<span style="font-size:10.5px; color:var(--muted);">Mengunggah...</span>' : (photoCount ? '<span class="badge badge-accent" style="cursor:pointer;" onclick="openPodPhotoModal(' + o.rowNumber + ')">Foto ' + photoCount + '/' + POD_PHOTO_MAX + '</span>' : '<button type="button" class="btn btn-outline btn-sm" style="min-height:24px; padding:1px 7px; font-size:10.5px;" onclick="openPodPhotoModal(' + o.rowNumber + ')">+ Foto</button>')}</td>
+        <td class="pod-td-foto">${fotoCell}</td>
 
       </tr>
 
