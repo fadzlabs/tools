@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F61_20261216_132_SYNC_BUAT_BARIS -->
+<!-- CARGO_BUILD_F62_20261217_133_POD_SEARCH_FILTER -->
 
 <html lang="id">
 
@@ -1854,6 +1854,24 @@
           <button type="button" class="btn btn-outline btn-sm" onclick="toggleMuatPodSection(false)">Tutup</button>
 
         </div>
+
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+
+          <input id="podSearch" type="search" placeholder="Cari Mark / SIN / sesi / tanggal..." autocomplete="off" oninput="renderPodTable()" style="flex:1 1 180px; min-width:150px; min-height:32px; font-size:12px; padding:5px 8px; border-radius:8px; border:1px solid var(--line); background:var(--surface); color:var(--text);">
+
+          <div class="chips" style="margin-bottom:0;">
+
+            <div class="chip active" data-pod-filter="ALL" onclick="setPodFilter('ALL', this)">Semua</div>
+
+            <div class="chip" data-pod-filter="OPEN" onclick="setPodFilter('OPEN', this)">Belum POD</div>
+
+            <div class="chip" data-pod-filter="DONE" onclick="setPodFilter('DONE', this)">Sudah POD</div>
+
+          </div>
+
+        </div>
+
+        <div id="podInfo" style="font-size:11px; color:var(--muted); margin-bottom:6px;"></div>
 
         <div style="overflow-x:auto;">
 
@@ -15514,11 +15532,111 @@
 
 
 
+  let POD_FILTER = { mode: 'ALL', showAll: false };
+
+  function setPodFilter(mode, el) {
+
+    POD_FILTER.mode = mode;
+
+    POD_FILTER.showAll = false;
+
+    const chips = document.querySelectorAll('#muatPodCard [data-pod-filter]');
+
+    chips.forEach(c => c.classList.toggle('active', c === el));
+
+    renderPodTable();
+
+  }
+
+  function setPodShowAll() {
+
+    POD_FILTER.showAll = true;
+
+    renderPodTable();
+
+  }
+
   function renderPodTable() {
 
     const tbody = document.getElementById('podTableBody');
 
-    const outs = (APP_DATA.activities || []).filter(a => a.activity === 'OUT').slice().reverse().slice(0, 25);
+    if (!tbody) return;
+
+    const rawInput = document.getElementById('podSearch');
+
+    const q = String(rawInput ? rawInput.value : '').trim().toLowerCase();
+
+    const qKey = q.replace(/[^a-z0-9]+/g, '');
+
+    const allOut = (APP_DATA.activities || []).filter(a => a.activity === 'OUT').slice().reverse();
+
+    const matches = allOut.filter(o => {
+
+      const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
+
+      if (POD_FILTER.mode === 'OPEN' && podOn) return false;
+
+      if (POD_FILTER.mode === 'DONE' && !podOn) return false;
+
+      if (!q) return true;
+
+      const hay = [o.client, o.sin, lclLabel(o.sin), '#' + extractOutSessionNum(o), o.date, fmtDateShort(o.date), o.remark].map(v => String(v == null ? '' : v)).join(' ').toLowerCase();
+
+      if (hay.indexOf(q) > -1) return true;
+
+      if (qKey.length < 2) return false;
+
+      const hayKey = [o.client, o.sin, lclLabel(o.sin), o.remark].map(v => String(v == null ? '' : v)).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+      return hayKey.indexOf(qKey) > -1;
+
+    });
+
+    const hasFilter = Boolean(q) || POD_FILTER.mode !== 'ALL';
+
+    const outs = hasFilter ? matches.slice(0, 100) : (POD_FILTER.showAll ? matches : matches.slice(0, 25));
+
+    const podInfo = document.getElementById('podInfo');
+
+    if (podInfo) {
+
+      if (!allOut.length) podInfo.textContent = 'Belum ada data OUT.';
+
+      else if (!matches.length) podInfo.textContent = 'Tidak ada baris yang cocok dengan pencarian/filter.';
+
+      else {
+
+        let txt = 'Menampilkan ' + outs.length + ' dari ' + matches.length + ' baris';
+
+        if (matches.length !== allOut.length) txt += ' (total ' + allOut.length + ' data OUT)';
+
+        txt += '.';
+
+        if (hasFilter && matches.length > outs.length) txt += ' Persempit pencarian untuk melihat sisanya.';
+
+        podInfo.textContent = txt;
+
+        if (!hasFilter && !POD_FILTER.showAll && allOut.length > outs.length) {
+
+          podInfo.appendChild(document.createTextNode(' '));
+
+          const link = document.createElement('a');
+
+          link.href = '#';
+
+          link.style.cssText = 'color:var(--accent,#007aff);font-weight:700;';
+
+          link.textContent = 'Tampilkan semua';
+
+          link.onclick = function (ev) { ev.preventDefault(); setPodShowAll(); };
+
+          podInfo.appendChild(link);
+
+        }
+
+      }
+
+    }
 
     tbody.innerHTML = outs.map(o => {
 
