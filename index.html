@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F58_20261214_129_PETA_UPDATE_DB_BUTTON -->
+<!-- CARGO_BUILD_F59_20261215_130_POD_FOTO_GALERI_MULTI_AREA_PETA -->
 
 <html lang="id">
 
@@ -2492,7 +2492,7 @@
           <label>Kelurahan<input id="peta-f-village" autocomplete="off"></label>
           <label>Kecamatan<input id="peta-f-district" autocomplete="off"></label>
           <label>Kota/Kabupaten<input id="peta-f-city" autocomplete="off"></label>
-          <label>Provinsi<input id="peta-f-province" autocomplete="off"></label>
+          <label>Provinsi<input id="peta-f-province" autocomplete="off" placeholder="Banten / DKI Jakarta / Jawa Barat"></label>
           <label>Kode pos<input id="peta-f-postal" autocomplete="off" inputmode="numeric"></label>
           <label>Patokan / nama gedung<input id="peta-f-landmark" autocomplete="off"></label>
         </div>
@@ -5595,7 +5595,7 @@
 
       <input type="file" id="podPhotoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="onPodPhotoPicked(this)">
 
-      <input type="file" id="podPhotoGalleryInput" accept="image/*" style="display:none;" onchange="onPodPhotoPicked(this)">
+      <input type="file" id="podPhotoGalleryInput" accept="image/*" multiple style="display:none;" onchange="onPodPhotoPicked(this)">
 
     </div>
 
@@ -15684,7 +15684,7 @@
 
     let e = POD_PHOTOS[rowNum];
 
-    if (!e) return [];
+    if (!e) e = POD_PHOTOS[rowNum] = { photos: [] };
 
     if (!Array.isArray(e.photos)) {
 
@@ -17278,7 +17278,7 @@
 
   }
 
-  function submitPodPhotoDataUrl(rowNum, dataUrl) {
+  function submitPodPhotoDataUrl(rowNum, dataUrl, done) {
 
     POD_PHOTO_UPLOADING[rowNum] = (POD_PHOTO_UPLOADING[rowNum] || 0) + 1;
 
@@ -17302,6 +17302,8 @@
 
         showToast('Foto POD tersimpan (' + getPodPhotos(rowNum).length + '/' + POD_PHOTO_MAX + ')');
 
+        if (done) done();
+
       })
 
       .withFailureHandler(err => {
@@ -17316,6 +17318,8 @@
 
         showToast('Gagal unggah foto: ' + podPhotoErrMsg(err));
 
+        if (done) done();
+
       })
 
       .uploadPodPhoto({ rowNumber: rowNum, dataUrl: dataUrl, requestId: generateRequestId('PODFOTO'), device: 'WebApp' }, getAuthToken());
@@ -17326,27 +17330,53 @@
 
   function onPodPhotoPicked(input) {
 
-    const file = input && input.files && input.files[0];
+    const files = input && input.files ? Array.prototype.slice.call(input.files) : [];
 
     const rowNum = POD_PHOTO_ROW;
 
     if (input) input.value = '';
 
-    if (!file || !rowNum) return;
+    if (!files.length || !rowNum) return;
 
-    if (!/^image\//.test(file.type || '')) return showToast('File harus berupa foto.');
+    let selected = files.filter(f => /^image\//.test(f.type || ''));
 
-    if (getPodPhotos(rowNum).length + (POD_PHOTO_UPLOADING[rowNum] || 0) >= POD_PHOTO_MAX) return showToast('Maksimal ' + POD_PHOTO_MAX + ' foto per baris.');
+    if (!selected.length) return showToast('File harus berupa foto.');
 
-    showToast('Menyiapkan foto...');
+    const remaining = POD_PHOTO_MAX - getPodPhotos(rowNum).length - (POD_PHOTO_UPLOADING[rowNum] || 0);
 
-    compressPodPhoto(file, function (dataUrl) {
+    if (remaining <= 0) return showToast('Maksimal ' + POD_PHOTO_MAX + ' foto per baris.');
 
-      if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) return showToast('Gagal membaca foto.');
+    if (selected.length > remaining) {
 
-      submitPodPhotoDataUrl(rowNum, dataUrl);
+      selected = selected.slice(0, remaining);
 
-    });
+      showToast('Hanya ' + remaining + ' foto ditambahkan (maks ' + POD_PHOTO_MAX + ').');
+
+    } else {
+
+      showToast('Menyiapkan ' + selected.length + ' foto...');
+
+    }
+
+    selected.reduce(function (p, file) {
+
+      return p.then(function () {
+
+        return new Promise(function (resolve) {
+
+          compressPodPhoto(file, function (dataUrl) {
+
+            if (!dataUrl || dataUrl.indexOf('data:image/') !== 0) { showToast('Gagal membaca foto.'); resolve(); return; }
+
+            submitPodPhotoDataUrl(rowNum, dataUrl, resolve);
+
+          });
+
+        });
+
+      });
+
+    }, Promise.resolve());
 
   }
 
