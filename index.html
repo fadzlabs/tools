@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F68_20261219_139_POD_OPTIMISTIC_RETRY -->
+<!-- CARGO_BUILD_F70_20261219_141_POD_DONE_HIJAU -->
 
 <html lang="id">
 
@@ -1246,7 +1246,7 @@
     .pod-hero-sub { font-size: 11px; color: rgba(255,255,255,0.72); margin-top: 3px; line-height: 1.35; }
     .pod-hero-sub b { color: #fff; }
     .pod-hero-sub .pod-stat-open { color: #fbbf24; }
-    .pod-hero-sub .pod-stat-done { color: #f87171; }
+    .pod-hero-sub .pod-stat-done { color: #4ade80; }
     .pod-hero-sub .pod-stat-gagal { color: #f87171; }
     .pod-hero-sub .pod-stat-sep { opacity: 0.45; margin: 0 2px; }
     .pod-close { width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; flex: 0 0 auto; display: grid; place-items: center; padding: 0; }
@@ -1268,7 +1268,7 @@
     .pod-table tbody tr:last-child td { border-bottom: none; }
     .pod-table tbody tr:hover td { background: var(--surface-2); }
     .pod-table tbody tr.pod-row-pending td { background: #f8fafc; }
-    .pod-table tbody tr.pod-row-done td { background: #fff1f2; }
+    .pod-table tbody tr.pod-row-done td { background: #fafdfb; }
     .pod-table tbody tr.pod-row-gagal td { background: #fff7f7; }
     .pod-table tbody tr.pod-row-gagal:hover td { background: #fef2f2; }
     .pod-table tbody tr.pod-row-gagal td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
@@ -1285,9 +1285,9 @@
     .pod-check input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
     .pod-check span { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
     .pod-check span::after { content: ''; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) scale(0); margin-top: -2px; transition: transform 0.15s ease; }
-    .pod-check input:checked + span { background: #dc2626; border-color: #dc2626; box-shadow: 0 2px 6px rgba(220,38,38,0.35); }
+    .pod-check input:checked + span { background: var(--ok); border-color: var(--ok); box-shadow: 0 2px 6px rgba(22,163,74,0.35); }
     .pod-check input:checked + span::after { transform: rotate(45deg) scale(1); }
-    .pod-check:hover span { border-color: #dc2626; }
+    .pod-check:hover span { border-color: var(--ok); }
     .pod-check.pod-check-saving { cursor: default; }
     .pod-row-pending .pod-check:hover span { border-color: #94a3b8; }
     .pod-row-pending .pod-check input + span { background: #f1f5f9; border-color: #94a3b8; box-shadow: none; }
@@ -18855,6 +18855,23 @@ const KAS_PER_PAGE = 20;
     return r.indexOf('[VOID]') !== 0 && parseGagalMode(r) !== '';
   }
 
+  function isReturRowRemark(remark) {
+    return parseReturOf(remark) > 0;
+  }
+
+  function isPenyeimbangRowRemark(remark) {
+    return parsePenyeimbangOf(remark) > 0;
+  }
+
+  function isNeutralHistoryRow(a) {
+    if (!a) return false;
+    const act = String(a.activity || '').toUpperCase();
+    const remark = String(a.remark == null ? '' : a.remark);
+    if (act === 'OUT') return isGagalRemark(remark);
+    if (act === 'IN') return isReturRowRemark(remark) || isPenyeimbangRowRemark(remark);
+    return false;
+  }
+
   function gagalModeLabel(mode) {
     return String(mode || '').toUpperCase() === 'ARM' ? 'Tetap di armada' : 'Turun gudang';
   }
@@ -20208,7 +20225,7 @@ const KAS_PER_PAGE = 20;
     (acts || []).forEach(function (a) {
       var sin = cargoIdxSinKey(a.sin);
       if (!sin) return;
-      if (pbRows[a.rowNumber]) return;
+      if (pbRows[a.rowNumber] || isReturRowRemark(a.remark)) return;
       var markUp = cargoIdxMark(a.client);
       var key = sin + '||' + markUp;
       var qty = Number(a.actualPackages) || 0;
@@ -20225,7 +20242,7 @@ const KAS_PER_PAGE = 20;
           var bNum = parseInt(a.batch, 10);
           if (!isNaN(bNum) && bNum > (ix.maxBatchBySin[sin] || 0)) ix.maxBatchBySin[sin] = bNum;
       } else if (activity === 'OUT') {
-        if (!pbTargets[a.rowNumber]) {
+        if (!isGagalRemark(a.remark)) {
           ix.outBySinMark[key] = (ix.outBySinMark[key] || 0) + qty;
           ix.outBySin[sin] = (ix.outBySin[sin] || 0) + qty;
         }
@@ -20245,12 +20262,14 @@ const KAS_PER_PAGE = 20;
           if (markUp) ix.lostQtyBySinMark[key] = (ix.lostQtyBySinMark[key] || 0) + lostQty;
         }
       }
-      var lastType = activity === 'OUT' ? 'OUT' : 'IN';
-      ix.lastDateBySin[sin] = String(a.date || '');
-      ix.lastTypeBySin[sin] = lastType;
-      if (markUp) {
-        ix.lastDateBySinMark[key] = String(a.date || '');
-        ix.lastTypeBySinMark[key] = lastType;
+      if (!(activity === 'OUT' && isGagalRemark(a.remark))) {
+        var lastType = activity === 'OUT' ? 'OUT' : 'IN';
+        ix.lastDateBySin[sin] = String(a.date || '');
+        ix.lastTypeBySin[sin] = lastType;
+        if (markUp) {
+          ix.lastDateBySinMark[key] = String(a.date || '');
+          ix.lastTypeBySinMark[key] = lastType;
+        }
       }
       var tn = cargoIdxTn(a);
       if (tn) {
@@ -20489,6 +20508,7 @@ const KAS_PER_PAGE = 20;
         if (clientFilter && !allowedMarks[cargoIdxMark(a.client)]) return;
         if (a.activity !== 'IN') return;
         if (isLostInClaimRemark(a.remark)) return;
+        if (isReturRowRemark(a.remark) || isPenyeimbangRowRemark(a.remark)) return;
         windowIn += Number(a.actualPackages) || 0;
         inSessions['IN||' + String(a.date || '').slice(0, 10) + '||' + (a.batch || '1') + '||' + getActivityTn(a)] = true;
       });
@@ -20551,6 +20571,7 @@ const KAS_PER_PAGE = 20;
     var allowedMarks = new Set(masterRows.map(function (m) { return String(m.mark || '').toUpperCase(); }));
     var keySin = cargoIdxSinKey(sinNum);
     var acts = (APP_DATA.activities || []).filter(function (a) { return cargoIdxSinKey(a.sin) === keySin && (!cf || allowedMarks.has(String(a.client || '').toUpperCase())) && !isLostInClaimRemark(a.remark); });
+    var histActs = acts.filter(function (a) { return !isNeutralHistoryRow(a); });
     var marks = {};
     acts.forEach(function (a) { if (a.client) marks[String(a.client).trim()] = true; });
     masterRows.forEach(function (m) { if (m.mark) marks[String(m.mark).trim()] = true; });
@@ -20589,7 +20610,7 @@ const KAS_PER_PAGE = 20;
     var saldo = inQty - outQty;
 
     var inSessions = {}, outSessions = {};
-    acts.forEach(function (a) {
+    histActs.forEach(function (a) {
       var q = Number(a.actualPackages) || 0;
       var dt = String(a.date || '').slice(0, 10);
       if (a.activity === 'OUT') {
@@ -20598,8 +20619,8 @@ const KAS_PER_PAGE = 20;
         inSessions['IN||' + dt + '||' + (a.batch || '1') + '||' + getActivityTn(a)] = true;
       }
     });
-    var windowIn = acts.reduce(function (s, a) { return s + (a.activity === 'OUT' ? 0 : (Number(a.actualPackages) || 0)); }, 0);
-    var windowOut = acts.reduce(function (s, a) { return s + (a.activity === 'OUT' ? (Number(a.actualPackages) || 0) : 0); }, 0);
+    var windowIn = histActs.reduce(function (s, a) { return s + (a.activity === 'OUT' ? 0 : (Number(a.actualPackages) || 0)); }, 0);
+    var windowOut = histActs.reduce(function (s, a) { return s + (a.activity === 'OUT' ? (Number(a.actualPackages) || 0) : 0); }, 0);
     var inBatchTxt = inQty > windowIn ? '&mdash;' : String(Object.keys(inSessions).length);
     var outSesiTxt = outQty > windowOut ? '&mdash;' : String(Object.keys(outSessions).length);
 
@@ -20611,7 +20632,7 @@ const KAS_PER_PAGE = 20;
 
     var noteMap = {};
     var noNoteRows = 0;
-    acts.forEach(function (a) {
+    histActs.forEach(function (a) {
       var raw = stripLossTag(a.remark);
       if (!raw) { noNoteRows += 1; return; }
       var k = raw.toLowerCase();
@@ -20640,7 +20661,7 @@ const KAS_PER_PAGE = 20;
         }).join('');
 
     var grp = {};
-    acts.forEach(function (a) {
+    histActs.forEach(function (a) {
       var dt = String(a.date || '').slice(0, 10);
       var isIn = a.activity !== 'OUT';
       var key = isIn
@@ -20851,6 +20872,7 @@ const KAS_PER_PAGE = 20;
 
     var windowIn = 0, windowOut = 0;
     acts.forEach(function (a) {
+      if (isNeutralHistoryRow(a)) return;
       var q = Number(a.actualPackages) || 0;
       if (a.activity === 'OUT') windowOut += q;
       else if (a.activity === 'IN') windowIn += q;
@@ -20861,7 +20883,7 @@ const KAS_PER_PAGE = 20;
     var running = startSaldo;
     acts.slice().sort(function (a, b) { return (Number(a.rowNumber) || 0) - (Number(b.rowNumber) || 0); }).forEach(function (a) {
       var q = Number(a.actualPackages) || 0;
-      running += a.activity === 'IN' ? q : -q;
+      if (!isNeutralHistoryRow(a)) running += a.activity === 'IN' ? q : -q;
       balByRow[String(a.rowNumber)] = running;
     });
     var rows = acts.slice().sort(function (a, b) { return (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0); });
@@ -20891,6 +20913,7 @@ const KAS_PER_PAGE = 20;
           '<thead><tr><th>Tgl</th><th>Akt</th>' + (sinNorm ? '' : '<th>SIN</th>') + '<th>Qty</th><th>Saldo</th><th>Keterangan</th></tr></thead>' +
           '<tbody>' + rows.map(function (a) {
             var isIn = a.activity === 'IN';
+            var neutral = isNeutralHistoryRow(a);
             var period = isIn
               ? ('Batch ' + escapeHtml(a.batch || '1') + (getActivityTn(a) ? ' &bull; TN:' + escapeHtml(getActivityTn(a)) : ''))
               : ('Sesi #' + escapeHtml(extractOutSessionNum(a)) + (a.armada ? ' &bull; Armada:' + escapeHtml(a.armada) : ''));
@@ -20899,7 +20922,7 @@ const KAS_PER_PAGE = 20;
               '<td>' + escapeHtml(cargoDateText(a.date)) + '</td>' +
               '<td><span class="badge ' + (isIn ? 'badge-klop' : 'badge-accent') + '">' + (isIn ? 'IN' : 'OUT') + '</span></td>' +
               (sinNorm ? '' : '<td>' + getSinColoredHtml(a.sin) + '</td>') +
-              '<td>' + (isIn ? '+' : '-') + (Number(a.actualPackages) || 0) + '</td>' +
+              '<td>' + (neutral ? '<span style="color:var(--muted);">' + (isIn ? '+' : '-') + (Number(a.actualPackages) || 0) + ' (tidak dihitung)</span>' : ((isIn ? '+' : '-') + (Number(a.actualPackages) || 0))) + '</td>' +
               '<td>' + (balByRow[String(a.rowNumber)] || 0) + '</td>' +
               '<td>' + period + note + '</td>' +
             '</tr>';
@@ -21436,6 +21459,7 @@ const KAS_PER_PAGE = 20;
         title.textContent = ctx.rawClient ? ('Batch IN SIN Aktif - ' + ctx.rawClient) : 'Batch IN SIN Aktif';
         var inActs = (APP_DATA.activities || []).filter(function (a) {
           if (a.activity !== 'IN') return false;
+          if (isNeutralHistoryRow(a)) return false;
           return actOk(ctx, a);
         });
         var activeSinNums = getSortedAvailableSinNums().filter(function (n) {
