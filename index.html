@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F71_20261219_142_SAVE_LOCK_RETRY -->
+<!-- CARGO_BUILD_F72_20261219_143_PARTAI_PAIRING -->
 
 <html lang="id">
 
@@ -3312,29 +3312,40 @@
       if (!d || !d.mark) return;
       var k = markKey(d.mark);
       if (!k) return;
-      if (!acc[k]) acc[k] = { readySins: {}, readyPartais: {}, allSins: {}, allPartais: {} };
+      if (!acc[k]) acc[k] = { readySins: {}, readySinPartais: {}, allSins: {}, allSinPartais: {} };
       var sin = String(d.sin || d.sinNum || '').trim();
       var partai = String(d.partai || '').trim();
       if (sin) acc[k].allSins[sin] = true;
-      if (partai) acc[k].allPartais[partai] = true;
+      if (sin && partai) {
+        if (!acc[k].allSinPartais[sin]) acc[k].allSinPartais[sin] = {};
+        acc[k].allSinPartais[sin][partai] = true;
+      }
       if (!d.isReadyToShip) return;
       if (sin) {
         var qty = Number(d.balanceQty);
         if (!isFinite(qty) || qty < 0) qty = 0;
         acc[k].readySins[sin] = (acc[k].readySins[sin] || 0) + qty;
+        if (partai) {
+          if (!acc[k].readySinPartais[sin]) acc[k].readySinPartais[sin] = {};
+          acc[k].readySinPartais[sin][partai] = true;
+        }
       }
-      if (partai) acc[k].readyPartais[partai] = true;
     });
     var out = {};
     Object.keys(acc).forEach(function (k) {
       var a = acc[k];
       var ready = Object.keys(a.readySins).sort();
       var useReady = ready.length > 0;
-      var sins = useReady ? ready.map(function (s) {
-        var qty = a.readySins[s];
-        return qty > 0 ? s + ' (' + qty + ' koli)' : s;
-      }) : Object.keys(a.allSins).sort();
-      var partais = useReady ? Object.keys(a.readyPartais).sort() : Object.keys(a.allPartais).sort();
+      var sinKeys = useReady ? ready : Object.keys(a.allSins).sort();
+      var sinPartaiMap = useReady ? a.readySinPartais : a.allSinPartais;
+      var sins = sinKeys.map(function (s) {
+        var qty = useReady ? a.readySins[s] : 0;
+        return useReady && qty > 0 ? s + ' (' + qty + ' koli)' : s;
+      });
+      var partais = sinKeys.map(function (s) {
+        var ps = Object.keys(sinPartaiMap[s] || {}).sort(function (a, b) { return (Number(a) - Number(b)) || String(a).localeCompare(String(b)); });
+        return ps.length ? s + ': ' + ps.join(' / ') : '';
+      }).filter(Boolean);
       out[k] = { sin: sins.join(' / '), partai: partais.join(' / ') };
     });
     return out;
@@ -20642,8 +20653,11 @@ const KAS_PER_PAGE = 20;
 
     var tn = getAutoTnForSin(sinNum) || (acts[0] ? getActivityTn(acts[0]) : '') || '-';
     var partais = {};
-    masterRows.forEach(function (m) { if (m.partai) partais[String(m.partai).trim()] = true; });
-    var partaiTxt = Object.keys(partais).sort().join(' / ');
+    masterRows.forEach(function (m) {
+      var p = String(getClientSinPartai(m.sinNum, m.mark) || '').trim();
+      if (p) partais[p] = true;
+    });
+    var partaiTxt = Object.keys(partais).sort(function (a, b) { return (Number(a) - Number(b)) || String(a).localeCompare(String(b)); }).join(' / ');
     var lastTxt = lastDate && lastDate !== '-' ? (fmtDateShort(lastDate) + (lastType ? ' (' + lastType + ')' : '')) : '-';
 
     var noteMap = {};
@@ -20757,6 +20771,15 @@ const KAS_PER_PAGE = 20;
       fullManByMark[mk] = (fullManByMark[mk] || 0) + (Number(m.manifestQty) || 0);
     });
 
+    var partaiByMark = {};
+    masterRows.forEach(function (m) {
+      var mk = String(m.mark || '').trim().toUpperCase();
+      var p = String(getClientSinPartai(m.sinNum, m.mark) || '').trim();
+      if (!mk || !p) return;
+      if (!partaiByMark[mk]) partaiByMark[mk] = {};
+      partaiByMark[mk][p] = true;
+    });
+
     var markStatusHtml = function (g) {
       var claimBadge = (g.claimIn > 0) ? ' <span class="badge badge-done-hilang">Hilang ' + g.claimIn + '</span>' : '';
       var fullMan = fullManByMark[String(g.name).trim().toUpperCase()] || g.man;
@@ -20772,7 +20795,7 @@ const KAS_PER_PAGE = 20;
           '<thead><tr><th>Mark</th><th class="col-tgl">Tgl</th><th class="col-num" style="text-align:right;">Man</th><th class="col-num" style="text-align:right;">In</th><th class="col-num" style="text-align:right;">Out</th><th class="col-num" style="text-align:right;">Sisa</th><th>Status</th><th>POD</th><th></th></tr></thead>' +
           '<tbody>' + markRowsDetail.map(function (g) {
             return '<tr data-mark="' + escapeHtml(g.name) + '" data-sin="' + escapeHtml(sinNum) + '" onclick="openMarkDetailOfSin(this)" style="cursor:pointer;">' +
-              '<td><b>' + escapeHtml(g.name) + '</b><div class="mobile-meta">' + (g.lastDate ? fmtDateShort(g.lastDate) : '-') + ' &middot; M ' + (g.man || 0) + ' &middot; I ' + g.inQty + ' &middot; O ' + g.outQty + ' &middot; S ' + sisaOf(g) + '</div></td>' +
+              '<td><b>' + escapeHtml(g.name) + '</b>' + (partaiByMark[String(g.name || '').trim().toUpperCase()] ? ' <span style="font-size:10px; color:var(--muted); font-weight:700;">P: ' + escapeHtml(Object.keys(partaiByMark[String(g.name || '').trim().toUpperCase()]).sort(function (a, b) { return (Number(a) - Number(b)) || String(a).localeCompare(String(b)); }).join(' / ')) + '</span>' : '') + '<div class="mobile-meta">' + (g.lastDate ? fmtDateShort(g.lastDate) : '-') + ' &middot; M ' + (g.man || 0) + ' &middot; I ' + g.inQty + ' &middot; O ' + g.outQty + ' &middot; S ' + sisaOf(g) + '</div></td>' +
               '<td class="col-tgl" style="white-space:nowrap;">' + (g.lastDate ? fmtDateShort(g.lastDate) : '-') + '</td>' +
               '<td class="col-num" style="text-align:right;">' + (g.man || '-') + '</td>' +
               '<td class="col-num" style="text-align:right; color:var(--ok); font-weight:700;">' + g.inQty + '</td>' +
@@ -20860,14 +20883,24 @@ const KAS_PER_PAGE = 20;
     var sins = {};
     details.forEach(function (d) { var n = cargoIdxSinKey(d.sinNum); if (n) sins[n] = true; });
     acts.forEach(function (a) { var n = cargoIdxSinKey(a.sin); if (n) sins[n] = true; });
-    var sinTxtHtml = Object.keys(sins).sort().map(function (n) { return getSinColoredHtml(n); }).filter(Boolean).join(', ');
+    var partaisBySin = {};
+    details.forEach(function (d) {
+      var n = cargoIdxSinKey(d.sinNum);
+      var p = String(d.partai || '').trim();
+      if (!n || !p) return;
+      if (!partaisBySin[n]) partaisBySin[n] = {};
+      partaisBySin[n][p] = true;
+    });
+    var sinTxtHtml = Object.keys(sins).sort().map(function (n) {
+      var sinHtml = getSinColoredHtml(n);
+      var ps = partaisBySin[n] ? Object.keys(partaisBySin[n]).sort(function (a, b) { return (Number(a) - Number(b)) || String(a).localeCompare(String(b)); }) : [];
+      if (sinHtml && ps.length) sinHtml += ' <span style="font-weight:700;">(P: ' + escapeHtml(ps.join(' / ')) + ')</span>';
+      return sinHtml;
+    }).filter(Boolean).join(', ');
     var tns = {};
     acts.forEach(function (a) { var t = getActivityTn(a); if (t) tns[t] = true; });
     details.forEach(function (d) { if (d.tn) tns[String(d.tn).trim()] = true; });
     var tnTxt = Object.keys(tns).filter(Boolean).sort().join(' / ');
-    var partais = {};
-    details.forEach(function (d) { if (d.partai) partais[String(d.partai).trim()] = true; });
-    var partaiTxt = Object.keys(partais).filter(Boolean).sort().join(' / ');
 
     var ix = ensureCargoIndex();
     var sinKeySet = {};
@@ -20948,7 +20981,7 @@ const KAS_PER_PAGE = 20;
     return '' +
       '<div class="card" style="margin-bottom:10px;">' +
         '<div style="font-size:18px; font-weight:800;">' + escapeHtml(markName) + '</div>' +
-        '<div style="font-size:11.5px; color:var(--muted); margin-top:4px;">' + (sinTxtHtml || '-') + (tnTxt ? ' &bull; TN:' + escapeHtml(tnTxt) : '') + (partaiTxt ? ' &bull; Partai:' + escapeHtml(partaiTxt) : '') + '</div>' +
+        '<div style="font-size:11.5px; color:var(--muted); margin-top:4px;">' + (sinTxtHtml || '-') + (tnTxt ? ' &bull; TN:' + escapeHtml(tnTxt) : '') + '</div>' +
         '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(72px, 1fr)); gap:6px; margin-top:10px;">' +
           '<div style="background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:8px;"><div style="font-size:10.5px; color:var(--muted); font-weight:700;">SALDO</div><div style="font-weight:800;">' + saldo + '</div></div>' +
           '<div style="background:var(--surface-2); border:1px solid var(--line); border-radius:10px; padding:8px;"><div style="font-size:10.5px; color:var(--muted); font-weight:700;">IN</div><div style="font-weight:800; color:var(--ok);">' + inQty + '</div></div>' +
