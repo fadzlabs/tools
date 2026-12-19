@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F67_20261217_138_GAGAL_REDEL_QUEUE_FIX -->
+<!-- CARGO_BUILD_F68_20261219_139_POD_OPTIMISTIC_RETRY -->
 
 <html lang="id">
 
@@ -1246,7 +1246,7 @@
     .pod-hero-sub { font-size: 11px; color: rgba(255,255,255,0.72); margin-top: 3px; line-height: 1.35; }
     .pod-hero-sub b { color: #fff; }
     .pod-hero-sub .pod-stat-open { color: #fbbf24; }
-    .pod-hero-sub .pod-stat-done { color: #4ade80; }
+    .pod-hero-sub .pod-stat-done { color: #f87171; }
     .pod-hero-sub .pod-stat-gagal { color: #f87171; }
     .pod-hero-sub .pod-stat-sep { opacity: 0.45; margin: 0 2px; }
     .pod-close { width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #fff; font-size: 13px; line-height: 1; cursor: pointer; flex: 0 0 auto; display: grid; place-items: center; padding: 0; }
@@ -1267,7 +1267,8 @@
     .pod-table tbody td { padding: 7px 8px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     .pod-table tbody tr:last-child td { border-bottom: none; }
     .pod-table tbody tr:hover td { background: var(--surface-2); }
-    .pod-table tbody tr.pod-row-done td { background: #fafdfb; }
+    .pod-table tbody tr.pod-row-pending td { background: #f8fafc; }
+    .pod-table tbody tr.pod-row-done td { background: #fff1f2; }
     .pod-table tbody tr.pod-row-gagal td { background: #fff7f7; }
     .pod-table tbody tr.pod-row-gagal:hover td { background: #fef2f2; }
     .pod-table tbody tr.pod-row-gagal td:first-child { box-shadow: inset 3px 0 0 #ef4444; }
@@ -1284,9 +1285,13 @@
     .pod-check input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
     .pod-check span { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid #cbd5e1; background: #fff; display: inline-flex; align-items: center; justify-content: center; transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease; }
     .pod-check span::after { content: ''; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) scale(0); margin-top: -2px; transition: transform 0.15s ease; }
-    .pod-check input:checked + span { background: var(--ok); border-color: var(--ok); box-shadow: 0 2px 6px rgba(22,163,74,0.35); }
+    .pod-check input:checked + span { background: #dc2626; border-color: #dc2626; box-shadow: 0 2px 6px rgba(220,38,38,0.35); }
     .pod-check input:checked + span::after { transform: rotate(45deg) scale(1); }
-    .pod-check:hover span { border-color: var(--ok); }
+    .pod-check:hover span { border-color: #dc2626; }
+    .pod-check.pod-check-saving { cursor: default; }
+    .pod-row-pending .pod-check:hover span { border-color: #94a3b8; }
+    .pod-row-pending .pod-check input + span { background: #f1f5f9; border-color: #94a3b8; box-shadow: none; }
+    .pod-row-pending .pod-check input:checked + span { background: #94a3b8; border-color: #94a3b8; box-shadow: 0 2px 6px rgba(100,116,139,0.3); }
     .pod-check input:focus-visible + span { box-shadow: 0 0 0 3px rgba(0,122,255,0.25); }
     .pod-ghost { display: inline-flex; align-items: center; gap: 3px; border: none; background: transparent; color: #94a3b8; font-size: 10px; font-weight: 700; min-height: 24px; padding: 3px 7px; border-radius: 7px; cursor: pointer; white-space: nowrap; transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease; }
     .pod-ghost .ico { width: 12px; height: 12px; }
@@ -16152,7 +16157,23 @@
 
   let POD_SENDING = false;
 
+  let POD_FLYING = {};
+
+  let POD_RETRY_TIMER = null;
+
+  let POD_ATTEMPT = 0;
+
+  let POD_REQ_SEQ = 0;
+
+  let POD_REQ_TIMER = null;
+
   let POD_PHOTOS = {};
+
+  const POD_MAX_ATTEMPTS = 3;
+
+  const POD_RETRY_DELAY_MS = 1500;
+
+  const POD_REQ_TIMEOUT_MS = 30000;
 
   let POD_PHOTO_ROW = 0;
 
@@ -16184,6 +16205,30 @@
 
   }
 
+  function podIsSaving(rowNumber) {
+
+    const rn = Number(rowNumber) || 0;
+
+    return (rn in POD_PENDING) || (rn in POD_FLYING);
+
+  }
+
+
+
+  function podRowOn(a) {
+
+    const rn = Number(a && a.rowNumber) || 0;
+
+    if (rn in POD_PENDING) return Boolean(POD_PENDING[rn]);
+
+    if (rn in POD_FLYING) return Boolean(POD_FLYING[rn]);
+
+    return Boolean(a && a.returnProof);
+
+  }
+
+
+
   function podOpenCount() {
 
     let n = 0;
@@ -16194,7 +16239,7 @@
 
       if (isGagalRemark(a.remark)) return;
 
-      const podOn = (a.rowNumber in POD_PENDING) ? POD_PENDING[a.rowNumber] : Boolean(a.returnProof);
+      const podOn = podRowOn(a);
 
       if (!podOn) n += 1;
 
@@ -16244,7 +16289,7 @@
 
     allOut.forEach(o => {
 
-      const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
+      const podOn = podRowOn(o);
 
       if (isGagalRemark(o.remark)) { cntGagal += 1; return; }
 
@@ -16266,7 +16311,7 @@
 
     const matches = allOut.filter(o => {
 
-      const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
+      const podOn = podRowOn(o);
 
       const gagalMode = isGagalRemark(o.remark) ? parseGagalMode(o.remark) : '';
 
@@ -16338,7 +16383,9 @@
 
     tbody.innerHTML = outs.map(o => {
 
-      const podOn = (o.rowNumber in POD_PENDING) ? POD_PENDING[o.rowNumber] : Boolean(o.returnProof);
+      const podOn = podRowOn(o);
+
+      const podSaving = podIsSaving(o.rowNumber);
 
       const gagalMode = isGagalRemark(o.remark) ? parseGagalMode(o.remark) : '';
 
@@ -16350,7 +16397,7 @@
 
       const lostQty = parseLostQty(o.remark);
 
-      const rowCls = gagalMode ? 'pod-row pod-row-gagal' : ('pod-row' + (podOn ? ' pod-row-done' : ''));
+      const rowCls = gagalMode ? 'pod-row pod-row-gagal' : ('pod-row' + (podSaving ? ' pod-row-pending' : (podOn ? ' pod-row-done' : '')));
 
       const gagalBtn = '<button type="button" class="pod-ghost pod-ghost-danger" title="Tandai gagal kirim" onclick="openGagalKirimModal(' + o.rowNumber + ')"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>Gagal</button>';
 
@@ -16358,7 +16405,7 @@
 
         ? ('<div class="pod-cell"><span class="pod-tag pod-tag-gagal">Gagal · ' + gagalModeLabel(gagalMode) + '</span>' + (redelChild ? '<span class="pod-tag pod-tag-redel">Re-Del ' + escapeHtml(fmtDateShort(redelChild.date)) + '</span>' : '<button type="button" class="pod-ghost pod-ghost-danger" title="Batalkan gagal kirim" onclick="confirmBatalGagal(' + o.rowNumber + ')">Batal</button>') + '</div>')
 
-        : ('<div class="pod-cell"><label class="pod-check" title="Tandai sudah POD"><input type="checkbox" ' + (podOn ? 'checked ' : '') + 'onchange="onTogglePod(' + o.rowNumber + ', this.checked)"><span></span></label>' + (!podOn ? gagalBtn : '') + '</div>');
+        : ('<div class="pod-cell"><label class="pod-check' + (podSaving ? ' pod-check-saving' : '') + '" title="' + (podSaving ? 'Menyimpan POD...' : 'Tandai sudah POD') + '"><input type="checkbox" ' + (podOn ? 'checked ' : '') + (podSaving ? 'disabled ' : '') + 'onchange="onTogglePod(' + o.rowNumber + ', this.checked)"><span></span></label>' + (!podOn ? gagalBtn : '') + '</div>');
 
       const hilangCell = (!gagalMode && podOn && lostQty > 0) ? ('<span class="pod-tag pod-tag-hilang">Hilang ' + lostQty + '</span>') : '<span class="pod-dash">–</span>';
 
@@ -16404,97 +16451,215 @@
 
   function onTogglePod(rowNum, checked) {
 
+    const rn = Number(rowNum) || 0;
+
+    const a = findActivityByRow(rn);
+
+    if (!a) return;
+
+    if (rn in POD_FLYING) {
+
+      renderPodTable();
+
+      return;
+
+    }
+
     const podVal = Boolean(checked);
 
-    POD_PENDING[rowNum] = podVal;
+    if (podVal === Boolean(a.returnProof)) {
+
+      delete POD_PENDING[rn];
+
+    } else {
+
+      POD_PENDING[rn] = podVal;
+
+    }
 
     updateMuatPodBtn();
+
+    renderPodTable();
 
     if (podVal) {
 
       const photoModal = document.getElementById('modalPodPhoto');
 
-      if (!photoModal || !photoModal.classList.contains('open')) openPodPhotoModal(rowNum);
+      if (!photoModal || !photoModal.classList.contains('open')) openPodPhotoModal(rn);
 
     }
 
-    if (POD_FLUSH_TIMER) clearTimeout(POD_FLUSH_TIMER);
-
-    POD_FLUSH_TIMER = setTimeout(() => { POD_FLUSH_TIMER = null; flushPodQueue(false); }, 600);
+    if (Object.keys(POD_PENDING).length) schedulePodFlush();
 
   }
 
 
 
-  function flushPodQueue(isRetry) {
+  function schedulePodFlush() {
 
-    if (POD_SENDING) return;
+    if (POD_FLUSH_TIMER) clearTimeout(POD_FLUSH_TIMER);
+
+    POD_FLUSH_TIMER = setTimeout(() => { POD_FLUSH_TIMER = null; flushPodQueue(); }, 600);
+
+  }
+
+
+
+  function flushPodQueue() {
+
+    if (POD_SENDING || POD_RETRY_TIMER || Object.keys(POD_FLYING).length) return;
 
     const keys = Object.keys(POD_PENDING);
 
     if (!keys.length) return;
 
-    const sent = {};
+    keys.forEach(k => { POD_FLYING[k] = POD_PENDING[k]; delete POD_PENDING[k]; });
 
-    const updates = keys.map(k => { sent[k] = POD_PENDING[k]; return { rowNumber: Number(k), status: sent[k] }; });
+    POD_ATTEMPT = 0;
 
-    keys.forEach(k => { delete POD_PENDING[k]; });
+    sendPodQueue();
+
+  }
+
+
+
+  function sendPodQueue() {
+
+    const keys = Object.keys(POD_FLYING);
+
+    if (!keys.length) { POD_SENDING = false; return; }
 
     POD_SENDING = true;
+
+    POD_ATTEMPT += 1;
+
+    const seq = ++POD_REQ_SEQ;
+
+    const payload = keys.map(k => ({ rowNumber: Number(k), status: Boolean(POD_FLYING[k]) }));
+
+    if (POD_REQ_TIMER) clearTimeout(POD_REQ_TIMER);
+
+    POD_REQ_TIMER = setTimeout(() => {
+
+      POD_REQ_TIMER = null;
+
+      if (seq !== POD_REQ_SEQ) return;
+
+      POD_REQ_SEQ += 1;
+
+      podQueueFailed({ message: 'Waktu tunggu habis' });
+
+    }, POD_REQ_TIMEOUT_MS);
 
     google.script.run
 
       .withSuccessHandler(res => {
 
+        if (seq !== POD_REQ_SEQ) return;
+
+        if (POD_REQ_TIMER) { clearTimeout(POD_REQ_TIMER); POD_REQ_TIMER = null; }
+
         POD_SENDING = false;
+
+        POD_ATTEMPT = 0;
 
         const results = (res && res.results) || [];
 
+        const seen = {};
+
+        let okCount = 0;
+
+        let failCount = 0;
+
         results.forEach(r => {
 
-          const a = (APP_DATA.activities || []).find(x => x.rowNumber === r.rowNumber);
+          const k = String(r && r.rowNumber);
 
-          if (!a) return;
+          if (!(k in POD_FLYING) || seen[k]) return;
 
-          a.returnProof = Boolean(r.ok ? r.status : !sent[r.rowNumber]);
+          seen[k] = true;
+
+          if (r.ok) {
+
+            const a = (APP_DATA.activities || []).find(x => Number(x.rowNumber) === Number(r.rowNumber));
+
+            if (a) a.returnProof = Boolean(r.status);
+
+            okCount += 1;
+
+          } else {
+
+            failCount += 1;
+
+          }
+
+          delete POD_FLYING[k];
 
         });
 
+        keys.forEach(k => { if (!seen[k]) { delete POD_FLYING[k]; failCount += 1; } });
+
         renderPodTable();
 
-        if (results.some(r => r.ok)) showToast('POD tersimpan');
+        if (okCount > 0 && failCount === 0) showToast('POD tersimpan');
 
-        if (Object.keys(POD_PENDING).length) flushPodQueue(false);
+        else if (okCount > 0) showToast('POD tersimpan ' + okCount + ' baris, ' + failCount + ' gagal');
+
+        else if (failCount > 0) showToast('POD gagal tersimpan untuk ' + failCount + ' baris');
+
+        if (Object.keys(POD_PENDING).length) flushPodQueue();
 
       })
 
       .withFailureHandler(err => {
 
-        POD_SENDING = false;
+        if (seq !== POD_REQ_SEQ) return;
 
-        if (!isRetry) {
+        if (POD_REQ_TIMER) { clearTimeout(POD_REQ_TIMER); POD_REQ_TIMER = null; }
 
-          Object.keys(sent).forEach(k => { if (!(k in POD_PENDING)) POD_PENDING[k] = sent[k]; });
-
-          showToast('Koneksi lambat, mencoba lagi...');
-
-          setTimeout(() => flushPodQueue(true), 1500);
-
-          return;
-
-        }
-
-        Object.keys(sent).forEach(k => { delete POD_PENDING[k]; });
-
-        renderPodTable();
-
-        showToast('POD gagal tersimpan: ' + (err && err.message ? err.message : err));
-
-        if (Object.keys(POD_PENDING).length) flushPodQueue(false);
+        podQueueFailed(err);
 
       })
 
-      .setPodStatusBatch(updates, getAuthToken());
+      .setPodStatusBatch(payload, getAuthToken());
+
+  }
+
+
+
+  function podQueueFailed(err) {
+
+    POD_SENDING = false;
+
+    if (POD_ATTEMPT < POD_MAX_ATTEMPTS && Object.keys(POD_FLYING).length) {
+
+      showToast('Koneksi lambat, mencoba lagi (' + (POD_ATTEMPT + 1) + '/' + POD_MAX_ATTEMPTS + ')...');
+
+      if (POD_RETRY_TIMER) clearTimeout(POD_RETRY_TIMER);
+
+      POD_RETRY_TIMER = setTimeout(() => {
+
+        POD_RETRY_TIMER = null;
+
+        if (Object.keys(POD_FLYING).length) sendPodQueue();
+
+        else if (Object.keys(POD_PENDING).length) flushPodQueue();
+
+      }, POD_RETRY_DELAY_MS);
+
+      return;
+
+    }
+
+    Object.keys(POD_FLYING).forEach(k => { delete POD_FLYING[k]; });
+
+    POD_ATTEMPT = 0;
+
+    renderPodTable();
+
+    showToast('POD gagal tersimpan: ' + (err && err.message ? err.message : err));
+
+    if (Object.keys(POD_PENDING).length) flushPodQueue();
 
   }
 
