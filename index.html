@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F66_20261217_137_PETA_CARTO_CACHE -->
+<!-- CARGO_BUILD_F67_20261217_138_GAGAL_REDEL_QUEUE_FIX -->
 
 <html lang="id">
 
@@ -11750,9 +11750,11 @@
 
     const avail = Math.max(0, md.balanceQty - getQueuedOutQty(sinNum, mark));
 
+    let queuedOk = false;
+
     if (avail > 0) {
 
-      enqueueOutItem({
+      queuedOk = enqueueOutItem({
 
         sinNum: String(sinNum), sinCode: md.sin || (lclLabel(sinNum)),
 
@@ -11766,7 +11768,7 @@
 
     switchTab('muat');
 
-    showToast(`${mark} masuk antrean Pengiriman`);
+    if (queuedOk) showToast(`${mark} masuk antrean Pengiriman`);
 
   }
 
@@ -13170,7 +13172,7 @@
 
 
 
-      enqueueOutItem({
+      const queuedOk = enqueueOutItem({
 
         sinNum, sinCode: item.sin, mark: item.mark, qty: 1, maxStock: baseStock,
 
@@ -13180,7 +13182,7 @@
 
       countTapFeedback();
 
-      showToast(`-1 ${item.mark}`);
+      if (queuedOk) showToast(`-1 ${item.mark}`);
 
     }
 
@@ -13202,11 +13204,11 @@
 
     const avail = Math.max(0, totalStock - getQueuedOutQty(sinNum, item.mark));
 
-
+    let queuedOk = false;
 
     if (avail > 0) {
 
-      enqueueOutItem({
+      queuedOk = enqueueOutItem({
 
         sinNum, sinCode: item.sin, mark: item.mark, qty: avail, maxStock: totalStock,
 
@@ -13218,7 +13220,7 @@
 
     switchTab('muat');
 
-    showToast(`${item.mark} masuk Pengiriman`);
+    if (queuedOk) showToast(`${item.mark} masuk Pengiriman`);
 
   }
 
@@ -15049,7 +15051,7 @@
 
       const qty = Number(a.actualPackages) || 0;
 
-      const queued = OUT_QUEUE.find(q => q.redelOf && String(q.sinNum) === sinNum && String(q.mark || '').toUpperCase() === mark.toUpperCase());
+      const queued = OUT_QUEUE.find(q => String(q.sinNum) === sinNum && String(q.mark || '').toUpperCase() === mark.toUpperCase());
 
       const note = stripLossTag(a.remark);
 
@@ -15227,7 +15229,9 @@
 
     if (sinFilter) candidates = candidates.filter(t => t.sinNum === sinFilter);
 
+    const pendingGagalSet = getPendingGagalMarkSet();
 
+    candidates = candidates.filter(t => !pendingGagalSet[gagalMarkQueueKey(t.sinNum, t.mark)]);
 
     candidates.sort((a, b) => {
 
@@ -15639,6 +15643,16 @@
 
     if (!trk) return;
 
+    if (hasPendingGagalMark(sinNum, mark) || hasQueuedRedelMark(sinNum, mark)) {
+
+      showToast(mark + ' sedang Gagal Kirim — gunakan chip Re-Del.');
+
+      refreshSingleOutCard(String(sinNum) + '||' + trk.mark);
+
+      return;
+
+    }
+
     const capped = Math.min(trk.balanceQty, Math.max(0, Number(newVal) || 0));
 
     const idx = OUT_QUEUE.findIndex(q => !q.redelOf && q.sinNum === String(sinNum) && q.mark.toUpperCase() === mark.toUpperCase());
@@ -15741,7 +15755,7 @@
 
     const addQ = Number(entry.qty) || 0;
 
-    if (addQ === 0) return;
+    if (addQ === 0) return false;
 
     const redelIdx = OUT_QUEUE.findIndex(q => q.redelOf && q.sinNum === entry.sinNum && q.mark.toUpperCase() === entry.mark.toUpperCase());
 
@@ -15749,7 +15763,15 @@
 
       showToast(entry.mark + ' ada di antrean sebagai Re-Del — selesaikan/buang dulu.');
 
-      return;
+      return false;
+
+    }
+
+    if (!entry.redelOf && (hasQueuedRedelMark(entry.sinNum, entry.mark) || hasPendingGagalMark(entry.sinNum, entry.mark))) {
+
+      showToast(entry.mark + ' sedang Gagal Kirim — gunakan chip Re-Del.');
+
+      return false;
 
     }
 
@@ -15790,6 +15812,8 @@
     persistOutSteps();
 
     renderWarehouseMap();
+
+    return true;
 
   }
 
@@ -18676,7 +18700,7 @@ const KAS_PER_PAGE = 20;
     return (APP_DATA.activities || []).find(a => !isVoidedActivity(a) && parseRedelOf(a.remark) === rn) || null;
   }
 
-  function getRedelCandidates() {
+  function getPendingGagalRows() {
     const acts = APP_DATA.activities || [];
     const childOf = {};
     acts.forEach(a => {
@@ -18684,7 +18708,36 @@ const KAS_PER_PAGE = 20;
       const p = parseRedelOf(a.remark);
       if (p > 0) childOf[p] = true;
     });
-    return acts.filter(a => a.activity === 'OUT' && !isVoidedActivity(a) && parseGagalMode(a.remark) && !childOf[Number(a.rowNumber)]).sort((a, b) => (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0));
+    return acts.filter(a => a.activity === 'OUT' && !isVoidedActivity(a) && parseGagalMode(a.remark) && !childOf[Number(a.rowNumber)]);
+  }
+
+  function getRedelCandidates() {
+    return getPendingGagalRows().sort((a, b) => (Number(b.rowNumber) || 0) - (Number(a.rowNumber) || 0));
+  }
+
+  function gagalMarkQueueKey(sinNum, mark) {
+    return lclKey(sinNum || '') + '||' + String(mark || '').trim().toUpperCase();
+  }
+
+  function getPendingGagalMarkSet() {
+    const set = {};
+    getPendingGagalRows().forEach(a => {
+      if (!String(a.client || '').trim()) return;
+      set[gagalMarkQueueKey(a.sin, a.client)] = true;
+    });
+    return set;
+  }
+
+  function hasPendingGagalMark(sinNum, mark) {
+    if (!String(mark || '').trim()) return false;
+    const key = gagalMarkQueueKey(sinNum, mark);
+    return getPendingGagalRows().some(a => gagalMarkQueueKey(a.sin, a.client) === key);
+  }
+
+  function hasQueuedRedelMark(sinNum, mark) {
+    if (!String(mark || '').trim()) return false;
+    const key = gagalMarkQueueKey(sinNum, mark);
+    return OUT_QUEUE.some(q => q.redelOf && gagalMarkQueueKey(q.sinNum, q.mark) === key);
   }
 
   function parseLostQty(remark) {
@@ -19816,14 +19869,15 @@ const KAS_PER_PAGE = 20;
     const draftQty = (DRAFT_COUNTS[sinNum + '||' + item.mark] && Number(DRAFT_COUNTS[sinNum + '||' + item.mark].count)) || 0;
     const totalStock = (Number(item.qty) || 0) + draftQty;
     const avail = Math.max(0, totalStock - getQueuedOutQty(sinNum, item.mark));
+    let queuedOk = false;
     if (avail > 0) {
-      enqueueOutItem({
+      queuedOk = enqueueOutItem({
         sinNum, sinCode: item.sin, mark: item.mark, qty: avail, maxStock: totalStock,
         partai: meta.partai || item.partai || '', tn: item.tn || meta.tn || '', returnProof: false, remark: ''
       }, true);
     }
     switchTab('muat');
-    showToast(`${item.mark} masuk Pengiriman`);
+    if (queuedOk) showToast(`${item.mark} masuk Pengiriman`);
   }
 
   function renderSpotPopup() {
