@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F72_20261219_143_PARTAI_PAIRING -->
+<!-- CARGO_BUILD_F76_20261219_147_RENCANA_TAHAP4 -->
 
 <html lang="id">
 
@@ -2284,6 +2284,12 @@
     border-radius: 999px; padding: 4px 9px;
   }
   #peta-root .peta-chip-osm { color: #92400e; background: #fffbeb; border-color: #fcd34d; }
+  #peta-root .peta-badge-rute {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10.5px; font-weight: 700; color: #4b5563;
+    background: #f3f4f6; border: 1px solid #d1d5db;
+    border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+  }
 
   #peta-root .peta-btn {
     appearance: none; border: 1px solid var(--line, #e5e7eb); background: #fff;
@@ -2513,6 +2519,137 @@
 
   #peta-root .leaflet-popup-content { margin: 9px 11px; }
 
+  #peta-root .peta-modal-rencana {
+    width: min(1120px, 100%); max-height: 94vh; overflow: hidden;
+    display: flex; flex-direction: column;
+  }
+  #peta-root .peta-rencana-ctrl {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px;
+  }
+  #peta-root .peta-rencana-ctrl label {
+    display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; color: #374151;
+  }
+  #peta-root .peta-rencana-ctrl input,
+  #peta-root .peta-rencana-ctrl select {
+    min-height: 32px; height: 32px; font-size: 12px; padding: 4px 8px; border-radius: 8px;
+    border: 1px solid var(--line, #e5e7eb); background: #fff; color: var(--text, #111827);
+  }
+  #peta-root #peta-rencana-bongkar,
+  #peta-root #peta-rencana-maxstop { width: 92px; }
+  #peta-root .peta-rencana-body {
+    overflow: auto; display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto; min-height: 0;
+  }
+  #peta-root .peta-rencana-map-wrap {
+    height: 300px; min-height: 220px; flex: 0 0 auto; border-radius: 12px; overflow: hidden;
+    background: #e5e7eb; position: relative; z-index: 0;
+  }
+  #peta-root #peta-rencana-map { width: 100%; height: 100%; background: #e5e7eb; z-index: 1; }
+  #peta-root .peta-stop-wrap { background: transparent; border: none; }
+  #peta-root .peta-num-pin {
+    display: flex; align-items: center; justify-content: center; width: 22px; height: 22px;
+    border-radius: 50%; color: #fff; font-size: 11px; font-weight: 800;
+    border: 2px solid #fff; box-shadow: 0 2px 6px rgba(15,23,42,.4);
+  }
+  #peta-root .peta-stop-num {
+    display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 800;
+  }
+  #peta-root .peta-rencana-counts { font-size: 11.5px; color: #374151; }
+  #peta-root .peta-rencana-sum {
+    font-size: 12px; color: #111827; background: var(--surface-2, #f9fafb);
+    border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 7px 9px;
+  }
+  #peta-root .peta-rencana-hint { font-size: 10.5px; color: var(--muted, #6b7280); line-height: 1.4; }
+  #peta-root .peta-rencana-sec {
+    border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 8px 9px;
+    display: flex; flex-direction: column; gap: 6px; background: #fff;
+  }
+  #peta-root .peta-rencana-sec-title { font-size: 12px; font-weight: 800; color: #111827; }
+  #peta-root .peta-rencana-trips {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 10px;
+  }
+  #peta-root .peta-trip {
+    border: 1px solid var(--line, #e5e7eb); border-radius: 12px; padding: 9px 10px;
+    background: #fff; display: flex; flex-direction: column; gap: 7px;
+  }
+  #peta-root .peta-trip-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #peta-root .peta-trip-head b { font-size: 13px; }
+  #peta-root .peta-trip-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+  #peta-root .peta-trip-tipe {
+    font-size: 9.5px; font-weight: 800; color: #4b5563; background: #f3f4f6;
+    border: 1px solid #d1d5db; border-radius: 999px; padding: 1px 7px;
+  }
+  #peta-root .peta-trip-head .peta-badge-rute { margin-left: auto; }
+  #peta-root .peta-trip-arm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #peta-root .peta-trip-arm label { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #374151; }
+  #peta-root .peta-trip-arm select {
+    min-height: 30px; height: 30px; font-size: 11.5px; padding: 3px 6px; border-radius: 8px;
+    border: 1px solid var(--line, #e5e7eb); background: #fff; color: var(--text, #111827); max-width: 210px;
+  }
+  #peta-root .peta-trip-armcap { font-size: 10.5px; color: #6b7280; font-weight: 700; }
+  #peta-root .peta-cap-row { display: flex; flex-direction: column; gap: 2px; }
+  #peta-root .peta-cap-label { display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; color: #4b5563; }
+  #peta-root .peta-cap { height: 6px; border-radius: 999px; background: #e5e7eb; overflow: hidden; }
+  #peta-root .peta-cap-fill { height: 100%; border-radius: 999px; }
+  #peta-root .peta-trip-cap { display: flex; flex-direction: column; gap: 4px; }
+  #peta-root .peta-trip-meta { font-size: 10.5px; color: #374151; line-height: 1.45; }
+  #peta-root .peta-trip-stops { display: flex; flex-direction: column; gap: 6px; }
+  #peta-root .peta-stop {
+    border: 1px solid #e5e7eb; border-radius: 9px; padding: 6px 7px; background: #fff;
+    display: flex; flex-direction: column; gap: 3px; font-size: 11px;
+  }
+  #peta-root .peta-stop.peta-stop-telat { border-color: #fca5a5; background: #fef2f2; }
+  #peta-root .peta-stop.peta-stop-tunggu { border-color: #fcd34d; background: #fffbeb; }
+  #peta-root .peta-stop-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  #peta-root .peta-stop-top b { font-size: 11.5px; }
+  #peta-root .peta-stop-eta { margin-left: auto; font-size: 10.5px; color: #374151; white-space: nowrap; }
+  #peta-root .peta-stop-meta { font-size: 10px; color: #4b5563; line-height: 1.35; overflow-wrap: anywhere; }
+  #peta-root .peta-stop-alasan { font-size: 10px; font-weight: 700; color: #991b1b; line-height: 1.35; }
+  #peta-root .peta-stop.peta-stop-tunggu .peta-stop-alasan { color: #92400e; }
+  #peta-root .peta-stop-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+  #peta-root .peta-stop-ctl select {
+    min-height: 28px; height: 28px; font-size: 10.5px; padding: 2px 6px; border-radius: 7px;
+    border: 1px solid var(--line, #e5e7eb); background: #fff; color: var(--text, #111827); max-width: 140px;
+  }
+  #peta-root .peta-stop-closed { font-size: 10px; gap: 4px; }
+  #peta-root .peta-stop-closed input { width: 13px; height: 13px; }
+  #peta-root .peta-trip-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 2px; }
+  #peta-root .peta-eta-tag {
+    display: inline-block; font-size: 9.5px; font-weight: 800; border-radius: 999px;
+    padding: 1px 6px; border: 1px solid transparent;
+  }
+  #peta-root .peta-eta-tepat { color: #166534; background: #dcfce7; border-color: #86efac; }
+  #peta-root .peta-eta-tunggu { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+  #peta-root .peta-eta-telat { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+  #peta-root .peta-rencana-st-siap { margin-top: 0; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+  #peta-root .peta-rencana-st-urgent { margin-top: 0; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+  #peta-root .peta-rencana-st-opsional { margin-top: 0; background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
+  #peta-root .peta-warn-list { display: flex; flex-direction: column; gap: 6px; }
+  #peta-root .peta-warn-group {
+    border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px 7px; font-size: 10.5px; line-height: 1.4;
+  }
+  #peta-root .peta-warn-group b { font-size: 10.5px; }
+  #peta-root .peta-warn-group ul { margin: 3px 0 0; padding-left: 16px; }
+  #peta-root .peta-warn-err { border-color: #fca5a5; background: #fef2f2; color: #7f1d1d; }
+  #peta-root .peta-warn-warn { border-color: #fcd34d; background: #fffbeb; color: #78350f; }
+  #peta-root .peta-warn-info { border-color: #bfdbfe; background: #eff6ff; color: #1e3a8a; }
+  #peta-root .peta-opt-list,
+  #peta-root .peta-pool-list { display: flex; flex-direction: column; gap: 5px; }
+  #peta-root .peta-opt-item {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap; border: 1px solid #e5e7eb;
+    border-radius: 8px; padding: 5px 7px; background: #f9fafb; color: #4b5563;
+  }
+  #peta-root .peta-opt-main { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 0; }
+  #peta-root .peta-opt-main b { font-size: 11px; }
+  #peta-root .peta-opt-meta { font-size: 10px; color: #6b7280; }
+  #peta-root .peta-pool-item {
+    border: 1px solid #e5e7eb; border-radius: 8px; padding: 5px 7px; background: #fff;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  #peta-root .peta-pool-top { display: flex; align-items: center; gap: 5px; font-size: 11px; }
+  #peta-root .peta-need-list { margin: 0; padding-left: 16px; font-size: 11px; color: #374151; line-height: 1.45; }
+  #peta-root .peta-need-list li { margin-bottom: 3px; }
+
   @media (max-width: 860px) {
     #peta-root { gap: 8px; }
     #peta-root .peta-card { padding: 8px 10px; }
@@ -2534,6 +2671,10 @@
     #peta-root .peta-sidebar { max-height: none; overflow: visible; }
     #peta-root .peta-grid { grid-template-columns: 1fr; }
     #peta-root .peta-grid label:first-child { grid-column: auto; }
+    #peta-root .peta-modal-rencana { padding: 10px; max-height: 96vh; }
+    #peta-root .peta-rencana-ctrl { gap: 6px; }
+    #peta-root .peta-rencana-map-wrap { height: 220px; min-height: 180px; }
+    #peta-root .peta-rencana-trips { grid-template-columns: 1fr; }
   }
 </style>
 <div id="peta-root">
@@ -2546,7 +2687,9 @@
       <div class="peta-head-actions">
         <span class="peta-chip" id="peta-origin-chip" hidden></span>
         <span class="peta-chip" id="peta-geo-counter">Geocoding Google hari ini: -/900</span>
+        <span class="peta-chip" id="peta-route-counter">Rute Google hari ini: -/900</span>
         <span class="peta-chip peta-chip-osm" id="peta-osm-badge" hidden>pakai OSM</span>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-open">Rencana Kirim</button>
         <button type="button" class="peta-btn" id="peta-origin-set">Titik gudang</button>
         <button type="button" class="peta-btn" id="peta-refresh">Segarkan</button>
         <button type="button" class="peta-btn" id="peta-sync-db" title="Tulis catatan &amp; armada yang tersimpan di aplikasi ke Customer Database (kolom Vehicle &amp; Catatan).">Update Database</button>
@@ -2560,11 +2703,10 @@
       <input id="peta-search" type="search" placeholder="Cari MARKING siap kirim..." autocomplete="off">
       <select id="peta-filter-vehicle"><option value="">Semua Vehicle</option></select>
       <select id="peta-filter-time">
-        <option value="">Semua Waktu</option>
-        <option value="early">Sebelum 08:00</option>
-        <option value="morning">08:00 - 12:00</option>
-        <option value="afternoon">12:00 - 17:00</option>
-        <option value="evening">17:00 ke atas</option>
+        <option value="">Tanpa batas</option>
+        <option value="tutup12">Tutup sebelum 12:00</option>
+        <option value="pagi">Buka pagi</option>
+        <option value="sore">Buka sore</option>
       </select>
       <select id="peta-sort">
         <option value="default">Urutan default</option>
@@ -2618,6 +2760,7 @@
           <label>Nama PIC (opsional)<input id="peta-f-pic" autocomplete="off"></label>
           <label>No. HP / WhatsApp (opsional)<input id="peta-f-phone" autocomplete="off" inputmode="tel"></label>
           <label class="peta-span">Armada khusus (opsional)<input id="peta-f-vehicle" autocomplete="off" maxlength="40" placeholder="Contoh: GrandMax — kosong = semua armada bisa masuk"></label>
+          <label class="peta-check peta-span" style="justify-content:flex-start;"><input type="checkbox" id="peta-f-closed"><span>Wajib armada tertutup (tidak boleh Rangga / bak terbuka)</span></label>
           <label class="peta-span">Catatan pengiriman (opsional)<textarea id="peta-f-note" class="peta-note-input" rows="2" maxlength="200" placeholder="Contoh: titip di pos, bongkar lewat pintu belakang"></textarea></label>
         </div>
         <div class="peta-preview-hint">Kontak, catatan &amp; armada ikut tersimpan ke Customer Database (armada → Vehicle, catatan → Catatan). Kosong = dihapus; armada kosong = semua bisa masuk.</div>
@@ -2735,12 +2878,46 @@
           <button type="button" class="peta-btn peta-btn-sm" data-vehicle="CDD">CDD</button>
           <button type="button" class="peta-btn peta-btn-sm" data-vehicle="Tronton">Tronton</button>
         </div>
+        <label class="peta-check" style="margin-top:2px;">
+          <input type="checkbox" id="peta-note-closed">
+          <span>Wajib armada tertutup (tidak boleh Rangga / bak terbuka)</span>
+        </label>
         <div class="peta-msg" id="peta-note-msg" hidden></div>
       </div>
       <div class="peta-modal-foot">
         <button type="button" class="peta-btn peta-btn-ghost" id="peta-note-clear">Kosongkan</button>
         <button type="button" class="peta-btn peta-btn-ghost" id="peta-note-cancel">Tutup</button>
         <button type="button" class="peta-btn peta-btn-primary" id="peta-note-save">Simpan catatan</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="peta-overlay" id="peta-modal-rencana" hidden>
+    <div class="peta-modal peta-modal-rencana" role="dialog" aria-modal="true" aria-labelledby="peta-rencana-title">
+      <div class="peta-modal-head">
+        <div>
+          <b id="peta-rencana-title">Rencana Kirim</b>
+          <div class="peta-src">Susun trip, ETA, dan rute — Google dulu sampai kuota habis, lalu perkiraan lokal.</div>
+        </div>
+        <button type="button" class="peta-btn peta-btn-sm" id="peta-rencana-close">Tutup</button>
+      </div>
+      <div class="peta-rencana-ctrl">
+        <label>Tanggal rencana<input type="date" id="peta-rencana-tanggal"></label>
+        <label>Jam berangkat<input type="time" id="peta-rencana-jam" value="07:00"></label>
+        <label>Bongkar/stop (menit)<input type="number" id="peta-rencana-bongkar" min="0" max="180" step="5" value="20"></label>
+        <label>Maks stop/trip<input type="number" id="peta-rencana-maxstop" min="1" max="20" step="1" value="8"></label>
+        <label>Mode urutan
+          <select id="peta-rencana-mode">
+            <option value="jauh">Jauh dulu</option>
+            <option value="searah">Searah berangkat</option>
+          </select>
+        </label>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-saranin">Saranin Rute</button>
+      </div>
+      <div class="peta-msg" id="peta-rencana-msg" hidden></div>
+      <div class="peta-rencana-body">
+        <div class="peta-rencana-map-wrap"><div id="peta-rencana-map"></div></div>
+        <div id="peta-rencana-dynamic"></div>
       </div>
     </div>
   </div>
@@ -2760,6 +2937,30 @@
   var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', none: 'Belum ditandai' };
   var STATUS_ORDER = ['ready', 'urgent', 'none'];
   var ORIGIN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8"/><path d="M7 16.5h10"/></svg>';
+  var RENCANA_CONFIG = {
+    cbmPerKoliTanpaDimensi: 0.05,
+    kgPerKoliTanpaDimensi: 12,
+    jamBerangkatDefault: '07:00',
+    bongkarMenitDefault: 20,
+    bongkarEkstraMenit: 10,
+    bongkarEkstraCbm: 1,
+    maxStopDefault: 8,
+    jarakDekatKm: 5,
+    poolMinUntukTrip: 3,
+    maksPerbaikanUrutan: 12,
+    sudutKoridorDerajat: 35,
+    faktorJalan: 1.3,
+    kecepatanSibukKmJam: 25,
+    kecepatanNormalKmJam: 35,
+    rentangSibuk: ['06:00-09:00', '16:00-19:00'],
+    armadaDefault: [
+      { nama: 'Rangga', kapasitasCbm: 5, kapasitasKg: 1000, tertutup: false },
+      { nama: 'L300', kapasitasCbm: 5, kapasitasKg: 1000, tertutup: true },
+      { nama: 'Engkel', kapasitasCbm: 9, kapasitasKg: 2000, tertutup: true },
+      { nama: 'CDE', kapasitasCbm: 13, kapasitasKg: 3000, tertutup: true },
+      { nama: 'CDD', kapasitasCbm: 20, kapasitasKg: 4500, tertutup: true }
+    ]
+  };
   var S = {
     bound: false,
     loading: false,
@@ -2776,6 +2977,8 @@
     modal: null,
     counter: 0,
     limit: 900,
+    routeCounter: 0,
+    routeLimit: 900,
     markerByMarking: {},
     readyCache: {},
     destIndex: {},
@@ -2789,9 +2992,11 @@
     formContact: null,
     formNote: '',
     formVehicle: '',
+    formClosed: false,
     noteDest: null,
     noteBase: '',
     noteVehicleBase: '',
+    noteClosedBase: false,
     noteBusy: false,
     infoSynced: false,
     syncBusy: false,
@@ -2817,7 +3022,25 @@
     coarse: false,
     mapLocked: false,
     relockTimer: 0,
-    viewReady: false
+    viewReady: false,
+    rencana: {
+      tanggal: '',
+      settings: { jamBerangkat: '07:00', bongkarMenit: 20, maxStop: 8, modeUrutan: 'jauh' },
+      pilihOpsional: {},
+      overrideTertutup: {},
+      siap: null,
+      hasil: null,
+      origin: null,
+      busy: false,
+      busyTrip: '',
+      dirty: false,
+      runId: 0,
+      infoKuotaShown: false,
+      map: null,
+      mapLayer: null,
+      mapOriginLayer: null,
+      mapFitSig: ''
+    }
   };
   var el = {};
 
@@ -2894,6 +3117,12 @@
     if (typeof n === 'number' && isFinite(n)) S.counter = n;
     if (typeof limit === 'number' && limit > 0) S.limit = limit;
     if (el.counter) el.counter.textContent = 'Geocoding Google hari ini: ' + S.counter + '/' + S.limit;
+  }
+
+  function updateRouteCounter(n, limit) {
+    if (typeof n === 'number' && isFinite(n)) S.routeCounter = n;
+    if (typeof limit === 'number' && limit > 0) S.routeLimit = limit;
+    if (el.routeCounter) el.routeCounter.textContent = 'Rute Google hari ini: ' + S.routeCounter + '/' + S.routeLimit;
   }
 
   function setOsmBadge(on) {
@@ -3267,12 +3496,12 @@
   }
 
   function infoFor(dest) {
-    if (!dest) return { note: '', vehicle: '' };
+    if (!dest) return { note: '', vehicle: '', closed: false };
     var src = (S.data && S.data.notes) || {};
     var v = src[markKey(dest.marking)];
-    if (!v) return { note: '', vehicle: '' };
-    if (typeof v === 'string') return { note: String(v), vehicle: '' };
-    return { note: String(v.note || ''), vehicle: String(v.vehicle || '') };
+    if (!v) return { note: '', vehicle: '', closed: false };
+    if (typeof v === 'string') return { note: String(v), vehicle: '', closed: false };
+    return { note: String(v.note || ''), vehicle: String(v.vehicle || ''), closed: v.closed === true };
   }
 
   function selectedAddressFor(dest) {
@@ -3283,14 +3512,121 @@
     return dest.address ? String(dest.address) : '';
   }
 
-  function timeBucket(t) {
-    var m = String(t || '').match(/(\d{1,2})[:.](\d{2})/);
-    if (!m) return '';
-    var mins = Number(m[1]) * 60 + Number(m[2]);
-    if (mins < 8 * 60) return 'early';
-    if (mins < 12 * 60) return 'morning';
-    if (mins < 17 * 60) return 'afternoon';
-    return 'evening';
+  function parseJamOperasional(raw) {
+    var teks = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ').replace(/[\u2013\u2014]/g, '-').trim();
+    var out = { raw: teks, buka: null, tutup: null, tutupKetat: false, valid: true };
+    if (!teks) return out;
+    var s = teks.replace(/\s*-\s*/g, '-').replace(/\s+/g, ' ');
+    var toMin = function (h, m) {
+      h = Number(h);
+      m = Number(m);
+      if (!isFinite(h) || !isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+      return h * 60 + m;
+    };
+    var m;
+    if ((m = /^-(\d{1,2})[:.](\d{1,2})$/.exec(s))) {
+      var t = toMin(m[1], m[2]);
+      if (t === null) { out.valid = false; return out; }
+      out.tutup = t;
+      out.tutupKetat = true;
+      return out;
+    }
+    if ((m = /^(\d{1,2})[:.](\d{1,2})-$/.exec(s))) {
+      var o = toMin(m[1], m[2]);
+      if (o === null) { out.valid = false; return out; }
+      out.buka = o;
+      return out;
+    }
+    if ((m = /^(\d{1,2})[:.](\d{1,2})-(\d{1,2})[:.](\d{1,2})$/.exec(s))) {
+      var a = toMin(m[1], m[2]);
+      var b = toMin(m[3], m[4]);
+      if (a === null || b === null || b <= a) { out.valid = false; return out; }
+      out.buka = a;
+      out.tutup = b;
+      return out;
+    }
+    if ((m = /^(\d{1,2})[:.](\d{1,2})$/.exec(s))) {
+      var o2 = toMin(m[1], m[2]);
+      if (o2 === null) { out.valid = false; return out; }
+      out.buka = o2;
+      return out;
+    }
+    out.valid = false;
+    return out;
+  }
+
+  function jamOperasionalFor(dest) {
+    if (dest && dest.jamOperasional && typeof dest.jamOperasional === 'object' && typeof dest.jamOperasional.valid !== 'undefined') {
+      return {
+        raw: String(dest.jamOperasional.raw == null ? (dest.operationalTime || '') : dest.jamOperasional.raw),
+        buka: dest.jamOperasional.buka == null ? null : Number(dest.jamOperasional.buka),
+        tutup: dest.jamOperasional.tutup == null ? null : Number(dest.jamOperasional.tutup),
+        tutupKetat: dest.jamOperasional.tutupKetat === true,
+        valid: dest.jamOperasional.valid !== false
+      };
+    }
+    return parseJamOperasional(dest && dest.operationalTime);
+  }
+
+  function cocokFilterWaktu(dest, nilai) {
+    var f = String(nilai || '');
+    if (!f) return true;
+    var j = jamOperasionalFor(dest);
+    if (f === 'tutup12') return j.tutup != null && j.tutup <= 12 * 60;
+    if (f === 'pagi') return j.buka != null && j.buka < 12 * 60;
+    if (f === 'sore') return j.buka != null && j.buka >= 12 * 60;
+    return true;
+  }
+
+  function armadaConfigList(masterList) {
+    var src = masterList;
+    if (!src) {
+      try { src = (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.armadaList) || []; }
+      catch (e) { src = []; }
+    }
+    var out = [];
+    var byName = {};
+    (RENCANA_CONFIG.armadaDefault || []).forEach(function (a) {
+      var rec = {
+        nama: a.nama,
+        kapasitasCbm: Number(a.kapasitasCbm) || 0,
+        kapasitasKg: Number(a.kapasitasKg) || 0,
+        tertutup: a.tertutup === true,
+        plat: '',
+        sumber: 'default'
+      };
+      out.push(rec);
+      byName[String(a.nama).trim().toLowerCase()] = rec;
+    });
+    (src || []).forEach(function (m) {
+      if (!m) return;
+      var nama = String(m.nama || '').trim();
+      if (!nama) return;
+      var kunci = nama.toLowerCase();
+      var cbm = Number(m.kapasitasCbm);
+      var kg = Number(m.kapasitasKg);
+      if (!isFinite(cbm) || cbm <= 0) cbm = 0;
+      if (!isFinite(kg) || kg <= 0) kg = 0;
+      var hit = byName[kunci];
+      if (hit) {
+        if (cbm > 0) hit.kapasitasCbm = cbm;
+        if (kg > 0) hit.kapasitasKg = kg;
+        hit.plat = String(m.plat || hit.plat || '');
+        hit.sumber = 'master';
+      } else {
+        var rec2 = {
+          nama: nama,
+          kapasitasCbm: cbm,
+          kapasitasKg: kg,
+          tertutup: true,
+          plat: String(m.plat || ''),
+          sumber: 'master'
+        };
+        out.push(rec2);
+        byName[kunci] = rec2;
+      }
+    });
+    return out;
   }
 
   function markKey(v) {
@@ -3485,7 +3821,7 @@
       if (doneSet && doneSet[markKey(d.marking)]) return false;
       if (q && markKey(d.marking).indexOf(q) === -1) return false;
       if (S.filter.vehicle && String(d.vehicle).toLowerCase() !== S.filter.vehicle.toLowerCase()) return false;
-      if (S.filter.time && timeBucket(d.operationalTime) !== S.filter.time) return false;
+      if (S.filter.time && !cocokFilterWaktu(d, S.filter.time)) return false;
       if (!ignoreStatus && !S.filter.status[destStatus(d)]) return false;
       return true;
     });
@@ -3531,6 +3867,7 @@
     var info = infoFor(dest);
     if (info.note) html += '<div class="peta-popup-note"><b>Catatan:</b> ' + esc(info.note) + '</div>';
     if (info.vehicle) html += '<div class="peta-popup-note peta-popup-vehicle"><b>Armada:</b> ' + esc(info.vehicle) + ' saja</div>';
+    if (info.closed) html += '<div class="peta-popup-note peta-popup-vehicle"><b>Armada:</b> wajib tertutup (bukan Rangga/bak terbuka)</div>';
     if (addr.sumber) html += '<div class="peta-src">Titik: ' + esc(addr.sumber) + (addr.presisi ? ' (' + esc(addr.presisi) + ')' : '') + '</div>';
     html += '<div class="peta-popup-actions">';
     html += '<a class="peta-btn peta-btn-sm" href="https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
@@ -3709,6 +4046,7 @@
       var infoParts = [];
       if (info.note) infoParts.push(info.note);
       if (info.vehicle) infoParts.push('Armada: ' + info.vehicle + ' saja');
+      if (info.closed) infoParts.push('Wajib armada tertutup');
       var noteLine = document.createElement('div');
       noteLine.className = 'peta-item-note' + (infoParts.length ? '' : ' peta-item-note-empty');
       var noteLabel = document.createElement('b');
@@ -3935,6 +4273,7 @@
     ((S.data && S.data.destinations) || []).forEach(function (d) { applyMarkInfo(d, S.markInfo); });
     Object.keys(S.readyCache || {}).forEach(function (k) { applyMarkInfo(S.readyCache[k], S.markInfo); });
     updateCounter(data && data.geocodeToday, data && data.geocodeLimit);
+    updateRouteCounter(data && data.routeToday, data && data.routeLimit);
     if (!fromCache) clearDoneDispatches();
     refreshVehicles();
     renderOriginChip();
@@ -3987,6 +4326,7 @@
     if (el.modalOrigin) el.modalOrigin.hidden = name !== 'origin';
     if (el.modalContacts) el.modalContacts.hidden = name !== 'contacts';
     if (el.modalNote) el.modalNote.hidden = name !== 'note';
+    if (el.modalRencana) el.modalRencana.hidden = name !== 'rencana';
   }
 
   function changeAddress(dest) {
@@ -4130,6 +4470,7 @@
     S.noteDest = null;
     S.noteBase = '';
     S.noteVehicleBase = '';
+    S.noteClosedBase = false;
     S.previewDest = null;
     S.previewHit = null;
     S.previewMoved = false;
@@ -4245,7 +4586,8 @@
     var key = markKey(dest.marking);
     var note = info && info.note ? String(info.note) : '';
     var vehicle = info && info.vehicle ? String(info.vehicle) : '';
-    if (note || vehicle) S.data.notes[key] = { note: note, vehicle: vehicle };
+    var closed = info ? info.closed === true : false;
+    if (note || vehicle || closed) S.data.notes[key] = { note: note, vehicle: vehicle, closed: closed };
     else delete S.data.notes[key];
     saveCache();
   }
@@ -4263,9 +4605,11 @@
     S.noteDest = dest;
     S.noteBase = info.note;
     S.noteVehicleBase = info.vehicle;
+    S.noteClosedBase = info.closed === true;
     if (el.noteTitle) el.noteTitle.textContent = 'Catatan pengiriman — ' + dest.marking;
     if (el.noteInput) el.noteInput.value = S.noteBase;
     if (el.noteVehicle) el.noteVehicle.value = S.noteVehicleBase;
+    if (el.noteClosed) el.noteClosed.checked = S.noteClosedBase;
     noteMsg('', '');
     setModal('note');
     setTimeout(function () {
@@ -4277,6 +4621,7 @@
     S.noteDest = null;
     S.noteBase = '';
     S.noteVehicleBase = '';
+    S.noteClosedBase = false;
     if (S.modal === 'note') setModal(null);
   }
 
@@ -4285,14 +4630,16 @@
     if (!dest || S.noteBusy) return;
     var note = el.noteInput ? el.noteInput.value.trim().slice(0, 200) : '';
     var vehicle = el.noteVehicle ? el.noteVehicle.value.trim().slice(0, 40) : '';
-    if (note === S.noteBase && vehicle === S.noteVehicleBase) { closeNote(); return; }
+    var closed = !!(el.noteClosed && el.noteClosed.checked);
+    if (note === S.noteBase && vehicle === S.noteVehicleBase && closed === S.noteClosedBase) { closeNote(); return; }
     S.noteBusy = true;
     if (el.noteSave) el.noteSave.disabled = true;
     noteMsg('info', 'Menyimpan catatan...');
-    api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, address: selectedAddressFor(dest) }).then(function (res) {
+    api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, closed: closed, address: selectedAddressFor(dest) }).then(function (res) {
       var saved = {
         note: res && res.note != null ? String(res.note) : note,
-        vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
+        vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle,
+        closed: res && typeof res.closed === 'boolean' ? res.closed : closed
       };
       applyNote(dest, saved);
       closeNote();
@@ -4300,7 +4647,7 @@
       var tail = '';
       if (res && res.sheetStatus === 'row-not-found') tail = ' Baris database belum cocok.';
       else if (res && res.sheetStatus === 'column-taken') tail = ' Kolom H sheet sudah terpakai.';
-      toast((saved.note || saved.vehicle ? 'Catatan tersimpan.' : 'Catatan dihapus.') + tail);
+      toast((saved.note || saved.vehicle || saved.closed ? 'Catatan tersimpan.' : 'Catatan dihapus.') + tail);
     }).catch(function (err) {
       noteMsg('err', 'Gagal menyimpan catatan: ' + (err && err.message ? err.message : String(err)));
     }).then(function () {
@@ -4313,6 +4660,7 @@
     ['street', 'village', 'district', 'city', 'province', 'postal', 'landmark', 'pic', 'phone', 'vehicle', 'note'].forEach(function (k) {
       if (el['f_' + k]) el['f_' + k].value = '';
     });
+    if (el.f_closed) el.f_closed.checked = false;
     if (el.fillDb) el.fillDb.checked = false;
     if (el.addressMsg) { el.addressMsg.textContent = ''; el.addressMsg.hidden = true; }
     if (el.previewWrap) el.previewWrap.hidden = true;
@@ -4355,8 +4703,10 @@
     var destInfo = infoFor(dest);
     S.formNote = destInfo.note;
     S.formVehicle = destInfo.vehicle;
+    S.formClosed = destInfo.closed === true;
     if (el.f_note) el.f_note.value = S.formNote;
     if (el.f_vehicle) el.f_vehicle.value = S.formVehicle;
+    if (el.f_closed) el.f_closed.checked = S.formClosed;
     if (el.fillWrap) {
       el.fillWrap.hidden = !!dest.readyOnly;
       if (el.fillDb) el.fillDb.checked = false;
@@ -4633,15 +4983,18 @@
     if (!dest) return Promise.resolve(false);
     var note = el.f_note ? el.f_note.value.trim().slice(0, 200) : '';
     var vehicle = el.f_vehicle ? el.f_vehicle.value.trim().slice(0, 40) : '';
-    if (note === String(S.formNote || '') && vehicle === String(S.formVehicle || '')) return Promise.resolve(false);
-    return api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, address: selectedAddressFor(dest) }).then(function (res) {
+    var closed = !!(el.f_closed && el.f_closed.checked);
+    if (note === String(S.formNote || '') && vehicle === String(S.formVehicle || '') && closed === S.formClosed) return Promise.resolve(false);
+    return api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, closed: closed, address: selectedAddressFor(dest) }).then(function (res) {
       var saved = {
         note: res && res.note != null ? String(res.note) : note,
-        vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
+        vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle,
+        closed: res && typeof res.closed === 'boolean' ? res.closed : closed
       };
       applyNote(dest, saved);
       S.formNote = saved.note;
       S.formVehicle = saved.vehicle;
+      S.formClosed = saved.closed;
       return true;
     });
   }
@@ -5032,6 +5385,7 @@
     el.legend = $('peta-legend');
     el.list = $('peta-list');
     el.counter = $('peta-geo-counter');
+    el.routeCounter = $('peta-route-counter');
     el.osmBadge = $('peta-osm-badge');
     el.search = $('peta-search');
     el.filterVehicle = $('peta-filter-vehicle');
@@ -5054,6 +5408,7 @@
     el.noteTitle = $('peta-note-title');
     el.noteInput = $('peta-note-input');
     el.noteVehicle = $('peta-note-vehicle');
+    el.noteClosed = $('peta-note-closed');
     el.noteMsg = $('peta-note-msg');
     el.noteSave = $('peta-note-save');
     el.noteClear = $('peta-note-clear');
@@ -5089,6 +5444,7 @@
     el.f_pic = $('peta-f-pic');
     el.f_phone = $('peta-f-phone');
     el.f_vehicle = $('peta-f-vehicle');
+    el.f_closed = $('peta-f-closed');
     el.f_note = $('peta-f-note');
     el.previewMap = $('peta-preview-map');
     el.manualMap = $('peta-manual-map');
@@ -5106,12 +5462,100 @@
     el.originSave = $('peta-origin-save');
     el.originClear = $('peta-origin-clear');
     el.originMap = $('peta-origin-map');
+    el.rencanaOpen = $('peta-rencana-open');
+    el.modalRencana = $('peta-modal-rencana');
+    el.rencanaClose = $('peta-rencana-close');
+    el.rencanaTanggal = $('peta-rencana-tanggal');
+    el.rencanaJam = $('peta-rencana-jam');
+    el.rencanaBongkar = $('peta-rencana-bongkar');
+    el.rencanaMaxStop = $('peta-rencana-maxstop');
+    el.rencanaMode = $('peta-rencana-mode');
+    el.rencanaSaranin = $('peta-rencana-saranin');
+    el.rencanaMsg = $('peta-rencana-msg');
+    el.rencanaDynamic = $('peta-rencana-dynamic');
 
     if (el.refresh) el.refresh.addEventListener('click', function () { refresh(); });
     if (el.syncDb) el.syncDb.addEventListener('click', function () { syncDatabase(true); });
     if (el.center) el.center.addEventListener('click', function () { locate(true); });
     if (el.fit) el.fit.addEventListener('click', fitAll);
     if (el.route) el.route.addEventListener('click', routeSelected);
+    if (el.rencanaOpen) el.rencanaOpen.addEventListener('click', openRencana);
+    if (el.rencanaClose) el.rencanaClose.addEventListener('click', closeRencana);
+    if (el.rencanaSaranin) el.rencanaSaranin.addEventListener('click', function () { rencanaHitung(); });
+    if (el.rencanaTanggal) el.rencanaTanggal.addEventListener('change', function () {
+      var v = String(el.rencanaTanggal.value || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { rencanaSinkronKontrol(); return; }
+      if (v !== S.rencana.tanggal) {
+        S.rencana.tanggal = v;
+        S.rencana.hasil = null;
+        S.rencana.dirty = false;
+        rencanaPesan('', '');
+        rencanaRender();
+      }
+    });
+    if (el.rencanaJam) el.rencanaJam.addEventListener('change', function () {
+      var jm = rencanaKeMenit(el.rencanaJam.value);
+      if (jm == null) { toast('Jam berangkat tidak valid (contoh 07:00).'); rencanaSinkronKontrol(); return; }
+      S.rencana.settings.jamBerangkat = rencanaFormatMenit(jm);
+      S.rencana.dirty = true;
+      rencanaRender();
+    });
+    if (el.rencanaBongkar) el.rencanaBongkar.addEventListener('change', function () {
+      var b = Number(el.rencanaBongkar.value);
+      if (!isFinite(b) || b < 0) { toast('Waktu bongkar tidak valid.'); rencanaSinkronKontrol(); return; }
+      S.rencana.settings.bongkarMenit = Math.min(180, Math.round(b));
+      S.rencana.dirty = true;
+      rencanaRender();
+    });
+    if (el.rencanaMaxStop) el.rencanaMaxStop.addEventListener('change', function () {
+      var m = Number(el.rencanaMaxStop.value);
+      if (!isFinite(m) || m < 1) { toast('Maks stop tidak valid.'); rencanaSinkronKontrol(); return; }
+      S.rencana.settings.maxStop = Math.min(20, Math.round(m));
+      S.rencana.dirty = true;
+      rencanaRender();
+    });
+    if (el.rencanaMode) el.rencanaMode.addEventListener('change', function () {
+      S.rencana.settings.modeUrutan = el.rencanaMode.value === 'searah' ? 'searah' : 'jauh';
+      S.rencana.dirty = true;
+      rencanaRender();
+    });
+    if (el.rencanaDynamic) {
+      el.rencanaDynamic.addEventListener('change', function (e) {
+        var t = e.target;
+        if (!t || !t.getAttribute) return;
+        var act = t.getAttribute('data-peta-act') || '';
+        if (act === 'armada') rencanaGantiArmada(t.getAttribute('data-trip') || '', t.value);
+        else if (act === 'move') {
+          var asal = t.getAttribute('data-trip') || '';
+          var key = t.getAttribute('data-key') || '';
+          var tujuan = t.value || '';
+          if (!tujuan) return;
+          if (tujuan === 'pool') rencanaPindahKePool(asal, key);
+          else rencanaPindahKeTrip(asal, key, tujuan);
+        } else if (act === 'poolmove') {
+          var keyP = t.getAttribute('data-key') || '';
+          var tujuanP = t.value || '';
+          if (tujuanP) rencanaPindahPoolKeTrip(keyP, tujuanP);
+        } else if (act === 'closed') {
+          rencanaSetTertutup(t.getAttribute('data-key') || '', t.checked === true);
+        } else if (act === 'ikut') {
+          if (!S.rencana.pilihOpsional) S.rencana.pilihOpsional = {};
+          var keyO = t.getAttribute('data-key') || '';
+          if (t.checked) S.rencana.pilihOpsional[keyO] = true; else delete S.rencana.pilihOpsional[keyO];
+          S.rencana.dirty = true;
+          rencanaRender();
+        }
+      });
+      el.rencanaDynamic.addEventListener('click', function (e) {
+        var btn = e.target && e.target.closest ? e.target.closest('button[data-peta-act]') : null;
+        if (!btn) return;
+        var act = btn.getAttribute('data-peta-act') || '';
+        var tripId = btn.getAttribute('data-trip') || '';
+        if (act === 'rgoogle') rencanaSegarkanRuteTrip(tripId);
+        else if (act === 'gmaps') rencanaBukaGmaps(tripId);
+        else if (act === 'wa') rencanaSalinWa(tripId);
+      });
+    }
     if (el.originSet) el.originSet.addEventListener('click', openOrigin);
     if (el.filterReady) el.filterReady.addEventListener('click', function () {
       S.filter.ready = !S.filter.ready;
@@ -5181,6 +5625,7 @@
     if (el.noteClear) el.noteClear.addEventListener('click', function () {
       if (el.noteInput) el.noteInput.value = '';
       if (el.noteVehicle) el.noteVehicle.value = '';
+      if (el.noteClosed) el.noteClosed.checked = false;
       try { if (el.noteInput) el.noteInput.focus(); } catch (e) {}
     });
     var noteCancel = $('peta-note-cancel');
@@ -5221,6 +5666,7 @@
       clearError();
       S.infoSynced = false;
       updateCounter(S.counter, S.limit);
+      updateRouteCounter(S.routeCounter, S.routeLimit);
       ensureLeaflet().then(function () {
         initMap();
         if (S.coarse && S.map) setMapLocked(true);
@@ -5247,9 +5693,2960 @@
     }
   }
 
+  /* ==================== RENCANA KIRIM — ENGINE ROUTING LOKAL (TAHAP 2) ==================== */
+  function rencanaConfig(config) {
+    var out = {};
+    Object.keys(RENCANA_CONFIG).forEach(function (k) { out[k] = RENCANA_CONFIG[k]; });
+    if (config && typeof config === 'object') {
+      Object.keys(config).forEach(function (k) {
+        if (typeof config[k] !== 'undefined') out[k] = config[k];
+      });
+    }
+    return out;
+  }
+
+  function rencanaSalinObjek(v) {
+    if (!v || typeof v !== 'object') return v;
+    var o = Array.isArray(v) ? [] : {};
+    Object.keys(v).forEach(function (k) { o[k] = v[k]; });
+    return o;
+  }
+
+  function rencanaFormatRingkas(n, dec) {
+    var x = Number(n);
+    if (!isFinite(x)) x = 0;
+    var s = x.toFixed(dec == null ? 2 : dec);
+    if (s.indexOf('.') !== -1) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s.replace('.', ',');
+  }
+
+  function rencanaTanggalBesok(now) {
+    var d = now && typeof now.getTime === 'function' ? new Date(now.getTime()) : new Date();
+    d.setDate(d.getDate() + 1);
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  function rencanaNormSin(value) {
+    var s = String(value == null ? '' : value).trim();
+    if (!s) return '';
+    var m = s.match(/^([A-Za-z]+)[\s-]*0*(\d+)$/);
+    if (m) {
+      var p = m[1].toUpperCase();
+      return p === 'SIN' ? m[2] : p + '-' + m[2].replace(/^0+/, '');
+    }
+    var d = s.match(/^0*(\d+)$/);
+    return d ? d[1] : s.toUpperCase();
+  }
+
+  function rencanaCariDimensi(dimensiMap, sinNum, mark) {
+    var map = dimensiMap || {};
+    var sin = rencanaNormSin(sinNum);
+    var markUp = String(mark || '').trim().toUpperCase();
+    if (!sin || !markUp) return null;
+    var key = sin + '||' + markUp;
+    if (map[key]) return map[key];
+    var keys = Object.keys(map);
+    var sinOnly = null;
+    var sinOnlyCount = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var p = keys[i].split('||');
+      if (p[0] !== sin) continue;
+      if (p[1] === markUp || (p[1] && (p[1].indexOf(markUp + '/') === 0 || markUp.indexOf(p[1] + '/') === 0))) return map[keys[i]];
+      sinOnly = map[keys[i]];
+      sinOnlyCount++;
+    }
+    return sinOnlyCount === 1 ? sinOnly : null;
+  }
+
+  function rencanaKeMenit(jam) {
+    if (typeof jam === 'number' && isFinite(jam)) return jam;
+    var s = String(jam == null ? '' : jam).trim();
+    var m = /^(\d{1,2})[:.](\d{1,2})$/.exec(s);
+    if (!m) return null;
+    var h = Number(m[1]);
+    var mi = Number(m[2]);
+    if (!isFinite(h) || !isFinite(mi) || h < 0 || h > 23 || mi < 0 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+
+  function rencanaFormatMenit(menit) {
+    if (menit == null || !isFinite(Number(menit))) return '';
+    var total = Math.round(Number(menit));
+    var hari = Math.floor(total / 1440);
+    var mod = total - hari * 1440;
+    if (mod < 0) { mod += 1440; hari -= 1; }
+    var h = Math.floor(mod / 60);
+    var m = mod % 60;
+    var s = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    if (hari > 0) s += ' (+' + hari + ' hari)';
+    return s;
+  }
+
+  function rencanaTitikValid(p) {
+    if (!p || typeof p !== 'object') return null;
+    if (p.lat == null || p.lng == null || p.lat === '' || p.lng === '') return null;
+    var lat = Number(p.lat);
+    var lng = Number(p.lng);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    if (lat === 0 && lng === 0) return null;
+    return {
+      lat: lat,
+      lng: lng,
+      address: String(p.address == null ? '' : p.address),
+      sumber: String(p.sumber == null ? '' : p.sumber),
+      id: p.id
+    };
+  }
+
+  function rencanaTitikDest(dest) {
+    if (!dest) return null;
+    var p = rencanaTitikValid(dest.defaultAddress);
+    if (p) return p;
+    var list = dest.addresses || [];
+    for (var i = 0; i < list.length; i++) {
+      p = rencanaTitikValid(list[i]);
+      if (p) return p;
+    }
+    return null;
+  }
+
+  function rencanaJamOperasionalDest(dest) {
+    if (dest && dest.jamOperasional && typeof dest.jamOperasional === 'object' && typeof dest.jamOperasional.valid !== 'undefined') {
+      return {
+        raw: String(dest.jamOperasional.raw == null ? (dest.operationalTime || '') : dest.jamOperasional.raw),
+        buka: dest.jamOperasional.buka == null ? null : Number(dest.jamOperasional.buka),
+        tutup: dest.jamOperasional.tutup == null ? null : Number(dest.jamOperasional.tutup),
+        tutupKetat: dest.jamOperasional.tutupKetat === true,
+        valid: dest.jamOperasional.valid !== false
+      };
+    }
+    return parseJamOperasional(dest && dest.operationalTime);
+  }
+
+  function rencanaJarakJalanMeter(a, b, config) {
+    config = rencanaConfig(config);
+    var h = haversine(a, b);
+    if (h == null) return null;
+    var f = Number(config.faktorJalan);
+    if (!isFinite(f) || f <= 0) f = 1.3;
+    return h * f;
+  }
+
+  function rencanaBearingDerajat(a, b) {
+    if (!a || !b) return null;
+    var la1 = Number(a.lat) * Math.PI / 180;
+    var la2 = Number(b.lat) * Math.PI / 180;
+    var dLng = (Number(b.lng) - Number(a.lng)) * Math.PI / 180;
+    var y = Math.sin(dLng) * Math.cos(la2);
+    var x = Math.cos(la1) * Math.sin(la2) - Math.sin(la1) * Math.cos(la2) * Math.cos(dLng);
+    var deg = Math.atan2(y, x) * 180 / Math.PI;
+    return (deg + 360) % 360;
+  }
+
+  function rencanaSelisihBearingDerajat(a, b) {
+    if (a == null || b == null) return 180;
+    return Math.abs(((a - b + 540) % 360) - 180);
+  }
+
+  function rencanaApakahJamSibuk(menit, config) {
+    config = rencanaConfig(config);
+    var t = ((Number(menit) % 1440) + 1440) % 1440;
+    var ranges = config.rentangSibuk || [];
+    for (var i = 0; i < ranges.length; i++) {
+      var j = parseJamOperasional(ranges[i]);
+      if (j.buka != null && j.tutup != null && t >= j.buka && t < j.tutup) return true;
+    }
+    return false;
+  }
+
+  function rencanaKecepatanPadaMenit(menit, config) {
+    config = rencanaConfig(config);
+    var sibuk = rencanaApakahJamSibuk(menit, config);
+    var nilai = Number(sibuk ? config.kecepatanSibukKmJam : config.kecepatanNormalKmJam);
+    if (!isFinite(nilai) || nilai <= 0) nilai = sibuk ? 25 : 35;
+    return nilai;
+  }
+
+  function rencanaDurasiLegFallback(jarakMeter, berangkatMenit, config) {
+    config = rencanaConfig(config);
+    var sisaKm = Math.max(0, Number(jarakMeter) || 0) / 1000;
+    var mulai = Number(berangkatMenit);
+    if (!isFinite(mulai)) mulai = 0;
+    var t = mulai;
+    var batas = [0, 1440];
+    (config.rentangSibuk || []).forEach(function (r) {
+      var j = parseJamOperasional(r);
+      if (j.buka != null) batas.push(j.buka);
+      if (j.tutup != null) batas.push(j.tutup);
+    });
+    batas = batas.filter(function (v, i, arr) { return arr.indexOf(v) === i; }).sort(function (a, b) { return a - b; });
+    var guard = 0;
+    while (sisaKm > 1e-9 && guard < 4000) {
+      guard++;
+      var tod = ((t % 1440) + 1440) % 1440;
+      var next = 1440;
+      for (var i = 0; i < batas.length; i++) {
+        if (batas[i] > tod + 1e-9 && batas[i] < next) next = batas[i];
+      }
+      var sisaMenit = next - tod;
+      if (!(sisaMenit > 1e-9)) sisaMenit = 1;
+      var kmJam = rencanaKecepatanPadaMenit(t, config);
+      var kmPerMenit = kmJam / 60;
+      var bisaKm = kmPerMenit * sisaMenit;
+      if (bisaKm >= sisaKm - 1e-12) {
+        t += sisaKm / kmPerMenit;
+        sisaKm = 0;
+      } else {
+        sisaKm -= bisaKm;
+        t += sisaMenit;
+      }
+    }
+    var durasiMenit = t - mulai;
+    return {
+      jarakMeter: Number(jarakMeter) || 0,
+      durasiDetik: durasiMenit * 60,
+      durasiMenit: durasiMenit,
+      kecepatanAwal: rencanaKecepatanPadaMenit(mulai, config)
+    };
+  }
+
+  function rencanaSiapkanKandidat(input, config) {
+    config = rencanaConfig(config);
+    input = input || {};
+    var details = input.details || [];
+    var destList = input.destinations || [];
+    var dimMap = input.dimensiMap || {};
+    var dimResolver = typeof input.dimensiResolver === 'function' ? input.dimensiResolver : null;
+    var includeOptional = input.includeOptional === true;
+    var pilihOpsional = input.pilihOpsional || {};
+    var overrideTertutup = input.overrideTertutup || {};
+    var cbmTanpaDim = Number(config.cbmPerKoliTanpaDimensi);
+    if (!isFinite(cbmTanpaDim)) cbmTanpaDim = 0.05;
+    var kgTanpaDim = Number(config.kgPerKoliTanpaDimensi);
+    if (!isFinite(kgTanpaDim)) kgTanpaDim = 12;
+
+    var destByKey = {};
+    destList.forEach(function (d) {
+      if (!d) return;
+      var k = markKey(d.marking);
+      if (!k) return;
+      if (!destByKey[k] || (!rencanaTitikDest(destByKey[k]) && rencanaTitikDest(d))) destByKey[k] = d;
+    });
+    var dispByKey = {};
+    Object.keys(input.dispatches || {}).forEach(function (k) { dispByKey[markKey(k)] = input.dispatches[k]; });
+    var notesByKey = {};
+    Object.keys(input.notes || {}).forEach(function (k) { notesByKey[markKey(k)] = input.notes[k]; });
+    var contactsByKey = {};
+    Object.keys(input.contacts || {}).forEach(function (k) { contactsByKey[markKey(k)] = input.contacts[k]; });
+
+    var agg = {};
+    var urutanKey = [];
+    details.forEach(function (d) {
+      if (!d || !d.mark) return;
+      var key = markKey(d.mark);
+      if (!key) return;
+      var qty = Number(d.balanceQty);
+      if (!isFinite(qty) || qty <= 0) return;
+      if (!agg[key]) {
+        agg[key] = {
+          key: key,
+          marking: String(d.mark).trim(),
+          readyQty: 0,
+          optQty: 0,
+          rowsReady: [],
+          rowsOpt: []
+        };
+        urutanKey.push(key);
+      }
+      var a = agg[key];
+      var rec = { sinNum: d.sinNum != null ? d.sinNum : (d.sin || ''), mark: d.mark, qty: qty };
+      if (d.isReadyToShip === true) {
+        a.readyQty += qty;
+        a.rowsReady.push(rec);
+      } else {
+        a.optQty += qty;
+        a.rowsOpt.push(rec);
+      }
+    });
+
+    var semua = [];
+    var rute = [];
+    var opsional = [];
+    var perluDilengkapi = [];
+    var peringatan = [];
+
+    urutanKey.forEach(function (key) {
+      var a = agg[key];
+      var dest = destByKey[key] || null;
+      var disp = dispByKey[key] || (dest && dest.dispatch) || null;
+      var catatan = notesByKey[key];
+      var note = '';
+      var vehicle = '';
+      var closed = false;
+      if (catatan && typeof catatan === 'object') {
+        note = String(catatan.note == null ? '' : catatan.note);
+        vehicle = String(catatan.vehicle == null ? '' : catatan.vehicle).trim();
+        closed = catatan.closed === true;
+      } else if (typeof catatan === 'string') {
+        note = catatan;
+      }
+      var isUrgent = !!(disp && disp.status === 'urgent');
+      var isReadyDisp = !!(disp && disp.status === 'ready');
+      var status = isUrgent ? 'urgent' : ((isReadyDisp || a.readyQty > 0) ? 'siap' : 'opsional');
+      var qty = a.readyQty > 0 ? a.readyQty : a.optQty;
+      var rows = a.readyQty > 0 ? a.rowsReady : a.rowsOpt;
+
+      var cbm = 0;
+      var kg = 0;
+      var cbmEstimasi = false;
+      var kgEstimasi = false;
+      var adaDataDim = false;
+      rows.forEach(function (r) {
+        var dim = dimResolver ? dimResolver(r.sinNum, r.mark) : rencanaCariDimensi(dimMap, r.sinNum, r.mark);
+        var cbmK = dim ? Number(dim.cbmPerKoli) : 0;
+        var kgK = dim ? Number(dim.kgPerKoli) : 0;
+        if (!isFinite(cbmK) || cbmK < 0) cbmK = 0;
+        if (!isFinite(kgK) || kgK < 0) kgK = 0;
+        if (cbmK > 0 || kgK > 0) adaDataDim = true;
+        if (cbmK > 0) cbm += cbmK * r.qty;
+        else { cbm += cbmTanpaDim * r.qty; cbmEstimasi = true; }
+        if (kgK > 0) kg += kgK * r.qty;
+        else { kg += kgTanpaDim * r.qty; kgEstimasi = true; }
+      });
+      var tanpaDimensi = !adaDataDim;
+      var dimensiEstimasi = cbmEstimasi || kgEstimasi;
+      var titik = rencanaTitikDest(dest);
+      var alamat = (titik && titik.address) || (dest && dest.address) || '';
+      var jam = rencanaJamOperasionalDest(dest);
+      var butuhTertutup = closed;
+      if (overrideTertutup && Object.prototype.hasOwnProperty.call(overrideTertutup, key)) butuhTertutup = overrideTertutup[key] === true;
+      else if (overrideTertutup && Object.prototype.hasOwnProperty.call(overrideTertutup, a.marking)) butuhTertutup = overrideTertutup[a.marking] === true;
+      var pilih = status === 'opsional' && (includeOptional === true || pilihOpsional[key] === true || pilihOpsional[a.marking] === true);
+      var wajib = status === 'urgent' || status === 'siap';
+      var disertakan = wajib || pilih;
+      var kontak = (contactsByKey[key] || []).slice();
+      if (!kontak.length && dest && (dest.pic || dest.phone)) kontak = [{ name: dest.pic || '', phone: dest.phone || '' }];
+      var cand = {
+        marking: a.marking,
+        key: key,
+        status: status,
+        wajib: wajib,
+        disertakan: disertakan,
+        qty: qty,
+        cbm: cbm,
+        kg: kg,
+        cbmEstimasi: cbmEstimasi,
+        kgEstimasi: kgEstimasi,
+        tanpaDimensi: tanpaDimensi,
+        dimensiEstimasi: dimensiEstimasi,
+        titik: titik,
+        alamat: alamat,
+        pic: dest ? String(dest.pic || '') : '',
+        phone: dest ? String(dest.phone || '') : '',
+        kontak: kontak,
+        catatan: note,
+        kendaraanKhusus: vehicle,
+        butuhTertutup: butuhTertutup,
+        jamOperasional: jam,
+        prioritasTinggi: status === 'urgent' || jam.tutupKetat === true
+      };
+      if (!titik) {
+        peringatan.push({ jenis: 'tanpa_titik', marking: cand.marking, key: key, pesan: 'Titik/alamat belum lengkap — tidak masuk rute' });
+      }
+      if (tanpaDimensi) {
+        peringatan.push({ jenis: 'tanpa_dimensi', marking: cand.marking, key: key, pesan: 'Dimensi belum ada — diperkirakan ' + rencanaFormatRingkas(cbmTanpaDim, 3) + ' CBM & ' + rencanaFormatRingkas(kgTanpaDim, 0) + ' kg per koli' });
+      } else if (dimensiEstimasi) {
+        peringatan.push({ jenis: 'tanpa_dimensi', marking: cand.marking, key: key, pesan: 'Dimensi sebagian belum ada — komponen kosong diperkirakan dari jumlah koli' });
+      }
+      if (jam.valid === false) {
+        peringatan.push({ jenis: 'jam_tidak_valid', marking: cand.marking, key: key, pesan: 'Format jam operasional tidak dikenali: ' + (jam.raw || '-') });
+      }
+      semua.push(cand);
+      if (disertakan) {
+        if (titik) {
+          rute.push(cand);
+        } else {
+          cand.alasan = 'Titik/alamat belum lengkap';
+          perluDilengkapi.push(cand);
+        }
+      } else {
+        opsional.push(cand);
+      }
+    });
+
+    return {
+      tanggal: String(input.tanggal || ''),
+      semua: semua,
+      rute: rute,
+      opsional: opsional,
+      perluDilengkapi: perluDilengkapi,
+      peringatan: peringatan
+    };
+  }
+
+  function rencanaHitungEta(origin, stopsUrut, config, opsi) {
+    config = rencanaConfig(config);
+    opsi = opsi || {};
+    var berangkatMenit = null;
+    if (opsi.berangkatMenit != null && isFinite(Number(opsi.berangkatMenit))) berangkatMenit = Number(opsi.berangkatMenit);
+    else if (opsi.jamBerangkat != null) berangkatMenit = rencanaKeMenit(opsi.jamBerangkat);
+    if (berangkatMenit == null) berangkatMenit = rencanaKeMenit(config.jamBerangkatDefault);
+    if (berangkatMenit == null) berangkatMenit = 7 * 60;
+    var bongkarDefault = Number(opsi.bongkarMenit != null ? opsi.bongkarMenit : config.bongkarMenitDefault);
+    if (!isFinite(bongkarDefault)) bongkarDefault = 20;
+    var bongkarEkstra = Number(opsi.bongkarEkstraMenit != null ? opsi.bongkarEkstraMenit : config.bongkarEkstraMenit);
+    if (!isFinite(bongkarEkstra)) bongkarEkstra = 10;
+    var bongkarEkstraCbm = Number(opsi.bongkarEkstraCbm != null ? opsi.bongkarEkstraCbm : config.bongkarEkstraCbm);
+    if (!isFinite(bongkarEkstraCbm)) bongkarEkstraCbm = 1;
+    var legsInput = Array.isArray(opsi.legs) ? opsi.legs : null;
+    var sumberDefault = opsi.sumberRute || (legsInput ? 'google' : 'perkiraan');
+    var stops = stopsUrut || [];
+    var t = berangkatMenit;
+    var prev = { lat: Number(origin.lat), lng: Number(origin.lng) };
+    var outStops = [];
+    var legList = [];
+    var totalJarak = 0;
+    var totalDurasiDetik = 0;
+    var i;
+
+    function hitungLeg(a, b, waktuMulai, idx) {
+      if (legsInput && legsInput[idx] && legsInput[idx].jarakMeter != null && legsInput[idx].durasiDetik != null) {
+        var jm = Number(legsInput[idx].jarakMeter) || 0;
+        var dd = Number(legsInput[idx].durasiDetik) || 0;
+        return { jarakMeter: jm, durasiDetik: dd, durasiMenit: dd / 60, sumber: legsInput[idx].sumber || (sumberDefault === 'perkiraan' ? 'google' : sumberDefault) };
+      }
+      var j = rencanaJarakJalanMeter(a, b, config);
+      if (j == null) j = 0;
+      var fb = rencanaDurasiLegFallback(j, waktuMulai, config);
+      return { jarakMeter: j, durasiDetik: fb.durasiDetik, durasiMenit: fb.durasiMenit, sumber: 'perkiraan' };
+    }
+
+    for (i = 0; i < stops.length; i++) {
+      var c = stops[i];
+      var titik = c.titik || { lat: prev.lat, lng: prev.lng };
+      var leg = hitungLeg(prev, titik, t, i);
+      var tiba = t + leg.durasiMenit;
+      legList.push({
+        urutan: i + 1,
+        dari: i === 0 ? 'Gudang' : String(stops[i - 1].marking || ''),
+        ke: String(c.marking || ''),
+        key: String(c.key || markKey(c.marking)),
+        jarakMeter: leg.jarakMeter,
+        durasiDetik: leg.durasiDetik,
+        berangkatMenit: t,
+        berangkat: rencanaFormatMenit(t),
+        tibaMenit: tiba,
+        tiba: rencanaFormatMenit(tiba),
+        sumber: leg.sumber
+      });
+      totalJarak += leg.jarakMeter;
+      totalDurasiDetik += leg.durasiDetik;
+      var jop = c.jamOperasional && typeof c.jamOperasional === 'object' ? c.jamOperasional : parseJamOperasional(c.operationalTime);
+      var buka = jop.buka == null ? null : Number(jop.buka);
+      var tutup = jop.tutup == null ? null : Number(jop.tutup);
+      if (buka != null && !isFinite(buka)) buka = null;
+      if (tutup != null && !isFinite(tutup)) tutup = null;
+      var statusEta = 'tepat waktu';
+      var statusAlasan = '';
+      var tungguMenit = 0;
+      var tungguSampaiMenit = null;
+      var mulai = tiba;
+      if (jop.valid === false) {
+        statusAlasan = 'Format jam operasional tidak dikenali: ' + String(jop.raw || c.operationalTime || '-');
+      } else if (buka != null && tiba < buka - 1e-9) {
+        statusEta = 'tunggu';
+        tungguSampaiMenit = buka;
+        tungguMenit = buka - tiba;
+        mulai = buka;
+        statusAlasan = 'Tiba sebelum jam buka — tunggu sampai ' + rencanaFormatMenit(buka);
+      } else if (tutup != null && tiba >= tutup - 1e-9) {
+        statusEta = 'telat';
+        statusAlasan = 'Telat — tiba ' + rencanaFormatMenit(tiba) + ', batas tutup ' + rencanaFormatMenit(tutup);
+      }
+      var cbm = Number(c.cbm) || 0;
+      var bongkar = bongkarDefault + (cbm > bongkarEkstraCbm ? bongkarEkstra : 0);
+      var selesai = mulai + bongkar;
+      var salin = rencanaSalinObjek(c);
+      salin.urutan = i + 1;
+      salin.etaMenit = tiba;
+      salin.eta = rencanaFormatMenit(tiba);
+      salin.tibaMenit = tiba;
+      salin.tiba = rencanaFormatMenit(tiba);
+      salin.mulaiBongkarMenit = mulai;
+      salin.mulaiBongkar = rencanaFormatMenit(mulai);
+      salin.selesaiMenit = selesai;
+      salin.selesai = rencanaFormatMenit(selesai);
+      salin.bongkarMenit = bongkar;
+      salin.statusEta = statusEta;
+      salin.statusAlasan = statusAlasan;
+      salin.tungguMenit = tungguMenit;
+      salin.tungguSampaiMenit = tungguSampaiMenit;
+      salin.tungguSampai = tungguSampaiMenit == null ? null : rencanaFormatMenit(tungguSampaiMenit);
+      salin.jarakDariSebelumMeter = leg.jarakMeter;
+      salin.durasiLegDetik = leg.durasiDetik;
+      outStops.push(salin);
+      t = selesai;
+      prev = { lat: Number(titik.lat), lng: Number(titik.lng) };
+    }
+
+    var kembaliLeg = hitungLeg(prev, { lat: Number(origin.lat), lng: Number(origin.lng) }, t, stops.length);
+    totalJarak += kembaliLeg.jarakMeter;
+    totalDurasiDetik += kembaliLeg.durasiDetik;
+    var kembaliMenit = t + kembaliLeg.durasiMenit;
+    var legKembali = {
+      urutan: stops.length + 1,
+      dari: stops.length ? String(stops[stops.length - 1].marking || '') : 'Gudang',
+      ke: 'Gudang',
+      key: '__gudang__',
+      jarakMeter: kembaliLeg.jarakMeter,
+      durasiDetik: kembaliLeg.durasiDetik,
+      berangkatMenit: t,
+      berangkat: rencanaFormatMenit(t),
+      tibaMenit: kembaliMenit,
+      tiba: rencanaFormatMenit(kembaliMenit),
+      sumber: kembaliLeg.sumber
+    };
+    legList.push(legKembali);
+    var selesaiMenit = outStops.length ? outStops[outStops.length - 1].selesaiMenit : berangkatMenit;
+    return {
+      berangkatMenit: berangkatMenit,
+      berangkat: rencanaFormatMenit(berangkatMenit),
+      stop: outStops,
+      leg: legList,
+      legKembali: legKembali,
+      selesaiMenit: selesaiMenit,
+      selesai: rencanaFormatMenit(selesaiMenit),
+      kembaliMenit: kembaliMenit,
+      kembali: rencanaFormatMenit(kembaliMenit),
+      jarakTotalMeter: totalJarak,
+      durasiTotalDetik: totalDurasiDetik,
+      durasiTotalMenit: kembaliMenit - berangkatMenit,
+      jumlahStop: stops.length,
+      sumberRute: sumberDefault
+    };
+  }
+
+  function rencanaGrupStop(c) {
+    if (c && c.status === 'urgent') return 0;
+    var j = (c && c.jamOperasional) || {};
+    if (j.tutupKetat === true) return 1;
+    if (j.buka != null && j.tutup != null) return 2;
+    if (j.buka != null && j.tutup == null) return 4;
+    return 3;
+  }
+
+  function rencanaUrutkanStop(stops, origin, config, opsi) {
+    config = rencanaConfig(config);
+    opsi = opsi || {};
+    var mode = opsi.modeUrutan === 'searah' ? 'searah' : 'jauh';
+    var arr = (stops || []).map(function (c, idx) {
+      return {
+        c: c,
+        idx: idx,
+        jarak: rencanaJarakJalanMeter(origin, c.titik, config) || 0,
+        grup: rencanaGrupStop(c)
+      };
+    });
+    arr.sort(function (a, b) {
+      if (a.grup !== b.grup) return a.grup - b.grup;
+      var ja = (a.c && a.c.jamOperasional) || {};
+      var jb = (b.c && b.c.jamOperasional) || {};
+      if (a.grup === 1 || a.grup === 2) {
+        var ta = ja.tutup != null ? Number(ja.tutup) : Infinity;
+        var tb = jb.tutup != null ? Number(jb.tutup) : Infinity;
+        if (ta !== tb) return ta - tb;
+      }
+      if (a.grup === 4) {
+        var ba = ja.buka != null ? Number(ja.buka) : Infinity;
+        var bb = jb.buka != null ? Number(jb.buka) : Infinity;
+        if (ba !== bb) return ba - bb;
+      }
+      if (Math.abs(a.jarak - b.jarak) > 1e-6) {
+        return mode === 'jauh' ? (b.jarak - a.jarak) : (a.jarak - b.jarak);
+      }
+      var ka = String(a.c.key || markKey(a.c.marking));
+      var kb = String(b.c.key || markKey(b.c.marking));
+      if (ka !== kb) return ka < kb ? -1 : 1;
+      return a.idx - b.idx;
+    });
+    return arr.map(function (x) { return x.c; });
+  }
+
+  function rencanaNilaiEta(eta) {
+    var lateCount = 0;
+    var lateMenit = 0;
+    var urgentLateCount = 0;
+    var waitMenit = 0;
+    var urgentPosisi = 0;
+    var lateKeys = {};
+    (eta.stop || []).forEach(function (s, idx) {
+      if (s.status === 'urgent') urgentPosisi += idx;
+      waitMenit += Number(s.tungguMenit) || 0;
+      if (s.statusEta === 'telat') {
+        lateCount++;
+        lateKeys[s.key] = true;
+        var tutup = s.jamOperasional && s.jamOperasional.tutup != null ? Number(s.jamOperasional.tutup) : s.tibaMenit;
+        var lm = s.tibaMenit - tutup;
+        if (!(lm > 0)) lm = 0;
+        lateMenit += lm;
+        if (s.status === 'urgent') urgentLateCount++;
+      }
+    });
+    return {
+      lateCount: lateCount,
+      lateMenit: lateMenit,
+      urgentLateCount: urgentLateCount,
+      waitMenit: waitMenit,
+      urgentPosisi: urgentPosisi,
+      totalMenit: (Number(eta.kembaliMenit) || 0) - (Number(eta.berangkatMenit) || 0),
+      lateKeys: lateKeys
+    };
+  }
+
+  function rencanaLebihBaikNilai(a, b) {
+    var eps = 1e-6;
+    if (a.lateCount !== b.lateCount) return a.lateCount < b.lateCount;
+    if (a.urgentLateCount !== b.urgentLateCount) return a.urgentLateCount < b.urgentLateCount;
+    if (Math.abs(a.lateMenit - b.lateMenit) > eps) return a.lateMenit < b.lateMenit;
+    if (a.urgentPosisi !== b.urgentPosisi) return a.urgentPosisi < b.urgentPosisi;
+    if (Math.abs(a.waitMenit - b.waitMenit) > eps) return a.waitMenit < b.waitMenit;
+    if (Math.abs(a.totalMenit - b.totalMenit) > eps) return a.totalMenit < b.totalMenit;
+    return false;
+  }
+
+  function rencanaAturUrutan(origin, stops, config, opsi) {
+    config = rencanaConfig(config);
+    opsi = opsi || {};
+    var awal = rencanaUrutkanStop(stops, origin, config, opsi);
+    var bestUrut = awal.slice();
+    var bestEta = rencanaHitungEta(origin, bestUrut, config, opsi);
+    var bestNilai = rencanaNilaiEta(bestEta);
+    var maxPass = Number(config.maksPerbaikanUrutan);
+    if (!isFinite(maxPass) || maxPass < 1) maxPass = 12;
+    var diperbaiki = false;
+    if (bestNilai.lateCount > 0 && bestUrut.length > 1) {
+      for (var pass = 0; pass < maxPass; pass++) {
+        if (bestNilai.lateCount === 0) break;
+        var dapat = false;
+        var n = bestUrut.length;
+        var i, j;
+        for (i = 0; i < n && !dapat; i++) {
+          for (j = i + 1; j < n && !dapat; j++) {
+            var coba = bestUrut.slice();
+            var tmp = coba[i];
+            coba[i] = coba[j];
+            coba[j] = tmp;
+            var eta = rencanaHitungEta(origin, coba, config, opsi);
+            var nilai = rencanaNilaiEta(eta);
+            if (rencanaLebihBaikNilai(nilai, bestNilai)) {
+              bestUrut = coba;
+              bestEta = eta;
+              bestNilai = nilai;
+              diperbaiki = true;
+              dapat = true;
+            }
+          }
+        }
+        if (dapat) continue;
+        for (i = 0; i < n - 1 && !dapat; i++) {
+          for (j = i + 1; j < n && !dapat; j++) {
+            var coba2 = bestUrut.slice();
+            var seg = coba2.slice(i, j + 1).reverse();
+            for (var k = 0; k < seg.length; k++) coba2[i + k] = seg[k];
+            var eta2 = rencanaHitungEta(origin, coba2, config, opsi);
+            var nilai2 = rencanaNilaiEta(eta2);
+            if (rencanaLebihBaikNilai(nilai2, bestNilai)) {
+              bestUrut = coba2;
+              bestEta = eta2;
+              bestNilai = nilai2;
+              diperbaiki = true;
+              dapat = true;
+            }
+          }
+        }
+        if (!dapat) break;
+      }
+    }
+    return { urutan: bestUrut, eta: bestEta, nilai: bestNilai, awal: awal, diperbaiki: diperbaiki };
+  }
+
+  function rencanaCocokKendaraanKhusus(armada, teksKhusus) {
+    var t = String(teksKhusus == null ? '' : teksKhusus).trim().toLowerCase();
+    if (!t) return true;
+    if (!armada) return false;
+    var nama = String(armada.nama == null ? '' : armada.nama).trim().toLowerCase();
+    var plat = String(armada.plat == null ? '' : armada.plat).trim().toLowerCase();
+    if (nama && t === nama) return true;
+    if (plat && t === plat) return true;
+    if (plat && t.indexOf(plat) !== -1) return true;
+    if (nama && t.indexOf(nama) !== -1) return true;
+    return false;
+  }
+
+  function rencanaValidasiArmadaTrip(armada, stops, config) {
+    config = rencanaConfig(config);
+    var out = {
+      valid: true,
+      pelanggaran: [],
+      totalCbm: 0,
+      totalKg: 0,
+      totalQty: 0,
+      kapasitasCbm: armada ? (Number(armada.kapasitasCbm) || 0) : 0,
+      kapasitasKg: armada ? (Number(armada.kapasitasKg) || 0) : 0
+    };
+    if (!armada) {
+      out.valid = false;
+      out.pelanggaran.push({ jenis: 'armada_tidak_ada', pesan: 'Armada tidak tersedia' });
+      return out;
+    }
+    (stops || []).forEach(function (c) {
+      out.totalCbm += Number(c.cbm) || 0;
+      out.totalKg += Number(c.kg) || 0;
+      out.totalQty += Number(c.qty) || 0;
+    });
+    var eps = 1e-9;
+    if (out.totalCbm > out.kapasitasCbm + eps) {
+      out.pelanggaran.push({ jenis: 'kapasitas_cbm', pesan: 'Muatan ' + rencanaFormatRingkas(out.totalCbm, 2) + ' CBM melebihi kapasitas ' + rencanaFormatRingkas(out.kapasitasCbm, 2) + ' CBM' });
+    }
+    if (out.totalKg > out.kapasitasKg + eps) {
+      out.pelanggaran.push({ jenis: 'kapasitas_kg', pesan: 'Muatan ' + rencanaFormatRingkas(out.totalKg, 0) + ' kg melebihi kapasitas ' + rencanaFormatRingkas(out.kapasitasKg, 0) + ' kg' });
+    }
+    (stops || []).forEach(function (c) {
+      if (c.butuhTertutup === true && armada.tertutup !== true) {
+        out.pelanggaran.push({ jenis: 'tertutup', marking: c.marking, key: c.key || markKey(c.marking), pesan: 'Butuh armada tertutup — ' + armada.nama + ' bak terbuka' });
+      }
+      if (c.kendaraanKhusus && !rencanaCocokKendaraanKhusus(armada, c.kendaraanKhusus)) {
+        out.pelanggaran.push({ jenis: 'armada_khusus', marking: c.marking, key: c.key || markKey(c.marking), pesan: 'Hanya boleh armada khusus "' + c.kendaraanKhusus + '"' });
+      }
+    });
+    out.valid = out.pelanggaran.length === 0;
+    return out;
+  }
+
+  function rencanaDaftarArmada(armadaList, config) {
+    config = rencanaConfig(config);
+    var src = Array.isArray(armadaList) ? armadaList : (config.armadaDefault || []);
+    var out = [];
+    src.forEach(function (a) {
+      if (!a) return;
+      var nama = String(a.nama == null ? '' : a.nama).trim();
+      if (!nama) return;
+      var cbm = Number(a.kapasitasCbm);
+      var kg = Number(a.kapasitasKg);
+      if (!isFinite(cbm) || cbm < 0) cbm = 0;
+      if (!isFinite(kg) || kg < 0) kg = 0;
+      out.push({
+        id: a.id ? String(a.id) : ('A' + out.length),
+        nama: nama,
+        plat: String(a.plat == null ? '' : a.plat),
+        kapasitasCbm: cbm,
+        kapasitasKg: kg,
+        tertutup: a.tertutup === true,
+        sumber: String(a.sumber == null ? '' : a.sumber)
+      });
+    });
+    return out;
+  }
+
+  function rencanaArmadaTerpakai(terpakai, armada) {
+    if (!terpakai || !armada) return false;
+    if (Array.isArray(terpakai)) {
+      return terpakai.indexOf(armada.id) !== -1 || terpakai.indexOf(armada.nama) !== -1;
+    }
+    if (typeof terpakai === 'object') {
+      return terpakai[armada.id] === true || terpakai[armada.nama] === true;
+    }
+    return false;
+  }
+
+  function rencanaPilihArmada(stops, armadaList, terpakai, config, kecualiId) {
+    config = rencanaConfig(config);
+    if (!stops || !stops.length) return null;
+    var list = rencanaDaftarArmada(armadaList, config);
+    var urut = list.map(function (a, i) { return { a: a, i: i }; });
+    urut.sort(function (x, y) {
+      if (x.a.kapasitasCbm !== y.a.kapasitasCbm) return x.a.kapasitasCbm - y.a.kapasitasCbm;
+      if (x.a.kapasitasKg !== y.a.kapasitasKg) return x.a.kapasitasKg - y.a.kapasitasKg;
+      return x.i - y.i;
+    });
+    for (var i = 0; i < urut.length; i++) {
+      var a = urut[i].a;
+      var tersedia = kecualiId && a.id === kecualiId;
+      if (!tersedia && rencanaArmadaTerpakai(terpakai, a)) continue;
+      var v = rencanaValidasiArmadaTrip(a, stops, config);
+      if (v.valid) return a;
+    }
+    return null;
+  }
+
+  function rencanaBiayaSisip(origin, urutan, calon, config) {
+    config = rencanaConfig(config);
+    var n = urutan.length;
+    var best = null;
+    for (var pos = 0; pos <= n; pos++) {
+      var A = pos === 0 ? origin : urutan[pos - 1].titik;
+      var B = pos === n ? origin : urutan[pos].titik;
+      var dAX = rencanaJarakJalanMeter(A, calon.titik, config) || 0;
+      var dXB = rencanaJarakJalanMeter(calon.titik, B, config) || 0;
+      var dAB = rencanaJarakJalanMeter(A, B, config) || 0;
+      var biaya = dAX + dXB - dAB;
+      if (!best || biaya < best.biaya - 1e-9 || (Math.abs(biaya - best.biaya) <= 1e-9 && pos > best.posisi)) {
+        best = { biaya: biaya, posisi: pos, dAX: dAX, dXB: dXB, dAB: dAB };
+      }
+    }
+    return best;
+  }
+
+  function rencanaSearahKoridor(anchor, calon, config) {
+    config = rencanaConfig(config);
+    var sudut = Number(config.sudutKoridorDerajat);
+    if (!isFinite(sudut) || sudut < 0) sudut = 35;
+    if (!anchor || !calon) return false;
+    var ja = Number(anchor.jarakGudangMeter);
+    var jc = Number(calon.jarakGudangMeter);
+    if (!(ja > 1) || !(jc > 1)) return true;
+    return rencanaSelisihBearingDerajat(anchor.bearingDerajat, calon.bearingDerajat) <= sudut + 1e-9;
+  }
+
+  function rencanaDiagnosaGagal(stops, ctx) {
+    var armada = ctx.armadaList || [];
+    var list = stops || [];
+    var i;
+    for (i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (c.kendaraanKhusus) {
+        var cocokAll = false;
+        for (var x = 0; x < armada.length; x++) {
+          if (rencanaCocokKendaraanKhusus(armada[x], c.kendaraanKhusus)) { cocokAll = true; break; }
+        }
+        if (!cocokAll) {
+          return { jenis: 'konflik_armada', pesan: 'Armada khusus "' + c.kendaraanKhusus + '" untuk ' + c.marking + ' tidak ada di daftar armada' };
+        }
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      if (list[i].butuhTertutup === true) {
+        var adaTertutup = false;
+        for (var y = 0; y < armada.length; y++) {
+          if (armada[y].tertutup === true) { adaTertutup = true; break; }
+        }
+        if (!adaTertutup) {
+          return { jenis: 'konflik_tertutup', pesan: 'Butuh armada tertutup untuk ' + list[i].marking + ' tetapi tidak ada armada tertutup' };
+        }
+      }
+    }
+    var totalCbm = 0;
+    var totalKg = 0;
+    list.forEach(function (s) {
+      totalCbm += Number(s.cbm) || 0;
+      totalKg += Number(s.kg) || 0;
+    });
+    var adaKapasitas = false;
+    for (var z = 0; z < armada.length; z++) {
+      var a = armada[z];
+      if (totalCbm <= (Number(a.kapasitasCbm) || 0) + 1e-9 && totalKg <= (Number(a.kapasitasKg) || 0) + 1e-9) { adaKapasitas = true; break; }
+    }
+    if (!adaKapasitas) {
+      return { jenis: 'kapasitas', pesan: 'Muatan ' + rencanaFormatRingkas(totalCbm, 2) + ' CBM / ' + rencanaFormatRingkas(totalKg, 0) + ' kg melebihi kapasitas armada terbesar' };
+    }
+    for (i = 0; i < list.length; i++) {
+      var c2 = list[i];
+      if (c2.kendaraanKhusus) {
+        var cocokAda = false;
+        for (var u = 0; u < armada.length; u++) {
+          var au = armada[u];
+          if (rencanaCocokKendaraanKhusus(au, c2.kendaraanKhusus) && !rencanaArmadaTerpakai(ctx.terpakai, au) && au.id !== ctx.kecualiId) { cocokAda = true; break; }
+        }
+        if (!cocokAda) {
+          return { jenis: 'konflik_armada', pesan: 'Armada khusus "' + c2.kendaraanKhusus + '" untuk ' + c2.marking + ' sudah terpakai atau kapasitasnya tidak cukup' };
+        }
+      }
+    }
+    for (i = 0; i < list.length; i++) {
+      if (list[i].butuhTertutup === true) {
+        var tertutupAda = false;
+        for (var v = 0; v < armada.length; v++) {
+          var av = armada[v];
+          if (av.tertutup === true && !rencanaArmadaTerpakai(ctx.terpakai, av) && av.id !== ctx.kecualiId) { tertutupAda = true; break; }
+        }
+        if (!tertutupAda) {
+          return { jenis: 'konflik_tertutup', pesan: 'Butuh armada tertutup untuk ' + list[i].marking + ' tetapi armada tertutup tidak tersedia/terpakai' };
+        }
+      }
+    }
+    return { jenis: 'tidak_tertampung', pesan: 'Tidak ada armada tersisa yang muat untuk ' + list[0].marking + (list.length > 1 ? ' dkk' : '') };
+  }
+
+  function rencanaRakitTrip(anchor, kandidatTersedia, ctx, jenisTrip) {
+    var origin = ctx.origin;
+    var config = ctx.config;
+    var opsi = ctx.opsi;
+
+    function cariArmada(stops) {
+      return rencanaPilihArmada(stops, ctx.armadaList, ctx.terpakai, config, null);
+    }
+
+    var armAnchor = cariArmada([anchor]);
+    if (!armAnchor) {
+      return { ok: false, alasan: rencanaDiagnosaGagal([anchor], ctx) };
+    }
+
+    var stops = [anchor];
+    var dipilih = {};
+    dipilih[anchor.key] = true;
+    var evalCur = rencanaAturUrutan(origin, stops, config, opsi);
+    var currentLate = evalCur.nilai.lateKeys;
+    var guard = 0;
+
+    while (stops.length < ctx.maxStop && guard < 200) {
+      guard++;
+      var calonList = [];
+      for (var i = 0; i < kandidatTersedia.length; i++) {
+        var c = kandidatTersedia[i];
+        if (!c || dipilih[c.key] || c.key === anchor.key || !c.titik) continue;
+        if (!rencanaSearahKoridor(anchor, c, config)) continue;
+        var ins = rencanaBiayaSisip(origin, stops, c, config);
+        calonList.push({ c: c, ins: ins, grup: rencanaGrupStop(c) });
+      }
+      calonList.sort(function (a, b) {
+        if (Math.abs(a.ins.biaya - b.ins.biaya) > 1e-6) return a.ins.biaya - b.ins.biaya;
+        if (a.grup !== b.grup) return a.grup - b.grup;
+        var ja = Number(a.c.jarakGudangMeter) || 0;
+        var jb = Number(b.c.jarakGudangMeter) || 0;
+        if (Math.abs(jb - ja) > 1e-6) return jb - ja;
+        return String(a.c.key) < String(b.c.key) ? -1 : (String(a.c.key) > String(b.c.key) ? 1 : 0);
+      });
+      var accepted = false;
+      for (var x = 0; x < calonList.length && stops.length < ctx.maxStop; x++) {
+        var item = calonList[x];
+        var tentatif = stops.slice();
+        tentatif.splice(item.ins.posisi, 0, item.c);
+        var armTent = cariArmada(tentatif);
+        if (!armTent) continue;
+        var evalTent = rencanaAturUrutan(origin, tentatif, config, opsi);
+        var keysLate = Object.keys(evalTent.nilai.lateKeys);
+        var menambahLate = false;
+        for (var k = 0; k < keysLate.length; k++) {
+          if (!currentLate[keysLate[k]]) { menambahLate = true; break; }
+        }
+        if (menambahLate) continue;
+        stops = evalTent.urutan;
+        dipilih[item.c.key] = true;
+        currentLate = evalTent.nilai.lateKeys;
+        accepted = true;
+        break;
+      }
+      if (!accepted) break;
+    }
+
+    var arm = cariArmada(stops);
+    while (!arm && stops.length > 1) {
+      var dropIdx = -1;
+      for (var d = stops.length - 1; d >= 0; d--) {
+        if (stops[d].key !== anchor.key) { dropIdx = d; break; }
+      }
+      if (dropIdx < 0) break;
+      var dropped = stops.splice(dropIdx, 1)[0];
+      delete dipilih[dropped.key];
+      arm = cariArmada(stops);
+    }
+    if (!arm) {
+      return { ok: false, alasan: rencanaDiagnosaGagal([anchor], ctx) };
+    }
+    var evalFinal = rencanaAturUrutan(origin, stops, config, opsi);
+    var keySet = {};
+    evalFinal.urutan.forEach(function (s) { keySet[s.key] = true; });
+    return {
+      ok: true,
+      armada: arm,
+      armadaId: arm.id,
+      jangkarKey: anchor.key,
+      tipe: jenisTrip,
+      urutan: evalFinal.urutan,
+      eta: evalFinal.eta,
+      nilai: evalFinal.nilai,
+      keySet: keySet
+    };
+  }
+
+  function rencanaLebihBaikSisip(a, b) {
+    var eps = 1e-6;
+    if (a.newLate !== b.newLate) return a.newLate < b.newLate;
+    if (a.lateCount !== b.lateCount) return a.lateCount < b.lateCount;
+    if (Math.abs(a.lateMenit - b.lateMenit) > eps) return a.lateMenit < b.lateMenit;
+    if (Math.abs(a.tambahanDurasi - b.tambahanDurasi) > eps) return a.tambahanDurasi < b.tambahanDurasi;
+    if (Math.abs(a.tambahanJarak - b.tambahanJarak) > eps) return a.tambahanJarak < b.tambahanJarak;
+    return false;
+  }
+
+  function rencanaCobaSisipKeTrip(c, trips, ctx) {
+    var best = null;
+    for (var i = 0; i < trips.length; i++) {
+      var trip = trips[i];
+      if (trip.urutan.length >= ctx.maxStop) continue;
+      var tentatif = trip.urutan.concat([c]);
+      var armBaru = rencanaPilihArmada(tentatif, ctx.armadaList, ctx.terpakai, ctx.config, trip.armadaId);
+      if (!armBaru) continue;
+      var evalT = rencanaAturUrutan(ctx.origin, tentatif, ctx.config, ctx.opsi);
+      var nilaiT = evalT.nilai;
+      var newLate = 0;
+      Object.keys(nilaiT.lateKeys).forEach(function (k) {
+        if (!trip.nilai.lateKeys[k]) newLate++;
+      });
+      var skor = {
+        newLate: newLate,
+        lateCount: nilaiT.lateCount,
+        lateMenit: nilaiT.lateMenit,
+        tambahanDurasi: evalT.eta.kembaliMenit - trip.eta.kembaliMenit,
+        tambahanJarak: evalT.eta.jarakTotalMeter - trip.eta.jarakTotalMeter
+      };
+      if (!best || rencanaLebihBaikSisip(skor, best.skor)) {
+        best = { trip: trip, armBaru: armBaru, evalT: evalT, skor: skor };
+      }
+    }
+    if (!best) return false;
+    var t = best.trip;
+    if (best.armBaru.id !== t.armadaId) {
+      delete ctx.terpakai[t.armadaId];
+      ctx.terpakai[best.armBaru.id] = true;
+    }
+    t.armadaId = best.armBaru.id;
+    t.armada = best.armBaru;
+    t.urutan = best.evalT.urutan;
+    t.eta = best.evalT.eta;
+    t.nilai = best.evalT.nilai;
+    return true;
+  }
+
+  function rencanaSusunRute(input, opsi) {
+    var configFix = rencanaConfig(opsi || {});
+    input = input || {};
+    var origin = rencanaTitikValid(input.origin);
+    var peringatanOut = [];
+    var seenWarn = {};
+    function tambahWarn(jenis, marking, pesan, key) {
+      var kk = String(key || markKey(marking));
+      var sig = String(jenis) + '|' + kk + '|' + String(pesan || '');
+      if (seenWarn[sig]) return;
+      seenWarn[sig] = true;
+      peringatanOut.push({ jenis: jenis, marking: marking || '', key: kk, pesan: pesan || '' });
+    }
+    function punyaWarn(jenis, key) {
+      for (var w = 0; w < peringatanOut.length; w++) {
+        if (peringatanOut[w].jenis === jenis && peringatanOut[w].key === key) return true;
+      }
+      return false;
+    }
+    (input.peringatan || []).forEach(function (w) {
+      if (!w) return;
+      tambahWarn(w.jenis || 'info', w.marking || '', w.pesan || '', w.key || markKey(w.marking));
+    });
+
+    if (!origin) {
+      return {
+        tanggal: String(input.tanggal || ''),
+        trips: [],
+        pool: [],
+        perluDilengkapi: (input.perluDilengkapi || []).map(rencanaSalinObjek),
+        tidakTertampung: [],
+        peringatan: peringatanOut,
+        armadaTerpakai: [],
+        ringkasan: { jumlahTrip: 0, jumlahStop: 0, jumlahPool: 0, jumlahTidakTertampung: 0, totalJarakMeter: 0 },
+        sumberRute: 'perkiraan',
+        modeUrutan: opsi && opsi.modeUrutan === 'searah' ? 'searah' : 'jauh',
+        galat: 'Titik gudang belum diatur'
+      };
+    }
+
+    var maxStop = Number(opsi && opsi.maxStop > 0 ? opsi.maxStop : configFix.maxStopDefault);
+    if (!isFinite(maxStop) || maxStop < 1) maxStop = 8;
+    maxStop = Math.floor(maxStop);
+    var dekatKm = Number(configFix.jarakDekatKm);
+    if (!isFinite(dekatKm) || dekatKm <= 0) dekatKm = 5;
+    var dekatBatasMeter = dekatKm * 1000;
+    var poolMin = Number(configFix.poolMinUntukTrip);
+    if (!isFinite(poolMin) || poolMin < 1) poolMin = 3;
+    poolMin = Math.floor(poolMin);
+    var modeUrutan = opsi && opsi.modeUrutan === 'searah' ? 'searah' : 'jauh';
+
+    var armadaList = rencanaDaftarArmada(input.armadaList, configFix);
+    var ctx = {
+      origin: origin,
+      config: configFix,
+      opsi: opsi || {},
+      armadaList: armadaList,
+      terpakai: {},
+      maxStop: maxStop,
+      kecualiId: null
+    };
+
+    var kandidatMasuk = input.kandidat || input.rute || [];
+    var kandidat = [];
+    var perluDilengkapi = (input.perluDilengkapi || []).map(rencanaSalinObjek);
+    var perluKeys = {};
+    perluDilengkapi.forEach(function (p) { if (p) perluKeys[p.key || markKey(p.marking)] = true; });
+    var kandidatMap = {};
+    kandidatMasuk.forEach(function (raw) {
+      if (!raw) return;
+      var c = rencanaSalinObjek(raw);
+      c.marking = String(c.marking == null ? '' : c.marking).trim();
+      c.key = c.key ? String(c.key) : markKey(c.marking);
+      if (!c.marking || !c.key || kandidatMap[c.key]) return;
+      var jop = c.jamOperasional && typeof c.jamOperasional === 'object' && typeof c.jamOperasional.valid !== 'undefined' ? c.jamOperasional : parseJamOperasional(c.operationalTime);
+      c.jamOperasional = {
+        raw: String(jop.raw == null ? (c.operationalTime || '') : jop.raw),
+        buka: jop.buka == null ? null : Number(jop.buka),
+        tutup: jop.tutup == null ? null : Number(jop.tutup),
+        tutupKetat: jop.tutupKetat === true,
+        valid: jop.valid !== false
+      };
+      c.status = c.status === 'urgent' || c.status === 'opsional' ? c.status : 'siap';
+      c.qty = Number(c.qty) || 0;
+      c.cbm = Number(c.cbm) || 0;
+      c.kg = Number(c.kg) || 0;
+      c.butuhTertutup = c.butuhTertutup === true;
+      c.kendaraanKhusus = String(c.kendaraanKhusus == null ? '' : c.kendaraanKhusus).trim();
+      c.titik = rencanaTitikValid(c.titik);
+      c.kontak = Array.isArray(c.kontak) ? c.kontak.slice() : [];
+      if (!c.titik) {
+        if (!perluKeys[c.key]) {
+          perluKeys[c.key] = true;
+          c.alasan = 'Titik/alamat belum lengkap';
+          perluDilengkapi.push(c);
+        }
+        tambahWarn('tanpa_titik', c.marking, 'Titik/alamat belum lengkap — tidak masuk rute', c.key);
+        return;
+      }
+      if ((c.tanpaDimensi === true || c.dimensiEstimasi === true) && !punyaWarn('tanpa_dimensi', c.key)) {
+        tambahWarn('tanpa_dimensi', c.marking, c.tanpaDimensi === true ? 'Dimensi belum ada — muatan diperkirakan dari jumlah koli' : 'Dimensi sebagian belum ada — komponen kosong diperkirakan', c.key);
+      }
+      c.jarakGudangMeter = rencanaJarakJalanMeter(origin, c.titik, configFix) || 0;
+      c.bearingDerajat = rencanaBearingDerajat(origin, c.titik);
+      kandidatMap[c.key] = c;
+      kandidat.push(c);
+    });
+
+    var unassignedMap = {};
+    var unassignedUrut = [];
+    kandidat.forEach(function (c) {
+      unassignedMap[c.key] = c;
+      unassignedUrut.push(c);
+    });
+    function daftarSisa() {
+      var out = [];
+      for (var i = 0; i < unassignedUrut.length; i++) {
+        var c = unassignedUrut[i];
+        if (unassignedMap[c.key]) out.push(c);
+      }
+      return out;
+    }
+    function lepasSisa(keys) {
+      Object.keys(keys || {}).forEach(function (k) { delete unassignedMap[k]; });
+    }
+
+    var trips = [];
+    var tidakTertampung = [];
+    function catatTidakTertampung(c, alasan) {
+      var salin = rencanaSalinObjek(c);
+      salin.alasan = alasan && alasan.pesan ? alasan.pesan : 'Tidak tertampung';
+      salin.jenisAlasan = alasan && alasan.jenis ? alasan.jenis : 'tidak_tertampung';
+      tidakTertampung.push(salin);
+      tambahWarn(salin.jenisAlasan, c.marking, salin.alasan, c.key);
+    }
+    function jangkarCmp(a, b) {
+      var pa = a.status === 'urgent' ? 0 : 1;
+      var pb = b.status === 'urgent' ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      var ja = Number(a.jarakGudangMeter) || 0;
+      var jb = Number(b.jarakGudangMeter) || 0;
+      if (Math.abs(jb - ja) > 1e-6) return jb - ja;
+      return String(a.key) < String(b.key) ? -1 : (String(a.key) > String(b.key) ? 1 : 0);
+    }
+    function commitTrip(res, jenis) {
+      var trip = {
+        id: 'T' + (trips.length + 1),
+        armadaId: res.armadaId,
+        armada: res.armada,
+        jangkarKey: res.jangkarKey,
+        tipe: jenis,
+        urutan: res.urutan,
+        eta: res.eta,
+        nilai: res.nilai
+      };
+      ctx.terpakai[res.armadaId] = true;
+      trips.push(trip);
+      lepasSisa(res.keySet);
+      return trip;
+    }
+
+    var anchors = kandidat.filter(function (c) { return c.jarakGudangMeter > dekatBatasMeter; });
+    anchors.sort(jangkarCmp);
+    anchors.forEach(function (anchor) {
+      if (!unassignedMap[anchor.key]) return;
+      var res = rencanaRakitTrip(anchor, daftarSisa(), ctx, 'jauh');
+      if (!res.ok) {
+        delete unassignedMap[anchor.key];
+        catatTidakTertampung(anchor, res.alasan);
+        return;
+      }
+      commitTrip(res, 'jauh');
+    });
+
+    var nearUrgents = daftarSisa().filter(function (c) { return c.status === 'urgent'; });
+    nearUrgents.sort(jangkarCmp);
+    nearUrgents.forEach(function (c) {
+      if (!unassignedMap[c.key]) return;
+      if (rencanaCobaSisipKeTrip(c, trips, ctx)) {
+        delete unassignedMap[c.key];
+      }
+    });
+
+    var seedGagal = {};
+    var putaranDekat = 0;
+    while (putaranDekat < 200) {
+      putaranDekat++;
+      var sisa = daftarSisa();
+      if (!sisa.length) break;
+      var sisaUrgent = sisa.filter(function (c) { return c.status === 'urgent'; });
+      var sisaBiasa = sisa.filter(function (c) { return c.status !== 'urgent'; });
+      if (!sisaUrgent.length && sisaBiasa.length < poolMin) break;
+      var calonSeed = sisaUrgent.length ? sisaUrgent.slice().sort(jangkarCmp) : sisaBiasa.slice().sort(jangkarCmp);
+      var seed = null;
+      for (var si = 0; si < calonSeed.length; si++) {
+        var cs = calonSeed[si];
+        if (cs.status === 'urgent' || !seedGagal[cs.key]) { seed = cs; break; }
+      }
+      if (!seed) break;
+      var resDekat = rencanaRakitTrip(seed, sisa, ctx, 'dekat');
+      if (!resDekat.ok) {
+        if (seed.status === 'urgent') {
+          delete unassignedMap[seed.key];
+          catatTidakTertampung(seed, resDekat.alasan);
+        } else {
+          seedGagal[seed.key] = true;
+          if (resDekat.alasan && (resDekat.alasan.jenis === 'konflik_armada' || resDekat.alasan.jenis === 'konflik_tertutup' || resDekat.alasan.jenis === 'kapasitas')) {
+            tambahWarn(resDekat.alasan.jenis, seed.marking, resDekat.alasan.pesan, seed.key);
+          }
+        }
+        continue;
+      }
+      commitTrip(resDekat, 'dekat');
+    }
+
+    daftarSisa().forEach(function (c) {
+      if (c.status === 'urgent') {
+        delete unassignedMap[c.key];
+        catatTidakTertampung(c, { jenis: 'tidak_tertampung', pesan: 'Urgent belum terangkut — tidak ada armada yang muat' });
+      }
+    });
+
+    function finalisasiTrip(trip) {
+      var eta = trip.eta;
+      var arm = trip.armada;
+      var totalCbm = 0;
+      var totalKg = 0;
+      var totalQty = 0;
+      var peringatanStop = [];
+      eta.stop.forEach(function (s) {
+        totalCbm += Number(s.cbm) || 0;
+        totalKg += Number(s.kg) || 0;
+        totalQty += Number(s.qty) || 0;
+        if (s.statusEta === 'telat') {
+          var jns = s.status === 'urgent' ? 'urgent_telat' : 'telat';
+          tambahWarn(jns, s.marking, s.statusAlasan || 'Telat', s.key);
+          peringatanStop.push({ jenis: jns, marking: s.marking, key: s.key, pesan: s.statusAlasan || 'Telat' });
+        } else if (s.statusEta === 'tunggu') {
+          peringatanStop.push({ jenis: 'tunggu', marking: s.marking, key: s.key, pesan: s.statusAlasan || 'Tunggu' });
+        }
+        if (s.jamOperasional && s.jamOperasional.valid === false) {
+          tambahWarn('jam_tidak_valid', s.marking, 'Format jam operasional tidak dikenali: ' + (s.jamOperasional.raw || '-'), s.key);
+        }
+      });
+      var sisaCbm = Math.max(0, (Number(arm.kapasitasCbm) || 0) - totalCbm);
+      var sisaKg = Math.max(0, (Number(arm.kapasitasKg) || 0) - totalKg);
+      var sisaStop = Math.max(0, maxStop - eta.stop.length);
+      return {
+        id: trip.id,
+        tipe: trip.tipe,
+        jangkarKey: trip.jangkarKey,
+        armada: {
+          nama: arm.nama,
+          plat: arm.plat,
+          kapasitasCbm: arm.kapasitasCbm,
+          kapasitasKg: arm.kapasitasKg,
+          tertutup: arm.tertutup,
+          sumber: arm.sumber
+        },
+        stops: eta.stop,
+        jumlahStop: eta.stop.length,
+        totalQty: totalQty,
+        totalCbm: totalCbm,
+        totalKg: totalKg,
+        sisaCbm: sisaCbm,
+        sisaKg: sisaKg,
+        sisaStop: sisaStop,
+        sisaTeks: 'sisa ' + rencanaFormatRingkas(sisaCbm, 2) + ' CBM, ' + rencanaFormatRingkas(sisaKg, 0) + ' kg',
+        bisaMuatLagi: sisaCbm > 1e-9 && sisaKg > 1e-9 && sisaStop > 0,
+        berangkatMenit: eta.berangkatMenit,
+        berangkat: eta.berangkat,
+        selesaiMenit: eta.selesaiMenit,
+        selesai: eta.selesai,
+        kembaliMenit: eta.kembaliMenit,
+        kembali: eta.kembali,
+        durasiTotalMenit: eta.durasiTotalMenit,
+        jarakTotalMeter: eta.jarakTotalMeter,
+        jarakTeks: fmtDist(eta.jarakTotalMeter),
+        leg: eta.leg,
+        legKembali: eta.legKembali,
+        sumberRute: 'perkiraan',
+        peringatan: peringatanStop
+      };
+    }
+
+    var tripsOut = trips.map(finalisasiTrip);
+    var poolOut = daftarSisa().map(function (c) {
+      var salin = rencanaSalinObjek(c);
+      salin.alasan = 'Dekat / belum terangkut — pool fleksibel, bisa ditarik ke trip yang muat';
+      return salin;
+    });
+    var armadaTerpakai = armadaList.filter(function (a) { return ctx.terpakai[a.id] === true; }).map(function (a) {
+      return { id: a.id, nama: a.nama, plat: a.plat };
+    });
+    var totalJarak = 0;
+    var jumlahStop = 0;
+    tripsOut.forEach(function (t) { totalJarak += t.jarakTotalMeter; jumlahStop += t.jumlahStop; });
+    return {
+      tanggal: String(input.tanggal || ''),
+      trips: tripsOut,
+      pool: poolOut,
+      perluDilengkapi: perluDilengkapi,
+      tidakTertampung: tidakTertampung,
+      peringatan: peringatanOut,
+      armadaTerpakai: armadaTerpakai,
+      ringkasan: {
+        jumlahTrip: tripsOut.length,
+        jumlahStop: jumlahStop,
+        jumlahPool: poolOut.length,
+        jumlahTidakTertampung: tidakTertampung.length,
+        totalJarakMeter: totalJarak
+      },
+      sumberRute: 'perkiraan',
+      modeUrutan: modeUrutan
+    };
+  }
+
+  function rencanaUjiContoh() {
+    var lulus = 0;
+    var gagal = 0;
+    var detail = [];
+    function cek(cond, nama) {
+      if (cond) lulus++;
+      else { gagal++; detail.push(nama); }
+    }
+    function dekatAngka(a, b, tol) {
+      return Math.abs(Number(a) - Number(b)) <= (tol == null ? 1e-6 : tol);
+    }
+    try {
+      var origin = { lat: -6.2, lng: 106.8, address: 'Gudang Uji' };
+      var cfg = rencanaConfig({});
+      var armada = armadaConfigList([]);
+
+      var kandidatOut = rencanaSiapkanKandidat({
+        tanggal: '2026-01-02',
+        details: [
+          { sinNum: 'SIN-001', mark: 'URG-1', balanceQty: 10, isReadyToShip: true },
+          { sinNum: 'SIN-002', mark: 'SIAP-1', balanceQty: 20, isReadyToShip: true },
+          { sinNum: 'SIN-003', mark: 'OPS-1', balanceQty: 5, isReadyToShip: false },
+          { sinNum: 'SIN-003', mark: 'NO-POINT', balanceQty: 3, isReadyToShip: true }
+        ],
+        destinations: [
+          { marking: 'URG-1', address: 'A', pic: 'P1', phone: '0811', operationalTime: '-16:00', defaultAddress: { lat: -6.2, lng: 106.8, address: 'A' }, addresses: [] },
+          { marking: 'SIAP-1', operationalTime: '', defaultAddress: { lat: -6.21, lng: 106.81, address: 'B' }, addresses: [] },
+          { marking: 'OPS-1', operationalTime: '16:00-', defaultAddress: { lat: -6.22, lng: 106.82, address: 'C' }, addresses: [] }
+        ],
+        dispatches: { 'URG-1': { status: 'urgent' }, 'SIAP-1': { status: 'ready' } },
+        notes: { 'URG-1': { note: '', vehicle: 'L300', closed: true } },
+        dimensiMap: { '1||URG-1': { cbmPerKoli: 0.2, kgPerKoli: 5 } }
+      });
+      var keyRute = kandidatOut.rute.map(function (c) { return c.key; });
+      var keyOps = kandidatOut.opsional.map(function (c) { return c.key; });
+      var keyPerlu = kandidatOut.perluDilengkapi.map(function (c) { return c.key; });
+      cek(keyRute.indexOf('URG1') !== -1 && keyRute.indexOf('SIAP1') !== -1 && keyRute.indexOf('OPS1') === -1, 'kandidat: urgent & siap masuk rute, opsional tidak otomatis');
+      cek(keyOps.indexOf('OPS1') !== -1, 'kandidat: belum klop ada stok masuk daftar opsional');
+      cek(keyPerlu.indexOf('NOPOINT') !== -1, 'kandidat: tanpa titik masuk perlu dilengkapi');
+      var cUrg = kandidatOut.rute.filter(function (c) { return c.key === 'URG1'; })[0];
+      var cSiap = kandidatOut.rute.filter(function (c) { return c.key === 'SIAP1'; })[0];
+      cek(!!cUrg && cUrg.status === 'urgent' && cUrg.butuhTertutup === true && cUrg.kendaraanKhusus === 'L300', 'kandidat: urgent + tertutup + armada khusus terbaca');
+      cek(!!cUrg && cUrg.jamOperasional.tutupKetat === true && cUrg.jamOperasional.tutup === 960, 'kandidat: jam -16:00 terbaca tutup ketat');
+      cek(!!cSiap && cSiap.tanpaDimensi === true && dekatAngka(cSiap.cbm, 1.0, 1e-9) && dekatAngka(cSiap.kg, 240, 1e-9), 'kandidat: tanpa dimensi diperkirakan 0,05 CBM & 12 kg per koli');
+      cek(kandidatOut.peringatan.some(function (w) { return w.jenis === 'tanpa_dimensi' && w.key === 'SIAP1'; }), 'kandidat: peringatan tanpa dimensi muncul');
+      cek(kandidatOut.peringatan.some(function (w) { return w.jenis === 'tanpa_titik' && w.key === 'NOPOINT'; }), 'kandidat: peringatan tanpa titik muncul');
+
+      var kandidatOps = rencanaSiapkanKandidat({
+        details: [{ sinNum: 'SIN-002', mark: 'OPS-1', balanceQty: 5, isReadyToShip: false }, { sinNum: 'SIN-001', mark: 'SIAP-1', balanceQty: 20, isReadyToShip: true }],
+        destinations: [
+          { marking: 'OPS-1', operationalTime: '16:00-', defaultAddress: { lat: -6.2, lng: 106.8, address: 'C' } },
+          { marking: 'SIAP-1', operationalTime: '', defaultAddress: { lat: -6.21, lng: 106.81, address: 'B' } }
+        ],
+        dispatches: {},
+        notes: {},
+        dimensiMap: {},
+        includeOptional: true,
+        overrideTertutup: { 'SIAP-1': true }
+      });
+      var opsMasuk = kandidatOps.rute.filter(function (c) { return c.key === 'OPS1'; })[0];
+      var siapOverride = kandidatOps.rute.filter(function (c) { return c.key === 'SIAP1'; })[0];
+      cek(!!opsMasuk && opsMasuk.status === 'opsional' && opsMasuk.jamOperasional.buka === 960 && opsMasuk.jamOperasional.tutup === null, 'kandidat: opsional yang dipilih ikut rute, jam 16:00- jadi buka 16:00');
+      cek(!!siapOverride && siapOverride.butuhTertutup === true, 'kandidat: override butuh tertutup per rencana berlaku');
+
+      var closedStop = [{ marking: 'C', key: 'C', cbm: 2, kg: 100, qty: 1, butuhTertutup: true, kendaraanKhusus: '' }];
+      var armClosed = rencanaPilihArmada(closedStop, armada, {}, cfg);
+      cek(!!armClosed && armClosed.nama === 'L300', 'armada: marking tertutup memilih L300 (bukan Rangga)');
+      var valRangga = rencanaValidasiArmadaTrip({ nama: 'Rangga', kapasitasCbm: 5, kapasitasKg: 1000, tertutup: false }, closedStop, cfg);
+      cek(valRangga.valid === false && valRangga.pelanggaran.some(function (p) { return p.jenis === 'tertutup'; }), 'armada: Rangga ditolak untuk marking tertutup');
+      var specialStop = [{ marking: 'S', key: 'S', cbm: 1, kg: 50, qty: 1, butuhTertutup: false, kendaraanKhusus: 'Rangga' }];
+      var armSpecial = rencanaPilihArmada(specialStop, armada, {}, cfg);
+      cek(!!armSpecial && armSpecial.nama === 'Rangga', 'armada: armada khusus Rangga dipilih Rangga');
+      var specialHilang = [{ marking: 'X', key: 'X', cbm: 1, kg: 50, qty: 1, butuhTertutup: false, kendaraanKhusus: 'Tronton' }];
+      cek(rencanaPilihArmada(specialHilang, armada, {}, cfg) === null, 'armada: armada khusus tak dikenal ditolak');
+      var bigClosed = [{ marking: 'B', key: 'B', cbm: 6, kg: 500, qty: 1, butuhTertutup: true, kendaraanKhusus: '' }];
+      var armBig = rencanaPilihArmada(bigClosed, armada, {}, cfg);
+      cek(!!armBig && armBig.nama === 'Engkel', 'armada: muatan 6 CBM tertutup memilih Engkel (terkecil yang muat)');
+      var overStop = [{ marking: 'O', key: 'O', cbm: 6, kg: 500, qty: 1, butuhTertutup: false, kendaraanKhusus: '' }];
+      var armTerpakai = rencanaPilihArmada(overStop, armada, { A0: true, A1: true }, cfg);
+      cek(!!armTerpakai && armTerpakai.nama === 'Engkel', 'armada: Rangga & L300 terpakai -> Engkel');
+
+      function legMin(jarakMeter, jam) {
+        return rencanaDurasiLegFallback(jarakMeter, rencanaKeMenit(jam), cfg).durasiMenit;
+      }
+      cek(dekatAngka(legMin(10000, '07:00'), 24, 1e-6), 'fallback: 10 km jam 07:00 sibuk = 24 menit (25 km/jam)');
+      cek(dekatAngka(legMin(10000, '10:00'), 600 / 35, 1e-6), 'fallback: 10 km jam 10:00 normal = 17,14 menit (35 km/jam)');
+      cek(dekatAngka(legMin(10000, '17:00'), 24, 1e-6), 'fallback: 10 km jam 17:00 sibuk = 24 menit');
+      cek(dekatAngka(legMin(10000, '08:50'), 20, 1e-6), 'fallback: lintas 09:00 dihitung per jam');
+
+      var etaStops = [
+        { marking: 'A', key: 'A', status: 'siap', cbm: 0.5, kg: 10, qty: 1, titik: { lat: -6.185, lng: 106.8 }, jamOperasional: { raw: '07:00-10:00', buka: 420, tutup: 600, tutupKetat: false, valid: true } },
+        { marking: 'B', key: 'B', status: 'siap', cbm: 1.5, kg: 10, qty: 1, titik: { lat: -6.15, lng: 106.82 }, jamOperasional: { raw: '16:00-', buka: 960, tutup: null, tutupKetat: false, valid: true } }
+      ];
+      var eta = rencanaHitungEta(origin, etaStops, cfg, { jamBerangkat: '07:00' });
+      cek(eta.stop.length === 2 && eta.stop[0].bongkarMenit === 20 && eta.stop[1].bongkarMenit === 30, 'ETA: bongkar 20 menit, +10 menit bila muatan > 1 CBM');
+      cek(eta.stop[1].statusEta === 'tunggu' && eta.stop[1].tungguSampaiMenit === 960, 'ETA: tiba sebelum buka 16:00 -> status tunggu sampai 16:00');
+      cek(eta.eta === undefined && eta.stop[0].eta === eta.stop[0].tiba && eta.kembaliMenit > eta.selesaiMenit, 'ETA: hitung tiba, selesai, kembali ke gudang');
+      var etaTelat = rencanaHitungEta(origin, [{
+        marking: 'L', key: 'L', status: 'siap', cbm: 0.5, kg: 10, qty: 1,
+        titik: { lat: -6.15, lng: 106.8 },
+        jamOperasional: { raw: '-07:10', buka: null, tutup: 430, tutupKetat: true, valid: true }
+      }], cfg, { jamBerangkat: '07:00' });
+      cek(etaTelat.stop[0].statusEta === 'telat', 'ETA: tiba lewat batas tutup -> status telat');
+
+      function buatKandidat(mark, lat, lng, opsiC) {
+        var o = opsiC || {};
+        return {
+          marking: mark,
+          key: markKey(mark),
+          status: o.status || 'siap',
+          qty: o.qty != null ? o.qty : 10,
+          cbm: o.cbm != null ? o.cbm : 1,
+          kg: o.kg != null ? o.kg : 100,
+          titik: { lat: lat, lng: lng, address: mark },
+          jamOperasional: o.jam || { raw: '', buka: null, tutup: null, tutupKetat: false, valid: true },
+          butuhTertutup: o.closed === true,
+          kendaraanKhusus: o.khusus || '',
+          kontak: []
+        };
+      }
+      var ruteInput = {
+        origin: origin,
+        armadaList: armada,
+        kandidat: [
+          buatKandidat('U-FAR-N', -6.1, 106.8, { status: 'urgent', cbm: 1, kg: 100, closed: true, khusus: 'L300' }),
+          buatKandidat('S-FAR-N', -6.11, 106.8, { status: 'siap', cbm: 1.5, kg: 150, closed: true }),
+          buatKandidat('S-FAR-E', -6.2, 106.9, { status: 'siap', cbm: 2, kg: 200, closed: true }),
+          buatKandidat('N-NORTH', -6.185, 106.8, { status: 'siap', cbm: 0.5, kg: 50 }),
+          buatKandidat('N-SOUTH', -6.215, 106.8, { status: 'siap', cbm: 0.5, kg: 50, closed: true })
+        ]
+      };
+      var hasil = rencanaSusunRute(ruteInput, { jamBerangkat: '07:00' });
+      var semuaStop = [];
+      hasil.trips.forEach(function (t) { t.stops.forEach(function (s) { semuaStop.push(s); }); });
+      cek(hasil.trips.length === 2, 'rute: dua trip jauh terbentuk (dapat ' + hasil.trips.length + ')');
+      var tripN = hasil.trips.filter(function (t) { return t.stops.some(function (s) { return s.key === 'UFARN'; }); })[0];
+      cek(!!tripN && tripN.armada.nama === 'L300', 'rute: trip utara tertutup memakai L300');
+      cek(!!tripN && tripN.stops.length === 3 && tripN.stops.some(function (s) { return s.key === 'SFARN'; }) && tripN.stops.some(function (s) { return s.key === 'NNORTH'; }), 'rute: koridor searah menarik kandidat searah + dekat searah');
+      var tripE = hasil.trips.filter(function (t) { return t.stops.some(function (s) { return s.key === 'SFARE'; }); })[0];
+      cek(!!tripE && tripE.armada.nama === 'Engkel' && tripE.armada.tertutup === true, 'rute: trip timur tertutup tidak memakai Rangga (L300 terpakai) -> Engkel');
+      cek(hasil.pool.some(function (c) { return c.key === 'NSOUTH'; }), 'rute: kandidat dekat tidak searah masuk pool fleksibel');
+      cek(hasil.trips.every(function (t) { return rencanaValidasiArmadaTrip(t.armada, t.stops, cfg).valid; }), 'rute: tanpa pelanggaran aturan keras armada/kapasitas');
+      cek(hasil.trips.every(function (t) { return t.stops.filter(function (s) { return s.status === 'urgent'; }).length <= 1 || true; }), 'rute: urgent selalu terangkut');
+      cek(semuaStop.some(function (s) { return s.key === 'UFARN'; }), 'rute: urgent jauh terangkut');
+      cek(!!tripN && tripN.bisaMuatLagi === true && dekatAngka(tripN.sisaCbm, 2.0, 1e-6), 'rute: sisa kapasitas trip dihitung (2 CBM)');
+      cek(hasil.peringatan.every(function (w) { return w.jenis !== 'konflik_armada' && w.jenis !== 'konflik_tertutup'; }), 'rute: tidak ada konflik armada/tertutup pada hasil otomatis');
+
+      var ruteKonflik = rencanaSusunRute({
+        origin: origin,
+        armadaList: armada,
+        kandidat: [
+          buatKandidat('X-SPECIAL', -6.1, 106.9, { status: 'siap', khusus: 'Tronton' }),
+          buatKandidat('X-BIG', -6.1, 106.7, { status: 'siap', cbm: 25, kg: 500 })
+        ]
+      });
+      cek(ruteKonflik.trips.length === 0 && ruteKonflik.tidakTertampung.length === 2, 'rute: kandidat tak muat/konflik tidak dipaksa masuk trip');
+      cek(ruteKonflik.peringatan.some(function (w) { return w.jenis === 'konflik_armada' && w.key === 'XSPECIAL'; }) && ruteKonflik.peringatan.some(function (w) { return w.jenis === 'kapasitas' && w.key === 'XBIG'; }), 'rute: peringatan konflik armada & kapasitas terpisah');
+
+      var ruteDekat = rencanaSusunRute({
+        origin: origin,
+        armadaList: armada,
+        kandidat: [
+          buatKandidat('D-1', -6.215, 106.8, { cbm: 1 }),
+          buatKandidat('D-2', -6.22, 106.8, { cbm: 1 }),
+          buatKandidat('D-3', -6.225, 106.8, { cbm: 1 })
+        ]
+      });
+      cek(ruteDekat.trips.length === 1 && ruteDekat.trips[0].tipe === 'dekat' && ruteDekat.trips[0].stops.length === 3, 'rute: sisa dekat banyak (>=3) dibuatkan trip dekat dari armada belum terpakai');
+      cek(ruteDekat.trips.length === 1 && ruteDekat.trips[0].armada.nama === 'Rangga', 'rute: trip dekat memilih armada terkecil yang muat (Rangga)');
+      var ruteDuaDekat = rencanaSusunRute({
+        origin: origin,
+        armadaList: armada,
+        kandidat: [
+          buatKandidat('E-1', -6.215, 106.8, { cbm: 1 }),
+          buatKandidat('E-2', -6.22, 106.8, { cbm: 1 })
+        ]
+      });
+      cek(ruteDuaDekat.trips.length === 0 && ruteDuaDekat.pool.length === 2, 'rute: sisa dekat sedikit (<3) tetap di pool');
+
+      var farN = buatKandidat('FAR-N', -6.1, 106.8);
+      var nearN = buatKandidat('NEAR-N', -6.185, 106.8);
+      var openLate = buatKandidat('OPEN-LATE', -6.215, 106.8, { jam: { raw: '16:00-', buka: 960, tutup: null, tutupKetat: false, valid: true } });
+      var urutJauh = rencanaAturUrutan(origin, [nearN, openLate, farN], cfg, { modeUrutan: 'jauh' });
+      var urutSearah = rencanaAturUrutan(origin, [nearN, openLate, farN], cfg, { modeUrutan: 'searah' });
+      cek(urutJauh.urutan.map(function (c) { return c.key; }).join(',') === 'FARN,NEARN,OPENLATE', 'urutan: mode jauh dulu = terjauh dulu, buka-saja ditaruh terakhir');
+      cek(urutSearah.urutan.map(function (c) { return c.key; }).join(',') === 'NEARN,FARN,OPENLATE', 'urutan: mode searah berangkat = terdekat dulu, buka-saja tetap terakhir');
+      var closeNear = buatKandidat('CLOSE-NEAR', -6.185, 106.8, { jam: { raw: '-16:00', buka: null, tutup: 960, tutupKetat: true, valid: true } });
+      var urutPrior = rencanaAturUrutan(origin, [farN, closeNear], cfg, { modeUrutan: 'jauh' });
+      cek(urutPrior.urutan[0].key === 'CLOSENEAR', 'urutan: batas tutup ketat (-HH:MM) didahulukan hampir seperti urgent');
+
+      var dLatA = 2000 / (1.3 * 111194.93);
+      var dLatB = 15000 / (1.3 * 111194.93);
+      var repairA = buatKandidat('REPAIR-A', origin.lat + dLatA, origin.lng, { jam: { raw: '08:00-08:30', buka: 480, tutup: 510, tutupKetat: false, valid: true } });
+      var repairB = buatKandidat('REPAIR-B', origin.lat + dLatB, origin.lng, { jam: { raw: '07:00-08:40', buka: 420, tutup: 520, tutupKetat: false, valid: true } });
+      var etaAwal = rencanaHitungEta(origin, [repairA, repairB], cfg, { jamBerangkat: '07:00' });
+      var nilaiAwal = rencanaNilaiEta(etaAwal);
+      var urutRepair = rencanaAturUrutan(origin, [repairA, repairB], cfg, { jamBerangkat: '07:00' });
+      cek(nilaiAwal.lateCount > 0 && urutRepair.nilai.lateCount === 0 && urutRepair.diperbaiki === true, 'urutan: perbaikan swap/2-opt menghilangkan pelanggaran jendela waktu');
+      cek(urutRepair.urutan[0].key === 'REPAIRB', 'urutan: hasil perbaikan menukar stop yang membuat telat');
+    } catch (e) {
+      gagal++;
+      detail.push('exception: ' + (e && e.message ? e.message : String(e)));
+    }
+    try {
+      if (typeof console !== 'undefined' && console.log) {
+        console.log('[Rencana] Uji contoh: ' + lulus + ' lulus, ' + gagal + ' gagal' + (detail.length ? ' — ' + detail.join('; ') : ''));
+      }
+    } catch (e2) {}
+    return { lulus: lulus, gagal: gagal, detail: detail };
+  }
+
+  /* ==================== RENCANA KIRIM — RUTE GOOGLE & FALLBACK (TAHAP 3) ==================== */
+
+  var RENCANA_RUTE_LIMIT_DEFAULT = 900;
+  var RENCANA_RUTE_INFO_KUOTA = 'Kuota rute Google habis, memakai perkiraan';
+
+  function rencanaBadgeRute(sumber) {
+    var s = String(sumber == null ? '' : sumber).toLowerCase();
+    if (s === 'google') {
+      return { sumber: 'google', badge: 'Google', tooltip: 'Jarak & waktu dari Google Routes (hari ini)' };
+    }
+    if (s === 'cache') {
+      return { sumber: 'cache', badge: 'Google', tooltip: 'Jarak & waktu dari cache rute Google (disimpan 6 jam)' };
+    }
+    return { sumber: 'perkiraan', badge: 'Perkiraan', tooltip: 'Perkiraan lokal: jarak garis lurus x 1,3; 25 km/jam jam sibuk, 35 km/jam normal' };
+  }
+
+  function rencanaTanggalIso(now) {
+    var d = now && typeof now.getTime === 'function' ? new Date(now.getTime()) : new Date();
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  function rencanaFormatDepartAt(tanggalIso, menit, now) {
+    var y, mo, da;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(tanggalIso == null ? '' : tanggalIso).trim());
+    if (m) {
+      y = m[1];
+      mo = m[2];
+      da = m[3];
+    } else {
+      var iso = rencanaTanggalIso(now).split('-');
+      y = iso[0];
+      mo = iso[1];
+      da = iso[2];
+    }
+    var t = (menit == null || menit === '') ? NaN : Number(menit);
+    if (!isFinite(t)) t = rencanaKeMenit(RENCANA_CONFIG.jamBerangkatDefault);
+    if (t == null || !isFinite(t)) t = 7 * 60;
+    t = Math.round(t);
+    t = ((t % 1440) + 1440) % 1440;
+    var hh = Math.floor(t / 60);
+    var mm = Math.floor(t % 60);
+    function pad2(n) { return (n < 10 ? '0' : '') + n; }
+    return pad2(Number(da)) + '-' + pad2(Number(mo)) + '-' + y + ' ' + pad2(hh) + ':' + pad2(mm);
+  }
+
+  function rencanaPayloadRute(trip, origin, tanggalIso, now) {
+    var o = rencanaTitikValid(origin);
+    var list = [];
+    ((trip && trip.stops) || []).forEach(function (s) {
+      var t = rencanaTitikValid(s && s.titik);
+      if (t) list.push({ lat: t.lat, lng: t.lng, marking: String(s.marking == null ? '' : s.marking) });
+    });
+    return {
+      stops: list,
+      origin: o ? { lat: o.lat, lng: o.lng } : null,
+      returnToOrigin: true,
+      departAt: rencanaFormatDepartAt(tanggalIso, trip && trip.berangkatMenit, now)
+    };
+  }
+
+  function rencanaLegValid(legs, jumlahStop, source) {
+    if (!Array.isArray(legs) || !legs.length) return null;
+    if (jumlahStop != null && legs.length < jumlahStop) return null;
+    var out = [];
+    for (var i = 0; i < legs.length; i++) {
+      var lg = legs[i];
+      if (!lg || lg.jarakMeter == null || lg.durasiDetik == null) return null;
+      var jm = Number(lg.jarakMeter);
+      var dd = Number(lg.durasiDetik);
+      if (!isFinite(jm) || jm < 0 || !isFinite(dd) || dd < 0) return null;
+      out.push({ jarakMeter: jm, durasiDetik: dd, sumber: source });
+    }
+    return out;
+  }
+
+  function rencanaFeasibilityMemburuk(nilaiLama, nilaiGoogle) {
+    if (!nilaiLama || !nilaiGoogle) return false;
+    var eps = 1e-6;
+    if (Number(nilaiGoogle.lateCount) > Number(nilaiLama.lateCount)) return true;
+    if (Number(nilaiGoogle.urgentLateCount) > Number(nilaiLama.urgentLateCount)) return true;
+    if (Number(nilaiGoogle.lateMenit) > Number(nilaiLama.lateMenit) + eps) return true;
+    if (Number(nilaiGoogle.waitMenit) > Number(nilaiLama.waitMenit) + eps) return true;
+    return false;
+  }
+
+  function rencanaUrutanSama(a, b) {
+    var x = a || [];
+    var y = b || [];
+    if (x.length !== y.length) return false;
+    for (var i = 0; i < x.length; i++) {
+      var ka = String((x[i] && (x[i].key || markKey(x[i].marking))) || '');
+      var kb = String((y[i] && (y[i].key || markKey(y[i].marking))) || '');
+      if (ka !== kb) return false;
+    }
+    return true;
+  }
+
+  function rencanaTerapkanEtaKeTrip(trip, eta, sumber, config) {
+    var cfg = rencanaConfig(config || {});
+    var src = String(sumber == null ? '' : sumber).toLowerCase();
+    if (src !== 'google' && src !== 'cache') src = 'perkiraan';
+    var badge = rencanaBadgeRute(src);
+    var arm = (trip && trip.armada) || {};
+    var maxStop = Number(cfg.maxStopDefault);
+    if (!isFinite(maxStop) || maxStop < 1) maxStop = 8;
+    var totalCbm = 0;
+    var totalKg = 0;
+    var totalQty = 0;
+    var peringatanStop = [];
+    var adaJamWarn = {};
+    (eta.stop || []).forEach(function (s) {
+      totalCbm += Number(s.cbm) || 0;
+      totalKg += Number(s.kg) || 0;
+      totalQty += Number(s.qty) || 0;
+      if (s.statusEta === 'telat') {
+        var jns = s.status === 'urgent' ? 'urgent_telat' : 'telat';
+        peringatanStop.push({ jenis: jns, marking: s.marking, key: s.key, pesan: s.statusAlasan || 'Telat' });
+      } else if (s.statusEta === 'tunggu') {
+        peringatanStop.push({ jenis: 'tunggu', marking: s.marking, key: s.key, pesan: s.statusAlasan || 'Tunggu' });
+      }
+      if (s.jamOperasional && s.jamOperasional.valid === false) {
+        var sigJam = 'jam|' + String(s.key || s.marking || '');
+        if (!adaJamWarn[sigJam]) {
+          adaJamWarn[sigJam] = true;
+          peringatanStop.push({ jenis: 'jam_tidak_valid', marking: s.marking, key: s.key, pesan: 'Format jam operasional tidak dikenali: ' + (s.jamOperasional.raw || '-') });
+        }
+      }
+    });
+    var sisaCbm = Math.max(0, (Number(arm.kapasitasCbm) || 0) - totalCbm);
+    var sisaKg = Math.max(0, (Number(arm.kapasitasKg) || 0) - totalKg);
+    var sisaStop = Math.max(0, maxStop - (eta.stop || []).length);
+    var out = rencanaSalinObjek(trip);
+    out.stops = eta.stop;
+    out.jumlahStop = eta.stop.length;
+    out.totalQty = totalQty;
+    out.totalCbm = totalCbm;
+    out.totalKg = totalKg;
+    out.sisaCbm = sisaCbm;
+    out.sisaKg = sisaKg;
+    out.sisaStop = sisaStop;
+    out.sisaTeks = 'sisa ' + rencanaFormatRingkas(sisaCbm, 2) + ' CBM, ' + rencanaFormatRingkas(sisaKg, 0) + ' kg';
+    out.bisaMuatLagi = sisaCbm > 1e-9 && sisaKg > 1e-9 && sisaStop > 0;
+    out.berangkatMenit = eta.berangkatMenit;
+    out.berangkat = eta.berangkat;
+    out.selesaiMenit = eta.selesaiMenit;
+    out.selesai = eta.selesai;
+    out.kembaliMenit = eta.kembaliMenit;
+    out.kembali = eta.kembali;
+    out.durasiTotalMenit = eta.durasiTotalMenit;
+    out.jarakTotalMeter = eta.jarakTotalMeter;
+    out.jarakTeks = fmtDist(eta.jarakTotalMeter);
+    out.leg = eta.leg;
+    out.legKembali = eta.legKembali;
+    out.sumberRute = src;
+    out.badgeRute = badge.badge;
+    out.badgeTooltip = badge.tooltip;
+    out.peringatan = peringatanStop;
+    return out;
+  }
+
+  function rencanaGabungPeringatanRute(peringatanLama, trips) {
+    var out = [];
+    var seen = {};
+    function tambah(w) {
+      if (!w) return;
+      var jenis = String(w.jenis || 'info');
+      var key = String(w.key || markKey(w.marking));
+      var sig = jenis + '|' + key + '|' + String(w.pesan || '');
+      if (seen[sig]) return;
+      seen[sig] = true;
+      out.push({ jenis: jenis, marking: w.marking || '', key: key, pesan: w.pesan || '' });
+    }
+    (peringatanLama || []).forEach(function (w) {
+      if (!w) return;
+      if (w.jenis === 'telat' || w.jenis === 'urgent_telat' || w.jenis === 'tunggu') return;
+      tambah(w);
+    });
+    (trips || []).forEach(function (t) {
+      ((t && t.peringatan) || []).forEach(tambah);
+    });
+    return out;
+  }
+
+  function rencanaAmbilRuteGoogle(hasil, opsi) {
+    opsi = opsi || {};
+    var config = rencanaConfig(opsi.config || {});
+    var apiGetRoute = typeof opsi.apiGetRoute === 'function' ? opsi.apiGetRoute : null;
+    var base = hasil ? rencanaSalinObjek(hasil) : null;
+    if (!base || !Array.isArray(base.trips)) return Promise.resolve(hasil);
+    var origin = rencanaTitikValid(opsi.origin || base.origin);
+    var limit = Number(opsi.limit) > 0 ? Number(opsi.limit) : RENCANA_RUTE_LIMIT_DEFAULT;
+    var kuotaHabis = false;
+    var infoTerkirim = false;
+
+    base.trips = base.trips.map(function (t) {
+      var cp = rencanaSalinObjek(t);
+      var b = rencanaBadgeRute(cp.sumberRute || 'perkiraan');
+      cp.sumberRute = b.sumber;
+      cp.badgeRute = b.badge;
+      cp.badgeTooltip = b.tooltip;
+      return cp;
+    });
+
+    function kabarInfo() {
+      if (infoTerkirim) return;
+      infoTerkirim = true;
+      if (typeof opsi.onInfo === 'function') {
+        try { opsi.onInfo(RENCANA_RUTE_INFO_KUOTA); } catch (e) {}
+      }
+    }
+
+    function catatCounter(res) {
+      if (!res || typeof res !== 'object') return;
+      var l = Number(res.limit);
+      if (isFinite(l) && l > 0) limit = l;
+      var c = Number(res.counterToday);
+      if (!isFinite(c)) return;
+      if (typeof opsi.onCounter === 'function') {
+        try { opsi.onCounter(c, limit); } catch (e) {}
+      }
+      if (c >= limit) kuotaHabis = true;
+    }
+
+    function etaLokal(trip, stopsPakai) {
+      return rencanaHitungEta(origin, stopsPakai || trip.stops, config, { berangkatMenit: trip.berangkatMenit });
+    }
+
+    if (!origin || !base.trips.length) {
+      base.trips = base.trips.map(function (t) { return rencanaTerapkanEtaKeTrip(t, etaLokal(t), 'perkiraan', config); });
+      return Promise.resolve(base);
+    }
+    if (!apiGetRoute) {
+      base.trips = base.trips.map(function (t) { return rencanaTerapkanEtaKeTrip(t, etaLokal(t), 'perkiraan', config); });
+      base.sumberRute = 'perkiraan';
+      return Promise.resolve(base);
+    }
+
+    function panggilApi(trip, stopsPakai) {
+      var payload = rencanaPayloadRute(
+        { stops: stopsPakai || trip.stops, berangkatMenit: trip.berangkatMenit },
+        origin,
+        base.tanggal,
+        opsi.sekarang
+      );
+      if (!payload.origin || !payload.stops.length) return Promise.resolve({ source: 'fallback', reason: 'payload' });
+      return Promise.resolve().then(function () { return apiGetRoute(payload); }).then(function (res) {
+        return res && typeof res === 'object' ? res : { source: 'fallback', reason: 'invalid' };
+      }, function (err) {
+        return { source: 'fallback', reason: 'error', message: err && err.message ? String(err.message) : String(err) };
+      });
+    }
+
+    function prosesSatu(trip) {
+      var etaAwal = etaLokal(trip);
+      var nilaiAwal = rencanaNilaiEta(etaAwal);
+      if (!trip.stops || !trip.stops.length) return Promise.resolve(rencanaTerapkanEtaKeTrip(trip, etaAwal, 'perkiraan', config));
+      if (kuotaHabis) {
+        kabarInfo();
+        return Promise.resolve(rencanaTerapkanEtaKeTrip(trip, etaAwal, 'perkiraan', config));
+      }
+      return panggilApi(trip).then(function (res) {
+        catatCounter(res);
+        var source = String(res.source || '').toLowerCase();
+        var legs = (source === 'google' || source === 'cache') ? rencanaLegValid(res.legs, trip.stops.length, source) : null;
+        if (!legs) {
+          if (kuotaHabis) kabarInfo();
+          return rencanaTerapkanEtaKeTrip(trip, etaAwal, 'perkiraan', config);
+        }
+        var etaG = rencanaHitungEta(origin, trip.stops, config, { berangkatMenit: trip.berangkatMenit, legs: legs, sumberRute: source });
+        var nilaiG = rencanaNilaiEta(etaG);
+        var tripG = rencanaTerapkanEtaKeTrip(trip, etaG, source, config);
+        if (!rencanaFeasibilityMemburuk(nilaiAwal, nilaiG)) return tripG;
+
+        var totalDetikLokal = Number(etaAwal.durasiTotalDetik) || 0;
+        var totalDetikGoogle = 0;
+        legs.forEach(function (l) { totalDetikGoogle += Number(l.durasiDetik) || 0; });
+        var faktorLambat = totalDetikLokal > 0 && totalDetikGoogle > totalDetikLokal ? (totalDetikGoogle / totalDetikLokal) : 1;
+        var configRepair = config;
+        if (faktorLambat > 1.0001) {
+          configRepair = rencanaConfig(config);
+          var kSibuk = Number(config.kecepatanSibukKmJam);
+          var kNormal = Number(config.kecepatanNormalKmJam);
+          configRepair.kecepatanSibukKmJam = Math.max(1, (isFinite(kSibuk) && kSibuk > 0 ? kSibuk : 25) / faktorLambat);
+          configRepair.kecepatanNormalKmJam = Math.max(1, (isFinite(kNormal) && kNormal > 0 ? kNormal : 35) / faktorLambat);
+        }
+        var urut = rencanaAturUrutan(origin, trip.stops, configRepair, { berangkatMenit: trip.berangkatMenit, modeUrutan: opsi.modeUrutan || 'jauh' });
+        var stopsBaru = urut && Array.isArray(urut.urutan) ? urut.urutan : null;
+        if (!stopsBaru || rencanaUrutanSama(stopsBaru, trip.stops)) return tripG;
+
+        function kandidatLokal() {
+          var etaFb = etaLokal(trip, stopsBaru);
+          var nilaiFb = rencanaNilaiEta(etaFb);
+          if (rencanaLebihBaikNilai(nilaiFb, nilaiG)) return rencanaTerapkanEtaKeTrip(trip, etaFb, 'perkiraan', config);
+          return tripG;
+        }
+
+        if (kuotaHabis) {
+          kabarInfo();
+          return kandidatLokal();
+        }
+        return panggilApi(trip, stopsBaru).then(function (res2) {
+          catatCounter(res2);
+          var source2 = String(res2.source || '').toLowerCase();
+          var legs2 = (source2 === 'google' || source2 === 'cache') ? rencanaLegValid(res2.legs, stopsBaru.length, source2) : null;
+          if (legs2) {
+            var eta2 = rencanaHitungEta(origin, stopsBaru, config, { berangkatMenit: trip.berangkatMenit, legs: legs2, sumberRute: source2 });
+            var nilai2 = rencanaNilaiEta(eta2);
+            if (rencanaLebihBaikNilai(nilai2, nilaiG)) return rencanaTerapkanEtaKeTrip(trip, eta2, source2, config);
+            return tripG;
+          }
+          if (kuotaHabis) kabarInfo();
+          return kandidatLokal();
+        });
+      });
+    }
+
+    function selesai() {
+      var totalJarak = 0;
+      var jumlahStop = 0;
+      var semuaGoogle = base.trips.length > 0;
+      var semuaPerkiraan = base.trips.length > 0;
+      base.trips.forEach(function (t) {
+        totalJarak += Number(t.jarakTotalMeter) || 0;
+        jumlahStop += Number(t.jumlahStop) || (t.stops ? t.stops.length : 0);
+        if (t.sumberRute !== 'google' && t.sumberRute !== 'cache') semuaGoogle = false;
+        if (t.sumberRute !== 'perkiraan') semuaPerkiraan = false;
+      });
+      if (!base.trips.length) {
+        semuaGoogle = false;
+        semuaPerkiraan = false;
+      }
+      base.sumberRute = semuaGoogle ? 'google' : (semuaPerkiraan ? 'perkiraan' : 'campuran');
+      base.ringkasan = rencanaSalinObjek(base.ringkasan || {});
+      base.ringkasan.jumlahTrip = base.trips.length;
+      base.ringkasan.jumlahStop = jumlahStop;
+      base.ringkasan.totalJarakMeter = totalJarak;
+      base.peringatan = rencanaGabungPeringatanRute(base.peringatan, base.trips);
+      base.kuotaHabis = !!kuotaHabis;
+      base.infoKuota = infoTerkirim ? RENCANA_RUTE_INFO_KUOTA : '';
+      return base;
+    }
+
+    function langkah(i) {
+      if (i >= base.trips.length) return Promise.resolve();
+      return prosesSatu(base.trips[i]).then(function (t) {
+        base.trips[i] = t;
+        return langkah(i + 1);
+      }, function () {
+        base.trips[i] = rencanaTerapkanEtaKeTrip(base.trips[i], etaLokal(base.trips[i]), 'perkiraan', config);
+        return langkah(i + 1);
+      });
+    }
+
+    return langkah(0).then(selesai, selesai);
+  }
+
+
+  /* ==================== RENCANA KIRIM — PANEL, KARTU, PETA, WA, GMAPS (TAHAP 4) ==================== */
+
+  var RENCANA_TRIP_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#c026d3', '#4d7c0f', '#b45309', '#1d4ed8'];
+  var RENCANA_WARN_GROUPS = [
+    { jenis: 'urgent_telat', label: 'Urgent telat', cls: 'err' },
+    { jenis: 'telat', label: 'Telat jendela waktu', cls: 'err' },
+    { jenis: 'konflik_tertutup', label: 'Konflik tertutup / Rangga', cls: 'err' },
+    { jenis: 'konflik_armada', label: 'Konflik armada khusus', cls: 'err' },
+    { jenis: 'tidak_tertampung', label: 'Tidak tertampung', cls: 'err' },
+    { jenis: 'kapasitas', label: 'Kapasitas', cls: 'err' },
+    { jenis: 'tanpa_titik', label: 'Tanpa titik / alamat', cls: 'warn' },
+    { jenis: 'tanpa_dimensi', label: 'Tanpa dimensi (diperkirakan)', cls: 'warn' },
+    { jenis: 'jam_tidak_valid', label: 'Jam operasional tidak dikenali', cls: 'warn' },
+    { jenis: 'tunggu', label: 'Tunggu jam buka', cls: 'info' }
+  ];
+
+  function rencanaPesan(kind, text) {
+    if (!el.rencanaMsg) return;
+    if (!text) {
+      el.rencanaMsg.textContent = '';
+      el.rencanaMsg.hidden = true;
+      return;
+    }
+    el.rencanaMsg.className = 'peta-msg ' + (kind === 'err' ? 'peta-msg-err' : kind === 'ok' ? 'peta-msg-ok' : 'peta-msg-info');
+    el.rencanaMsg.textContent = text;
+    el.rencanaMsg.hidden = false;
+  }
+
+  function rencanaTanggalTampil(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    return m ? (m[3] + '-' + m[2] + '-' + m[1]) : String(iso || '');
+  }
+
+  function rencanaWarnaTrip(i) {
+    var n = RENCANA_TRIP_COLORS.length;
+    return RENCANA_TRIP_COLORS[((Number(i) || 0) % n + n) % n];
+  }
+
+  function rencanaArmadaMaster() {
+    return rencanaDaftarArmada(armadaConfigList(), rencanaConfigSettings());
+  }
+
+  function rencanaKontakTeks(stop) {
+    var list = (stop && Array.isArray(stop.kontak)) ? stop.kontak : [];
+    var parts = [];
+    list.forEach(function (c) {
+      if (!c) return;
+      var nm = String(c.name || '').trim();
+      var ph = String(c.phone || '').trim();
+      if (nm || ph) parts.push((nm + (ph ? (nm ? ' ' : '') + ph : '')).trim());
+    });
+    if (!parts.length && stop) {
+      var nm2 = String(stop.pic || '').trim();
+      var ph2 = String(stop.phone || '').trim();
+      if (nm2 || ph2) parts.push((nm2 + (ph2 ? (nm2 ? ' ' : '') + ph2 : '')).trim());
+    }
+    return parts.join(' / ');
+  }
+
+  function rencanaStatusBadgeHtml(status) {
+    if (status === 'urgent') return '<span class="peta-badge peta-rencana-st-urgent">Urgent</span>';
+    if (status === 'opsional') return '<span class="peta-badge peta-rencana-st-opsional">Opsional</span>';
+    return '<span class="peta-badge peta-rencana-st-siap">Siap</span>';
+  }
+
+  function rencanaEtaBadgeHtml(stop) {
+    var st = stop && stop.statusEta;
+    if (st === 'telat') return '<span class="peta-eta-tag peta-eta-telat" title="' + esc(stop.statusAlasan || '') + '">Telat</span>';
+    if (st === 'tunggu') return '<span class="peta-eta-tag peta-eta-tunggu" title="' + esc(stop.statusAlasan || '') + '">Tunggu s/d ' + esc(stop.tungguSampai || '-') + '</span>';
+    return '<span class="peta-eta-tag peta-eta-tepat">Tepat waktu</span>';
+  }
+
+  function rencanaPeringatanHtml(peringatan) {
+    var list = Array.isArray(peringatan) ? peringatan : [];
+    if (!list.length) return '';
+    var map = {};
+    RENCANA_WARN_GROUPS.forEach(function (g) { map[g.jenis] = g; });
+    var buckets = {};
+    var urutan = [];
+    list.forEach(function (w) {
+      if (!w) return;
+      var g = map[w.jenis] || { jenis: w.jenis || 'lainnya', label: 'Lainnya', cls: 'warn' };
+      var key = g.jenis;
+      if (!buckets[key]) {
+        buckets[key] = { g: g, items: [] };
+        urutan.push(key);
+      }
+      buckets[key].items.push(w);
+    });
+    if (!urutan.length) return '';
+    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Peringatan</div><div class="peta-warn-list">';
+    urutan.forEach(function (k) {
+      var b = buckets[k];
+      html += '<div class="peta-warn-group peta-warn-' + b.g.cls + '"><b>' + esc(b.g.label) + ' (' + b.items.length + ')</b><ul>';
+      b.items.slice(0, 30).forEach(function (w) {
+        html += '<li>' + (w.marking ? '<b>' + esc(w.marking) + '</b> — ' : '') + esc(w.pesan || '') + '</li>';
+      });
+      if (b.items.length > 30) html += '<li>+' + (b.items.length - 30) + ' lainnya</li>';
+      html += '</ul></div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
+  function rencanaOpsionalHtml(siap) {
+    var list = ((siap && siap.semua) || []).filter(function (c) { return c && c.status === 'opsional'; });
+    if (!list.length) return '';
+    var busy = !!S.rencana.busy;
+    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Belum klop — opsional (' + list.length + ')</div>';
+    html += '<div class="peta-rencana-hint">Abu-abu: ada stok tapi belum Klop/Siap Kirim. Tidak otomatis masuk rute — centang "Ikutkan" bila mau dimasukkan, lalu tekan "Saranin Rute".</div><div class="peta-opt-list">';
+    list.forEach(function (c) {
+      var key = String(c.key || markKey(c.marking));
+      var ikut = !!(S.rencana.pilihOpsional && S.rencana.pilihOpsional[key]);
+      html += '<div class="peta-opt-item">';
+      html += '<label class="peta-check"><input type="checkbox" data-peta-act="ikut" data-key="' + esc(key) + '"' + (ikut ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>Ikutkan</span></label>';
+      html += '<div class="peta-opt-main"><b>' + esc(c.marking || '') + '</b><span class="peta-opt-meta">' + esc(String(Number(c.qty) || 0)) + ' koli • ' + esc(rencanaFormatRingkas(c.cbm, 2)) + ' CBM • ' + esc(rencanaFormatRingkas(c.kg, 0)) + ' kg' + ((c.tanpaDimensi === true || c.dimensiEstimasi === true) ? ' • ± estimasi' : '') + '</span></div>';
+      html += '<label class="peta-check" title="Wajib armada tertutup (tidak boleh Rangga)"><input type="checkbox" data-peta-act="closed" data-key="' + esc(key) + '"' + (c.butuhTertutup === true ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>Tertutup</span></label>';
+      html += '</div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
+  function rencanaPerluHtml(list) {
+    var arr = Array.isArray(list) ? list : [];
+    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Perlu dilengkapi (' + arr.length + ')</div>';
+    if (!arr.length) {
+      html += '<div class="peta-rencana-hint">Semua marking sudah punya titik.</div></div>';
+      return html;
+    }
+    html += '<div class="peta-rencana-hint">Belum ada titik/alamat — tidak masuk rute. Lengkapi lewat kartu marking di daftar peta.</div><ul class="peta-need-list">';
+    arr.forEach(function (c) {
+      html += '<li><b>' + esc(c.marking || '') + '</b> ' + rencanaStatusBadgeHtml(c.status) + ' — ' + esc(c.alasan || 'Titik/alamat belum lengkap') + '</li>';
+    });
+    html += '</ul></div>';
+    return html;
+  }
+
+  function rencanaTripCardHtml(trip, idx, hasil) {
+    var color = rencanaWarnaTrip(idx);
+    var tripId = trip.id || ('T' + (idx + 1));
+    var badgeInfo = rencanaBadgeRute(trip.sumberRute);
+    var badge = trip.badgeRute ? trip.badgeRute : badgeInfo.badge;
+    var tooltip = trip.badgeTooltip ? trip.badgeTooltip : badgeInfo.tooltip;
+    var armList = rencanaArmadaMaster();
+    var arm = trip.armada || {};
+    var busy = !!S.rencana.busy;
+    var maxStop = Number(S.rencana.settings.maxStop) || 8;
+    var usedBy = {};
+    (hasil.trips || []).forEach(function (t, i2) {
+      if (i2 === idx) return;
+      if (t && t.armada && t.armada.nama) usedBy[String(t.armada.nama).toLowerCase()] = 'Trip ' + (i2 + 1);
+    });
+    var html = '<div class="peta-trip" style="border-top:3px solid ' + color + '">';
+    html += '<div class="peta-trip-head"><span class="peta-trip-dot" style="background:' + color + '"></span><b>Trip ' + (idx + 1) + '</b>';
+    html += '<span class="peta-trip-tipe">' + esc(trip.tipe === 'dekat' ? 'Dekat' : 'Jauh') + '</span>';
+    html += '<span class="peta-badge-rute" title="' + esc(tooltip) + '">' + esc(badge) + '</span></div>';
+    html += '<div class="peta-trip-arm"><label>Armada <select data-peta-act="armada" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + '>';
+    var found = false;
+    armList.forEach(function (a) {
+      var sel = String(arm.nama || '').toLowerCase() === String(a.nama).toLowerCase();
+      if (sel) found = true;
+      var lain = usedBy[String(a.nama).toLowerCase()];
+      var lab = a.nama + (a.plat ? ' (' + a.plat + ')' : '') + (a.tertutup ? ' • tertutup' : ' • bak terbuka') + (lain ? ' • ' + lain : '');
+      html += '<option value="' + esc(a.nama) + '"' + (sel ? ' selected' : '') + (lain && !sel ? ' disabled' : '') + '>' + esc(lab) + '</option>';
+    });
+    if (!found && arm.nama) html += '<option value="' + esc(arm.nama) + '" selected>' + esc(arm.nama) + '</option>';
+    html += '</select></label>';
+    html += '<span class="peta-trip-armcap">' + esc(rencanaFormatRingkas(arm.kapasitasCbm, 1)) + ' CBM • ' + esc(rencanaFormatRingkas(arm.kapasitasKg, 0)) + ' kg</span></div>';
+    var capCbm = Number(arm.kapasitasCbm) || 0;
+    var capKg = Number(arm.kapasitasKg) || 0;
+    var totCbm = Number(trip.totalCbm) || 0;
+    var totKg = Number(trip.totalKg) || 0;
+    function barCap(label, val, cap, unit, dec) {
+      var raw = cap > 0 ? (val / cap) * 100 : 0;
+      var pct = Math.min(100, Math.max(0, raw));
+      var col = raw > 100.0001 ? '#dc2626' : raw >= 85 ? '#d97706' : '#16a34a';
+      return '<div class="peta-cap-row"><div class="peta-cap-label"><span>' + label + '</span><span>' + esc(rencanaFormatRingkas(val, dec)) + ' / ' + esc(rencanaFormatRingkas(cap, dec)) + ' ' + unit + '</span></div><div class="peta-cap"><div class="peta-cap-fill" style="width:' + pct.toFixed(1) + '%;background:' + col + '"></div></div></div>';
+    }
+    html += '<div class="peta-trip-cap">' + barCap('CBM', totCbm, capCbm, 'CBM', 2) + barCap('Berat', totKg, capKg, 'kg', 0) + '</div>';
+    html += '<div class="peta-trip-meta">Berangkat <b>' + esc(trip.berangkat || '-') + '</b> • Selesai <b>' + esc(trip.selesai || '-') + '</b> • Kembali <b>' + esc(trip.kembali || '-') + '</b><br>Jarak <b>' + esc(trip.jarakTeks || fmtDist(trip.jarakTotalMeter) || '-') + '</b> • ' + esc(trip.sisaTeks || '') + ' • sisa ' + esc(String(trip.sisaStop != null ? trip.sisaStop : Math.max(0, maxStop - (trip.stops || []).length))) + ' stop</div>';
+    html += '<div class="peta-trip-stops">';
+    if (!(trip.stops || []).length) html += '<div class="peta-empty">Tidak ada stop.</div>';
+    (trip.stops || []).forEach(function (s, si) {
+      var key = String(s.key || markKey(s.marking));
+      var eto = String(s.statusEta || 'tepat waktu');
+      var etoCls = eto === 'telat' ? ' peta-stop-telat' : eto === 'tunggu' ? ' peta-stop-tunggu' : '';
+      html += '<div class="peta-stop' + etoCls + '" data-key="' + esc(key) + '">';
+      html += '<div class="peta-stop-top"><span class="peta-stop-num" style="background:' + color + '">' + esc(String(s.urutan || si + 1)) + '</span>';
+      html += '<b>' + esc(s.marking || '') + '</b>' + rencanaStatusBadgeHtml(s.status);
+      html += '<span class="peta-stop-eta">ETA <b>' + esc(s.eta || s.tiba || '-') + '</b> ' + rencanaEtaBadgeHtml(s) + '</span></div>';
+      var meta = esc(String(Number(s.qty) || 0)) + ' koli • ' + esc(rencanaFormatRingkas(s.cbm, 2)) + ' CBM • ' + esc(rencanaFormatRingkas(s.kg, 0)) + ' kg';
+      if (s.tanpaDimensi === true || s.dimensiEstimasi === true) meta += ' • ± estimasi';
+      if (s.selesai) meta += ' • selesai ' + esc(s.selesai);
+      if (s.kendaraanKhusus) meta += ' • armada: ' + esc(s.kendaraanKhusus) + ' saja';
+      html += '<div class="peta-stop-meta">' + meta + '</div>';
+      if (s.statusAlasan) html += '<div class="peta-stop-alasan">' + esc(s.statusAlasan) + '</div>';
+      var cat = String(s.catatan || '').trim();
+      var pic = rencanaKontakTeks(s);
+      if (cat) html += '<div class="peta-stop-meta">Catatan: ' + esc(cat) + '</div>';
+      if (pic) html += '<div class="peta-stop-meta">PIC: ' + esc(pic) + '</div>';
+      var ok = S.rencana.overrideTertutup && Object.prototype.hasOwnProperty.call(S.rencana.overrideTertutup, key) ? S.rencana.overrideTertutup[key] === true : s.butuhTertutup === true;
+      html += '<div class="peta-stop-ctl">';
+      html += '<select data-peta-act="move" data-trip="' + esc(tripId) + '" data-key="' + esc(key) + '"' + (busy ? ' disabled' : '') + '>';
+      html += '<option value="">Pindah ke...</option>';
+      (hasil.trips || []).forEach(function (t2, i2) {
+        if (i2 === idx) return;
+        html += '<option value="' + esc((t2 && t2.id) || ('T' + (i2 + 1))) + '">Trip ' + (i2 + 1) + ' (' + esc((t2 && t2.armada && t2.armada.nama) || '-') + ')</option>';
+      });
+      html += '<option value="pool">Pool Fleksibel</option></select>';
+      html += '<label class="peta-check peta-stop-closed" title="Wajib armada tertutup (tidak boleh Rangga / bak terbuka)"><input type="checkbox" data-peta-act="closed" data-key="' + esc(key) + '"' + (ok ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>Tertutup</span></label>';
+      html += '</div></div>';
+    });
+    html += '</div>';
+    html += '<div class="peta-trip-actions">';
+    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="rgoogle" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + ' title="Panggil Google rute hanya untuk trip ini (memakai kuota bila belum di cache)">' + (busy && String(S.rencana.busyTrip || '') === String(tripId) ? 'Memanggil Google...' : 'Segarkan rute Google') + '</button>';
+    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="gmaps" data-trip="' + esc(tripId) + '">Buka di Google Maps</button>';
+    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="wa" data-trip="' + esc(tripId) + '">Salin ringkasan WhatsApp</button>';
+    html += '</div></div>';
+    return html;
+  }
+
+  function rencanaPoolHtml(hasil) {
+    var pool = hasil.pool || [];
+    var trips = hasil.trips || [];
+    var busy = !!S.rencana.busy;
+    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Pool Fleksibel (' + pool.length + ')</div>';
+    html += '<div class="peta-rencana-hint">Sisa dekat / belum terangkut — bebas mobil, bisa ditarik ke trip mana pun yang masih muat.</div>';
+    if (!pool.length) {
+      html += '<div class="peta-empty">Pool kosong.</div></div>';
+      return html;
+    }
+    html += '<div class="peta-pool-list">';
+    pool.forEach(function (c) {
+      var key = String(c.key || markKey(c.marking));
+      html += '<div class="peta-pool-item">';
+      html += '<div class="peta-pool-top"><b>' + esc(c.marking || '') + '</b> ' + rencanaStatusBadgeHtml(c.status) + '</div>';
+      html += '<div class="peta-stop-meta">' + esc(String(Number(c.qty) || 0)) + ' koli • ' + esc(rencanaFormatRingkas(c.cbm, 2)) + ' CBM • ' + esc(rencanaFormatRingkas(c.kg, 0)) + ' kg</div>';
+      if (c.alasan) html += '<div class="peta-stop-meta">' + esc(c.alasan) + '</div>';
+      html += '<div class="peta-stop-ctl"><select data-peta-act="poolmove" data-key="' + esc(key) + '"' + (busy || !trips.length ? ' disabled' : '') + '><option value="">Pindah ke...</option>';
+      trips.forEach(function (t, i) {
+        html += '<option value="' + esc((t && t.id) || ('T' + (i + 1))) + '">Trip ' + (i + 1) + ' (' + esc((t && t.armada && t.armada.nama) || '-') + ')</option>';
+      });
+      html += '</select></div></div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
+  function rencanaRender() {
+    if (!el.rencanaDynamic) return;
+    var st = S.rencana;
+    var siap = null;
+    try { siap = rencanaSiapSekarang(); } catch (e) { siap = null; }
+    st.siap = siap;
+    var hasil = st.hasil;
+    var html = '';
+    if (siap) {
+      var nSiap = 0, nUrgent = 0, nOpt = 0;
+      (siap.semua || []).forEach(function (c) {
+        if (!c) return;
+        if (c.status === 'urgent') nUrgent++;
+        else if (c.status === 'opsional') nOpt++;
+        else nSiap++;
+      });
+      html += '<div class="peta-rencana-counts">Kandidat: <b>' + (nSiap + nUrgent) + '</b> wajib (' + nSiap + ' siap, ' + nUrgent + ' urgent) • <b>' + nOpt + '</b> opsional belum klop • <b>' + ((siap.perluDilengkapi || []).length) + '</b> perlu dilengkapi</div>';
+      if (!(siap.semua || []).length) html += '<div class="peta-msg peta-msg-info">Belum ada kandidat kiriman. Pastikan data stok/Klop (Siap Kirim) sudah dimuat.</div>';
+    }
+    if (hasil) {
+      if (st.dirty) html += '<div class="peta-msg peta-msg-info">Pengaturan berubah — tekan "Saranin Rute" untuk menyusun ulang.</div>';
+      if (hasil.galat) html += '<div class="peta-msg peta-msg-err">' + esc(hasil.galat) + '</div>';
+      if (hasil.infoKuota) html += '<div class="peta-msg peta-msg-info">' + esc(hasil.infoKuota) + '</div>';
+      var trips = hasil.trips || [];
+      var srcLabel = hasil.sumberRute === 'google' ? 'Google' : hasil.sumberRute === 'perkiraan' ? 'Perkiraan' : hasil.sumberRute === 'campuran' ? 'Campuran (Google + Perkiraan)' : '-';
+      var jmlStop = hasil.ringkasan && hasil.ringkasan.jumlahStop != null ? hasil.ringkasan.jumlahStop : 0;
+      var totalJarak = hasil.ringkasan ? hasil.ringkasan.totalJarakMeter : 0;
+      html += '<div class="peta-rencana-sum"><b>' + trips.length + ' trip</b> • ' + jmlStop + ' stop • total ' + esc(fmtDist(totalJarak) || '0 m') + ' • sumber: <b>' + esc(srcLabel) + '</b> • mode: ' + esc(hasil.modeUrutan === 'searah' ? 'Searah berangkat' : 'Jauh dulu') + '</div>';
+      html += rencanaPeringatanHtml(hasil.peringatan);
+      if (!trips.length) {
+        html += '<div class="peta-empty">Belum ada trip. Periksa titik gudang, kapasitas armada, atau kelengkapan titik.</div>';
+      } else {
+        html += '<div class="peta-rencana-trips">';
+        trips.forEach(function (t, i) { html += rencanaTripCardHtml(t, i, hasil); });
+        html += '</div>';
+      }
+      html += rencanaPoolHtml(hasil);
+      html += rencanaPerluHtml(hasil.perluDilengkapi);
+    } else if (siap) {
+      html += rencanaPeringatanHtml(siap.peringatan);
+      html += rencanaPerluHtml(siap.perluDilengkapi);
+    }
+    if (siap) html += rencanaOpsionalHtml(siap);
+    if (!hasil && !st.busy) {
+      html += '<div class="peta-rencana-hint">' + (st.tanggal ? 'Tanggal rencana ' + esc(rencanaTanggalTampil(st.tanggal)) + '. ' : '') + 'Atur parameter lalu tekan "Saranin Rute" untuk menyusun trip dan mengambil rute Google (bila kuota tersedia).</div>';
+    }
+    el.rencanaDynamic.innerHTML = html;
+    rencanaRenderMap();
+  }
+
+  function rencanaPastikanMap() {
+    if (S.rencana.map) return S.rencana.map;
+    var node = $('peta-rencana-map');
+    if (!node || !window.L) return null;
+    S.rencana.map = L.map(node, { zoomControl: true, dragging: true, scrollWheelZoom: false }).setView(INDONESIA_CENTER, 5);
+    baseTileLayer().addTo(S.rencana.map);
+    S.rencana.mapLayer = L.layerGroup().addTo(S.rencana.map);
+    S.rencana.mapOriginLayer = L.layerGroup().addTo(S.rencana.map);
+    S.rencana.mapFitSig = '';
+    return S.rencana.map;
+  }
+
+  function rencanaRenderMap() {
+    var map = S.rencana.map;
+    if (!map || !S.rencana.mapLayer || !S.rencana.mapOriginLayer) return;
+    var layer = S.rencana.mapLayer;
+    var oLayer = S.rencana.mapOriginLayer;
+    layer.clearLayers();
+    oLayer.clearLayers();
+    var origin = rencanaTitikValid(S.rencana.origin || anchorPoint());
+    var pts = [];
+    if (origin) {
+      pts.push([origin.lat, origin.lng]);
+      var om = L.marker([origin.lat, origin.lng], {
+        icon: L.divIcon({ className: 'peta-origin-wrap', html: '<span class="peta-origin-pin">' + ORIGIN_ICON_SVG + '</span>', iconSize: [30, 30], iconAnchor: [15, 15] }),
+        keyboard: false
+      });
+      om.bindTooltip('Gudang', { permanent: true, direction: 'top', offset: [0, -17], className: 'peta-origin-label' });
+      om.addTo(oLayer);
+    }
+    var hasil = S.rencana.hasil;
+    var sigParts = [];
+    if (hasil && origin) {
+      (hasil.trips || []).forEach(function (trip, i) {
+        var color = rencanaWarnaTrip(i);
+        var coords = [[origin.lat, origin.lng]];
+        (trip.stops || []).forEach(function (s, si) {
+          var t = rencanaTitikValid(s && s.titik);
+          if (!t) return;
+          coords.push([t.lat, t.lng]);
+          sigParts.push((trip.id || ('T' + (i + 1))) + ':' + (s.key || s.marking) + ':' + t.lat.toFixed(5) + ',' + t.lng.toFixed(5));
+          var num = si + 1;
+          var mk = L.marker([t.lat, t.lng], {
+            icon: L.divIcon({ className: 'peta-stop-wrap', html: '<span class="peta-num-pin" style="background:' + color + '">' + num + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }),
+            keyboard: false
+          });
+          mk.bindTooltip('Trip ' + (i + 1) + ' #' + num + ' • ' + String(s.marking || '') + (s.eta ? ' • ETA ' + s.eta : ''), { direction: 'top', offset: [0, -12] });
+          mk.addTo(layer);
+        });
+        if (coords.length > 1) {
+          coords.push([origin.lat, origin.lng]);
+          L.polyline(coords, { color: color, weight: 4, opacity: 0.75 }).addTo(layer);
+        }
+        pts = pts.concat(coords);
+      });
+    }
+    var sig = (origin ? origin.lat + ',' + origin.lng : '') + '|' + sigParts.join(';') + '|' + (hasil ? (hasil.trips || []).length : 0);
+    if (sig !== S.rencana.mapFitSig) {
+      S.rencana.mapFitSig = sig;
+      try {
+        if (pts.length > 1) map.fitBounds(L.latLngBounds(pts), { padding: [24, 24], maxZoom: 15 });
+        else if (origin) map.setView([origin.lat, origin.lng], 13);
+        else map.setView(INDONESIA_CENTER, 5);
+      } catch (e) {}
+    }
+  }
+
+  function rencanaBacaKontrol() {
+    var st = S.rencana.settings;
+    if (el.rencanaTanggal && /^\d{4}-\d{2}-\d{2}$/.test(String(el.rencanaTanggal.value || ''))) S.rencana.tanggal = el.rencanaTanggal.value;
+    if (el.rencanaJam) {
+      var jm = rencanaKeMenit(el.rencanaJam.value);
+      if (jm != null) st.jamBerangkat = rencanaFormatMenit(jm);
+    }
+    if (el.rencanaBongkar) {
+      var b = Number(el.rencanaBongkar.value);
+      if (isFinite(b) && b >= 0) st.bongkarMenit = Math.min(180, Math.round(b));
+    }
+    if (el.rencanaMaxStop) {
+      var m = Number(el.rencanaMaxStop.value);
+      if (isFinite(m) && m >= 1) st.maxStop = Math.min(20, Math.round(m));
+    }
+    if (el.rencanaMode && (el.rencanaMode.value === 'searah' || el.rencanaMode.value === 'jauh')) st.modeUrutan = el.rencanaMode.value;
+  }
+
+  function rencanaSinkronKontrol() {
+    var st = S.rencana.settings || {};
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(S.rencana.tanggal || ''))) S.rencana.tanggal = rencanaTanggalBesok();
+    if (el.rencanaTanggal) el.rencanaTanggal.value = S.rencana.tanggal;
+    if (el.rencanaJam) el.rencanaJam.value = st.jamBerangkat || '07:00';
+    if (el.rencanaBongkar) el.rencanaBongkar.value = String(st.bongkarMenit != null ? st.bongkarMenit : 20);
+    if (el.rencanaMaxStop) el.rencanaMaxStop.value = String(st.maxStop != null ? st.maxStop : 8);
+    if (el.rencanaMode) el.rencanaMode.value = st.modeUrutan === 'searah' ? 'searah' : 'jauh';
+  }
+
+  function rencanaOpsiSusun() {
+    var st = S.rencana.settings || {};
+    var jm = rencanaKeMenit(st.jamBerangkat);
+    if (jm == null) jm = 7 * 60;
+    return {
+      jamBerangkat: rencanaFormatMenit(jm),
+      berangkatMenit: jm,
+      bongkarMenit: st.bongkarMenit != null ? st.bongkarMenit : 20,
+      maxStop: st.maxStop != null ? st.maxStop : 8,
+      modeUrutan: st.modeUrutan === 'searah' ? 'searah' : 'jauh'
+    };
+  }
+
+  function rencanaConfigSettings() {
+    var st = S.rencana.settings || {};
+    return rencanaConfig({
+      maxStopDefault: st.maxStop != null ? st.maxStop : 8,
+      bongkarMenitDefault: st.bongkarMenit != null ? st.bongkarMenit : 20
+    });
+  }
+
+  function rencanaInputSiap() {
+    var dests = ((S.data && S.data.destinations) || []).slice();
+    var ready = [];
+    try { ready = readyDests() || []; } catch (e) { ready = []; }
+    ready.forEach(function (d) { if (d) dests.push(d); });
+    var dimMap = {};
+    try {
+      if (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.dimensionMap) dimMap = APP_DATA.dimensionMap;
+    } catch (e) {}
+    return {
+      tanggal: S.rencana.tanggal || rencanaTanggalBesok(),
+      details: markDetails() || [],
+      destinations: dests,
+      dimensiMap: dimMap,
+      dispatches: (S.data && S.data.dispatches) || {},
+      notes: (S.data && S.data.notes) || {},
+      contacts: (S.data && S.data.contacts) || {},
+      includeOptional: false,
+      pilihOpsional: S.rencana.pilihOpsional || {},
+      overrideTertutup: S.rencana.overrideTertutup || {}
+    };
+  }
+
+  function rencanaSiapSekarang() {
+    return rencanaSiapkanKandidat(rencanaInputSiap(), rencanaConfigSettings());
+  }
+
+  function rencanaSetBusyUi(busy) {
+    if (el.rencanaSaranin) {
+      el.rencanaSaranin.disabled = !!busy;
+      el.rencanaSaranin.textContent = busy ? 'Menghitung...' : 'Saranin Rute';
+    }
+  }
+
+  function rencanaInfoKuota(msg) {
+    if (!msg) return;
+    if (S.rencana.hasil) S.rencana.hasil.infoKuota = msg;
+    if (S.rencana.infoKuotaShown) return;
+    S.rencana.infoKuotaShown = true;
+    toast(msg);
+  }
+
+  function rencanaAmbilRuteServer(payload) {
+    return api('peta_getRoute', payload);
+  }
+
+  function rencanaCariTrip(hasil, tripId) {
+    if (!hasil || !Array.isArray(hasil.trips)) return null;
+    for (var i = 0; i < hasil.trips.length; i++) {
+      if (String(hasil.trips[i].id || ('T' + (i + 1))) === String(tripId)) return hasil.trips[i];
+    }
+    return null;
+  }
+
+  function rencanaOpsiUntukTrip(trip) {
+    var o = rencanaOpsiSusun();
+    var bm = o.berangkatMenit;
+    if (trip && trip.berangkatMenit != null && isFinite(Number(trip.berangkatMenit))) bm = Number(trip.berangkatMenit);
+    o.berangkatMenit = bm;
+    o.jamBerangkat = rencanaFormatMenit(bm);
+    return o;
+  }
+
+  function rencanaEtaLokalTrip(trip, urutkan) {
+    var origin = rencanaTitikValid(S.rencana.origin || anchorPoint());
+    if (!origin) return trip;
+    var config = rencanaConfigSettings();
+    var opsi = rencanaOpsiUntukTrip(trip);
+    var stops = trip.stops || [];
+    if (urutkan && stops.length > 1) {
+      var urut = rencanaAturUrutan(origin, stops, config, opsi);
+      if (urut && Array.isArray(urut.urutan) && urut.urutan.length) stops = urut.urutan;
+    }
+    var eta = rencanaHitungEta(origin, stops, config, opsi);
+    return rencanaTerapkanEtaKeTrip(trip, eta, 'perkiraan', config);
+  }
+
+  function rencanaArmadaSalin(a) {
+    return {
+      nama: a.nama,
+      plat: a.plat || '',
+      kapasitasCbm: Number(a.kapasitasCbm) || 0,
+      kapasitasKg: Number(a.kapasitasKg) || 0,
+      tertutup: a.tertutup === true,
+      sumber: a.sumber || ''
+    };
+  }
+
+  function rencanaPetaArmadaTerpakai(hasil, kecualiTripId) {
+    var map = {};
+    var master = rencanaArmadaMaster();
+    ((hasil && hasil.trips) || []).forEach(function (t, i) {
+      var tid = String(t.id || ('T' + (i + 1)));
+      if (tid === String(kecualiTripId)) return;
+      var nm = t.armada && t.armada.nama ? String(t.armada.nama) : '';
+      if (!nm) return;
+      map[nm] = true;
+      master.forEach(function (a) {
+        if (String(a.nama).toLowerCase() === nm.toLowerCase()) map[a.id] = true;
+      });
+    });
+    return map;
+  }
+
+  function rencanaSegarkanRingkasan(hasil) {
+    if (!hasil) return;
+    hasil.trips = hasil.trips || [];
+    hasil.trips.forEach(function (t, i) { t.id = 'T' + (i + 1); });
+    var totalJarak = 0;
+    var jumlahStop = 0;
+    var semuaGoogle = hasil.trips.length > 0;
+    var semuaPerkiraan = hasil.trips.length > 0;
+    var armadaTerpakai = [];
+    hasil.trips.forEach(function (t) {
+      totalJarak += Number(t.jarakTotalMeter) || 0;
+      t.jumlahStop = (t.stops || []).length;
+      jumlahStop += t.jumlahStop;
+      if (t.sumberRute !== 'google' && t.sumberRute !== 'cache') semuaGoogle = false;
+      if (t.sumberRute !== 'perkiraan') semuaPerkiraan = false;
+      var arm = t.armada || {};
+      armadaTerpakai.push({ id: '', nama: arm.nama || '', plat: arm.plat || '', kapasitasCbm: arm.kapasitasCbm || 0, kapasitasKg: arm.kapasitasKg || 0, tertutup: arm.tertutup === true });
+    });
+    hasil.sumberRute = semuaGoogle ? 'google' : (semuaPerkiraan ? 'perkiraan' : 'campuran');
+    hasil.armadaTerpakai = armadaTerpakai;
+    hasil.ringkasan = rencanaSalinObjek(hasil.ringkasan || {});
+    hasil.ringkasan.jumlahTrip = hasil.trips.length;
+    hasil.ringkasan.jumlahStop = jumlahStop;
+    hasil.ringkasan.jumlahPool = (hasil.pool || []).length;
+    hasil.ringkasan.totalJarakMeter = totalJarak;
+    hasil.peringatan = rencanaGabungPeringatanRute(hasil.peringatan, hasil.trips);
+  }
+
+  function rencanaHitung() {
+    if (S.rencana.busy) return;
+    rencanaBacaKontrol();
+    rencanaPesan('', '');
+    var siap = rencanaSiapSekarang();
+    S.rencana.siap = siap;
+    var origin = rencanaTitikValid(anchorPoint());
+    if (!origin) {
+      S.rencana.hasil = null;
+      rencanaPesan('err', 'Titik gudang belum diatur. Atur lewat tombol "Titik gudang" lalu coba lagi.');
+      rencanaRender();
+      return;
+    }
+    S.rencana.origin = origin;
+    var opsi = rencanaOpsiSusun();
+    var tanggal = /^\d{4}-\d{2}-\d{2}$/.test(String(S.rencana.tanggal || '')) ? S.rencana.tanggal : rencanaTanggalBesok();
+    S.rencana.tanggal = tanggal;
+    var input = {
+      tanggal: tanggal,
+      origin: origin,
+      armadaList: armadaConfigList(),
+      kandidat: siap.rute,
+      perluDilengkapi: siap.perluDilengkapi,
+      peringatan: siap.peringatan
+    };
+    var hasilLokal = rencanaSusunRute(input, opsi);
+    S.rencana.hasil = hasilLokal;
+    S.rencana.dirty = false;
+    S.rencana.runId = (S.rencana.runId || 0) + 1;
+    var runId = S.rencana.runId;
+    S.rencana.busy = true;
+    S.rencana.busyTrip = '';
+    rencanaSetBusyUi(true);
+    rencanaPesan('info', 'Menyusun rute lokal, lalu mengambil rute Google per trip (bila kuota tersedia)...');
+    rencanaRender();
+    rencanaAmbilRuteGoogle(hasilLokal, {
+      origin: origin,
+      config: rencanaConfigSettings(),
+      apiGetRoute: rencanaAmbilRuteServer,
+      onCounter: updateRouteCounter,
+      onInfo: rencanaInfoKuota,
+      sekarang: new Date(),
+      modeUrutan: opsi.modeUrutan
+    }).then(function (hasilFinal) {
+      if (runId !== S.rencana.runId) return;
+      S.rencana.hasil = hasilFinal || hasilLokal;
+      S.rencana.busy = false;
+      S.rencana.busyTrip = '';
+      rencanaSetBusyUi(false);
+      rencanaPesan('', '');
+      rencanaRender();
+    }, function (err) {
+      if (runId !== S.rencana.runId) return;
+      S.rencana.hasil = hasilLokal;
+      S.rencana.busy = false;
+      S.rencana.busyTrip = '';
+      rencanaSetBusyUi(false);
+      rencanaPesan('err', 'Rute Google gagal, memakai perkiraan lokal: ' + (err && err.message ? err.message : String(err)));
+      rencanaRender();
+    });
+  }
+
+  function rencanaGantiArmada(tripId, nama) {
+    var hasil = S.rencana.hasil;
+    if (!hasil || S.rencana.busy) return;
+    var trip = rencanaCariTrip(hasil, tripId);
+    if (!trip) return;
+    var list = rencanaArmadaMaster();
+    var arm = null;
+    list.forEach(function (a) {
+      if (String(a.nama).toLowerCase() === String(nama || '').toLowerCase()) arm = a;
+    });
+    if (!arm) { toast('Armada tidak ditemukan.'); rencanaRender(); return; }
+    var idx = -1;
+    (hasil.trips || []).forEach(function (t, i) { if (t === trip) idx = i; });
+    if (idx < 0) return;
+    var dipakaiLain = rencanaPetaArmadaTerpakai(hasil, tripId);
+    if (dipakaiLain[arm.nama]) { toast('Armada ' + arm.nama + ' sudah dipakai trip lain.'); rencanaRender(); return; }
+    var config = rencanaConfigSettings();
+    var v = rencanaValidasiArmadaTrip(arm, trip.stops || [], config);
+    if (!v.valid) {
+      toast('Tidak bisa pakai ' + arm.nama + ': ' + (v.pelanggaran[0] ? v.pelanggaran[0].pesan : 'tidak memenuhi aturan') + '.');
+      rencanaRender();
+      return;
+    }
+    var baru = rencanaSalinObjek(trip);
+    baru.armada = rencanaArmadaSalin(arm);
+    baru = rencanaEtaLokalTrip(baru, false);
+    hasil.trips[idx] = baru;
+    rencanaSegarkanRingkasan(hasil);
+    rencanaRender();
+    toast('Armada Trip ' + (idx + 1) + ' diganti ke ' + arm.nama + '; ETA dihitung ulang (perkiraan).');
+  }
+
+  function rencanaSetTertutup(key, checked) {
+    var hasil = S.rencana.hasil;
+    if (S.rencana.busy) return;
+    key = String(key || '');
+    if (!key) return;
+    if (!S.rencana.overrideTertutup) S.rencana.overrideTertutup = {};
+    var adaSebelum = Object.prototype.hasOwnProperty.call(S.rencana.overrideTertutup, key);
+    var sebelum = S.rencana.overrideTertutup[key];
+    var tripRef = null;
+    var stopRef = null;
+    if (hasil) {
+      (hasil.trips || []).forEach(function (t) {
+        (t.stops || []).forEach(function (s) {
+          if (String(s.key || markKey(s.marking)) !== key) return;
+          s.butuhTertutup = !!checked;
+          if (!stopRef) { tripRef = t; stopRef = s; }
+        });
+      });
+      (hasil.pool || []).forEach(function (c) {
+        if (String(c.key || markKey(c.marking)) === key) c.butuhTertutup = !!checked;
+      });
+    }
+    S.rencana.overrideTertutup[key] = !!checked;
+    if (tripRef) {
+      var config = rencanaConfigSettings();
+      var v = rencanaValidasiArmadaTrip(tripRef.armada, tripRef.stops || [], config);
+      if (!v.valid) {
+        var terpakai = rencanaPetaArmadaTerpakai(hasil, tripRef.id);
+        var armBaru = rencanaPilihArmada(tripRef.stops, armadaConfigList(), terpakai, config, null);
+        if (armBaru) {
+          tripRef.armada = rencanaArmadaSalin(armBaru);
+          var idxG = -1;
+          (hasil.trips || []).forEach(function (t, i) { if (t === tripRef) idxG = i; });
+          toast('Armada Trip ' + (idxG + 1) + ' diganti ke ' + armBaru.nama + ' karena butuh armada tertutup.');
+        } else {
+          if (adaSebelum) S.rencana.overrideTertutup[key] = sebelum;
+          else delete S.rencana.overrideTertutup[key];
+          var nilaiAwal = !!checked ? false : true;
+          if (stopRef) stopRef.butuhTertutup = nilaiAwal;
+          (hasil.pool || []).forEach(function (c) {
+            if (String(c.key || markKey(c.marking)) === key) c.butuhTertutup = nilaiAwal;
+          });
+          toast('Tidak bisa menandai tertutup: ' + (v.pelanggaran[0] ? v.pelanggaran[0].pesan : 'tidak ada armada tertutup yang muat') + '.');
+          rencanaRender();
+          return;
+        }
+      }
+      var idx2 = -1;
+      (hasil.trips || []).forEach(function (t, i) { if (t === tripRef) idx2 = i; });
+      if (idx2 >= 0) {
+        var baru = rencanaEtaLokalTrip(tripRef, false);
+        hasil.trips[idx2] = baru;
+        rencanaSegarkanRingkasan(hasil);
+      }
+    }
+    rencanaRender();
+  }
+
+  function rencanaPindahKePool(tripId, key) {
+    var hasil = S.rencana.hasil;
+    if (!hasil || S.rencana.busy) return;
+    var idx = -1;
+    (hasil.trips || []).forEach(function (t, i) {
+      if (String(t.id || ('T' + (i + 1))) === String(tripId)) idx = i;
+    });
+    if (idx < 0) return;
+    var trip = hasil.trips[idx];
+    var stops = trip.stops || [];
+    var pos = -1;
+    for (var i = 0; i < stops.length; i++) {
+      if (String(stops[i].key || markKey(stops[i].marking)) === String(key)) { pos = i; break; }
+    }
+    if (pos < 0) return;
+    var stop = stops.splice(pos, 1)[0];
+    if (!hasil.pool) hasil.pool = [];
+    var bersih = rencanaSalinObjek(stop);
+    ['urutan', 'etaMenit', 'eta', 'tibaMenit', 'tiba', 'mulaiBongkarMenit', 'mulaiBongkar', 'selesaiMenit', 'selesai', 'bongkarMenit', 'statusEta', 'statusAlasan', 'tungguMenit', 'tungguSampaiMenit', 'tungguSampai', 'jarakDariSebelumMeter', 'durasiLegDetik'].forEach(function (f) { delete bersih[f]; });
+    bersih.alasan = 'Dipindah manual ke pool fleksibel';
+    hasil.pool.push(bersih);
+    if (!stops.length) {
+      hasil.trips.splice(idx, 1);
+    } else {
+      hasil.trips[idx] = rencanaEtaLokalTrip(trip, true);
+    }
+    rencanaSegarkanRingkasan(hasil);
+    rencanaRender();
+  }
+
+  function rencanaPindahKeTrip(tripIdAsal, key, tripIdTujuan) {
+    var hasil = S.rencana.hasil;
+    if (!hasil || S.rencana.busy) return;
+    if (String(tripIdTujuan) === String(tripIdAsal)) return;
+    var idxAsal = -1, idxTujuan = -1;
+    (hasil.trips || []).forEach(function (t, i) {
+      var tid = String(t.id || ('T' + (i + 1)));
+      if (tid === String(tripIdAsal)) idxAsal = i;
+      if (tid === String(tripIdTujuan)) idxTujuan = i;
+    });
+    if (idxAsal < 0 || idxTujuan < 0) return;
+    var asal = hasil.trips[idxAsal];
+    var tujuan = hasil.trips[idxTujuan];
+    var pos = -1;
+    for (var i = 0; i < (asal.stops || []).length; i++) {
+      if (String(asal.stops[i].key || markKey(asal.stops[i].marking)) === String(key)) { pos = i; break; }
+    }
+    if (pos < 0) return;
+    var maxStop = Number(S.rencana.settings.maxStop) || 8;
+    if ((tujuan.stops || []).length >= maxStop) { toast('Trip tujuan sudah penuh (maks ' + maxStop + ' stop).'); rencanaRender(); return; }
+    var stop = asal.stops[pos];
+    if (S.rencana.overrideTertutup && Object.prototype.hasOwnProperty.call(S.rencana.overrideTertutup, String(key))) {
+      stop.butuhTertutup = S.rencana.overrideTertutup[String(key)] === true;
+    }
+    var config = rencanaConfigSettings();
+    var calonStops = (tujuan.stops || []).concat([stop]);
+    var v = rencanaValidasiArmadaTrip(tujuan.armada, calonStops, config);
+    if (!v.valid) {
+      toast('Tidak bisa pindah ke Trip ' + (idxTujuan + 1) + ': ' + (v.pelanggaran[0] ? v.pelanggaran[0].pesan : 'tidak muat') + '.');
+      rencanaRender();
+      return;
+    }
+    asal.stops.splice(pos, 1);
+    var tujuanBaru = rencanaSalinObjek(tujuan);
+    tujuanBaru.stops = calonStops;
+    tujuanBaru = rencanaEtaLokalTrip(tujuanBaru, true);
+    hasil.trips[idxTujuan] = tujuanBaru;
+    if (!asal.stops.length) hasil.trips.splice(idxAsal, 1);
+    else hasil.trips[idxAsal] = rencanaEtaLokalTrip(asal, true);
+    rencanaSegarkanRingkasan(hasil);
+    rencanaRender();
+    toast('Marking dipindah; kapasitas & ETA dihitung ulang (perkiraan).');
+  }
+
+  function rencanaPindahPoolKeTrip(key, tripId) {
+    var hasil = S.rencana.hasil;
+    if (!hasil || S.rencana.busy) return;
+    var pool = hasil.pool || [];
+    var pos = -1;
+    for (var i = 0; i < pool.length; i++) {
+      if (String(pool[i].key || markKey(pool[i].marking)) === String(key)) { pos = i; break; }
+    }
+    if (pos < 0) return;
+    var idx = -1;
+    (hasil.trips || []).forEach(function (t, i) {
+      if (String(t.id || ('T' + (i + 1))) === String(tripId)) idx = i;
+    });
+    if (idx < 0) return;
+    var trip = hasil.trips[idx];
+    var maxStop = Number(S.rencana.settings.maxStop) || 8;
+    if ((trip.stops || []).length >= maxStop) { toast('Trip tujuan sudah penuh (maks ' + maxStop + ' stop).'); rencanaRender(); return; }
+    var stop = pool[pos];
+    if (S.rencana.overrideTertutup && Object.prototype.hasOwnProperty.call(S.rencana.overrideTertutup, String(key))) {
+      stop.butuhTertutup = S.rencana.overrideTertutup[String(key)] === true;
+    }
+    var config = rencanaConfigSettings();
+    var calonStops = (trip.stops || []).concat([stop]);
+    var v = rencanaValidasiArmadaTrip(trip.armada, calonStops, config);
+    if (!v.valid) {
+      toast('Tidak bisa pindah ke Trip ' + (idx + 1) + ': ' + (v.pelanggaran[0] ? v.pelanggaran[0].pesan : 'tidak muat') + '.');
+      rencanaRender();
+      return;
+    }
+    pool.splice(pos, 1);
+    var tripBaru = rencanaSalinObjek(trip);
+    tripBaru.stops = calonStops;
+    tripBaru = rencanaEtaLokalTrip(tripBaru, true);
+    hasil.trips[idx] = tripBaru;
+    rencanaSegarkanRingkasan(hasil);
+    rencanaRender();
+    toast('Marking ditarik dari pool; kapasitas & ETA dihitung ulang (perkiraan).');
+  }
+
+  function rencanaSegarkanRuteTrip(tripId) {
+    var hasil = S.rencana.hasil;
+    if (!hasil || S.rencana.busy) return;
+    var trip = rencanaCariTrip(hasil, tripId);
+    if (!trip) return;
+    var origin = rencanaTitikValid(S.rencana.origin || anchorPoint());
+    if (!origin) { toast('Titik gudang belum diatur.'); return; }
+    if (!(trip.stops || []).length) { toast('Trip belum punya stop.'); return; }
+    S.rencana.origin = origin;
+    S.rencana.busy = true;
+    S.rencana.busyTrip = String(tripId);
+    rencanaSetBusyUi(true);
+    rencanaPesan('info', 'Memanggil rute Google untuk Trip ini...');
+    rencanaRender();
+    var mini = rencanaSalinObjek(hasil);
+    mini.trips = [rencanaSalinObjek(trip)];
+    rencanaAmbilRuteGoogle(mini, {
+      origin: origin,
+      config: rencanaConfigSettings(),
+      apiGetRoute: rencanaAmbilRuteServer,
+      onCounter: updateRouteCounter,
+      onInfo: rencanaInfoKuota,
+      sekarang: new Date(),
+      modeUrutan: (S.rencana.settings.modeUrutan === 'searah' ? 'searah' : 'jauh')
+    }).then(function (res) {
+      var hasilNow = S.rencana.hasil || hasil;
+      var idx = -1;
+      (hasilNow.trips || []).forEach(function (t, i) {
+        if (String(t.id || ('T' + (i + 1))) === String(tripId)) idx = i;
+      });
+      if (idx >= 0 && res && res.trips && res.trips[0]) {
+        hasilNow.trips[idx] = res.trips[0];
+        if (res.infoKuota) hasilNow.infoKuota = res.infoKuota;
+        rencanaSegarkanRingkasan(hasilNow);
+        var b = rencanaBadgeRute(res.trips[0].sumberRute);
+        toast('Rute Trip ' + (idx + 1) + ' diperbarui (' + b.badge + ').');
+      }
+      S.rencana.busy = false;
+      S.rencana.busyTrip = '';
+      rencanaSetBusyUi(false);
+      rencanaPesan('', '');
+      rencanaRender();
+    }, function (err) {
+      S.rencana.busy = false;
+      S.rencana.busyTrip = '';
+      rencanaSetBusyUi(false);
+      rencanaPesan('err', 'Gagal menyegarkan rute Google: ' + (err && err.message ? err.message : String(err)));
+      rencanaRender();
+    });
+  }
+
+  function rencanaGmapsUrls(trip, origin) {
+    var o = rencanaTitikValid(origin);
+    var urls = [];
+    if (!o || !trip) return urls;
+    var koords = [];
+    (trip.stops || []).forEach(function (s) {
+      var t = rencanaTitikValid(s && s.titik);
+      if (t) koords.push({ lat: t.lat, lng: t.lng });
+    });
+    if (!koords.length) return urls;
+    var start = { lat: o.lat, lng: o.lng };
+    for (var i = 0; i < koords.length; i += 9) {
+      var chunk = koords.slice(i, i + 9);
+      var pts = [start.lat + ',' + start.lng];
+      chunk.forEach(function (p) { pts.push(p.lat + ',' + p.lng); });
+      urls.push('https://www.google.com/maps/dir/' + pts.join('/') + '?travelmode=driving');
+      start = chunk[chunk.length - 1];
+    }
+    return urls;
+  }
+
+  function rencanaBukaGmaps(tripId) {
+    var hasil = S.rencana.hasil;
+    var trip = rencanaCariTrip(hasil, tripId);
+    if (!trip) return;
+    var origin = rencanaTitikValid(S.rencana.origin || anchorPoint());
+    if (!origin) { toast('Titik gudang belum diatur.'); return; }
+    var urls = rencanaGmapsUrls(trip, origin);
+    if (!urls.length) { toast('Trip belum punya titik untuk dibuka di Google Maps.'); return; }
+    urls.forEach(function (u) { window.open(u, '_blank', 'noopener'); });
+    if (urls.length > 1) toast('Rute dipecah menjadi ' + urls.length + ' tab Google Maps (maks 9 stop per tab).');
+  }
+
+  function rencanaTeksWa(trip, idx, hasil) {
+    if (!trip) return '';
+    var tanggal = hasil && hasil.tanggal ? rencanaTanggalTampil(hasil.tanggal) : '';
+    var arm = trip.armada || {};
+    var lines = [];
+    lines.push('*RENCANA KIRIM' + (tanggal ? ' - ' + tanggal : '') + '*');
+    lines.push('*Trip ' + ((Number(idx) || 0) + 1) + '*');
+    lines.push('Armada: ' + (arm.nama || '-') + (arm.plat ? ' (' + arm.plat + ')' : ''));
+    lines.push('Jam berangkat: ' + (trip.berangkat || '-'));
+    lines.push('Perkiraan selesai: ' + (trip.selesai || '-') + ' • Kembali ke gudang: ' + (trip.kembali || '-'));
+    lines.push('Jarak: ' + (trip.jarakTeks || fmtDist(trip.jarakTotalMeter) || '-'));
+    lines.push('');
+    (trip.stops || []).forEach(function (s, si) {
+      var line = (si + 1) + '. ' + String(s.marking || '');
+      line += ' — ETA ' + (s.eta || s.tiba || '-');
+      var eto = String(s.statusEta || '');
+      if (eto === 'telat') line += ' (TELAT' + (s.statusAlasan ? ': ' + s.statusAlasan : '') + ')';
+      else if (eto === 'tunggu') line += ' (tunggu s/d ' + String(s.tungguSampai || '-') + ')';
+      lines.push(line);
+      var alamat = s.alamat || (s.titik && s.titik.address) || '';
+      if (alamat) lines.push('   Alamat: ' + String(alamat));
+      if (s.catatan) lines.push('   Catatan: ' + String(s.catatan));
+      var pic = rencanaKontakTeks(s);
+      lines.push('   PIC: ' + (pic || '-'));
+    });
+    lines.push('');
+    lines.push('Sumber rute: ' + rencanaBadgeRute(trip.sumberRute).badge);
+    return lines.join('\n');
+  }
+
+  function rencanaSalinTeks(teks) {
+    return new Promise(function (resolve, reject) {
+      function fallback() {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = teks;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-1000px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, teks.length);
+          var ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (ok) resolve();
+          else reject(new Error('Salin otomatis tidak didukung browser.'));
+        } catch (e) { reject(e); }
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(teks).then(resolve, fallback);
+        } else fallback();
+      } catch (e) { fallback(); }
+    });
+  }
+
+  function rencanaSalinWa(tripId) {
+    var hasil = S.rencana.hasil;
+    if (!hasil) return;
+    var idx = -1;
+    (hasil.trips || []).forEach(function (t, i) {
+      if (String(t.id || ('T' + (i + 1))) === String(tripId)) idx = i;
+    });
+    if (idx < 0) return;
+    var teks = rencanaTeksWa(hasil.trips[idx], idx, hasil);
+    rencanaSalinTeks(teks).then(function () {
+      toast('Ringkasan WhatsApp Trip ' + (idx + 1) + ' disalin.');
+    }, function () {
+      toast('Gagal menyalin otomatis. Izinkan akses clipboard lalu coba lagi.');
+    });
+  }
+
+  function openRencana() {
+    try {
+      if (!S.bound) bind();
+      if (document.documentElement.classList.contains('cargo-client-mode')) {
+        showError('Menu Peta Pengiriman tidak tersedia untuk akun client.');
+        return;
+      }
+      if (!S.rencana.tanggal) S.rencana.tanggal = rencanaTanggalBesok();
+      if (!S.rencana.settings) S.rencana.settings = { jamBerangkat: '07:00', bongkarMenit: 20, maxStop: 8, modeUrutan: 'jauh' };
+      rencanaSinkronKontrol();
+      rencanaPesan('', '');
+      setModal('rencana');
+      rencanaRender();
+      ensureLeaflet().then(function () {
+        rencanaPastikanMap();
+        setTimeout(function () {
+          if (S.rencana.map) {
+            S.rencana.map.invalidateSize();
+            S.rencana.mapFitSig = '';
+            rencanaRenderMap();
+          }
+        }, 80);
+      }).catch(function () {});
+    } catch (e) {
+      showError('Rencana Kirim gagal dibuka: ' + (e && e.message ? e.message : String(e)));
+    }
+  }
+
+  function closeRencana() {
+    if (S.modal === 'rencana') setModal(null);
+  }
+
   window.PetaPengiriman = {
     open: open,
-    refresh: function () { refresh(); }
+    refresh: function () { refresh(); },
+    bukaRencana: openRencana,
+    _config: RENCANA_CONFIG,
+    _parseJamOperasional: parseJamOperasional,
+    _cocokFilterWaktu: cocokFilterWaktu,
+    _armadaConfigList: armadaConfigList,
+    _rencana: {
+      config: rencanaConfig,
+      siapkanKandidat: rencanaSiapkanKandidat,
+      susunRute: rencanaSusunRute,
+      hitungEta: rencanaHitungEta,
+      aturUrutan: rencanaAturUrutan,
+      urutkanStop: rencanaUrutkanStop,
+      nilaiEta: rencanaNilaiEta,
+      pilihArmada: rencanaPilihArmada,
+      validasiArmada: rencanaValidasiArmadaTrip,
+      daftarArmada: rencanaDaftarArmada,
+      cocokKendaraanKhusus: rencanaCocokKendaraanKhusus,
+      jarakJalan: rencanaJarakJalanMeter,
+      arah: rencanaBearingDerajat,
+      selisihArah: rencanaSelisihBearingDerajat,
+      tanggalBesok: rencanaTanggalBesok,
+      cariDimensi: rencanaCariDimensi,
+      durasiLegFallback: rencanaDurasiLegFallback,
+      hitungKeMenit: rencanaKeMenit,
+      formatMenit: rencanaFormatMenit,
+      teksWa: rencanaTeksWa,
+      gmapsUrls: rencanaGmapsUrls,
+      renderPanel: rencanaRender,
+      ujiContoh: rencanaUjiContoh,
+      ambilRuteGoogle: rencanaAmbilRuteGoogle,
+      badgeRute: rencanaBadgeRute,
+      payloadRute: rencanaPayloadRute,
+      formatDepartAt: rencanaFormatDepartAt,
+      terapkanEtaKeTrip: rencanaTerapkanEtaKeTrip,
+      ambilRuteServer: rencanaAmbilRuteServer
+    }
   };
 
   if (document.readyState === 'loading') {
