@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F70_20261219_141_POD_DONE_HIJAU -->
+<!-- CARGO_BUILD_F71_20261219_142_SAVE_LOCK_RETRY -->
 
 <html lang="id">
 
@@ -14889,11 +14889,29 @@
 
     const requestId = getStableSaveRequestId('IN', { date, targetSinList, vehicleInfo, items: itemsToSave });
 
+    const inSavePayload = {
 
+      requestId: requestId,
 
-    google.script.run
+      date: date,
 
-      .withSuccessHandler(res => {
+      sin: primarySin,
+
+      batch: sinBatchMap[primarySin] || '1',
+
+      tn: sinTnMap[primarySin] || '',
+
+      sinTnMap: sinTnMap,
+
+      sinBatchMap: sinBatchMap,
+
+      activity: 'IN',
+
+      items: itemsToSave
+
+    };
+
+    runSaveBatchWithLockRetry(inSavePayload, getAuthToken(), 'Menyimpan hitungan IN...', res => {
 
         endSave();
 
@@ -14980,37 +14998,13 @@
           onOpenReport: null
         });
 
-      })
+    }, err => {
 
-      .withFailureHandler(err => {
+      endSave();
 
-        endSave();
+      alert('Gagal simpan: ' + err.message);
 
-        alert('Gagal simpan: ' + err.message);
-
-      })
-
-      .saveActivityBatch({
-
-        requestId: requestId,
-
-        date: date,
-
-        sin: primarySin,
-
-        batch: sinBatchMap[primarySin] || '1',
-
-        tn: sinTnMap[primarySin] || '',
-
-        sinTnMap: sinTnMap,
-
-        sinBatchMap: sinBatchMap,
-
-        activity: 'IN',
-
-        items: itemsToSave
-
-      }, getAuthToken());
+    });
 
   }
 
@@ -16038,11 +16032,25 @@
 
     const outDateVal = document.getElementById('outDate').value;
 
+    const outSavePayload = {
 
+      requestId: requestId,
 
-    google.script.run
+      date: outDateVal,
 
-      .withSuccessHandler(res => {
+      sin: OUT_QUEUE[0].sinNum,
+
+      partai: OUT_QUEUE[0].partai,
+
+      batch: String(sesiNo),
+
+      activity: 'OUT',
+
+      items: itemsPayload
+
+    };
+
+    runSaveBatchWithLockRetry(outSavePayload, getAuthToken(), 'Menyimpan muatan OUT...', res => {
 
         endSave();
 
@@ -16119,33 +16127,13 @@
           }
         });
 
-      })
+    }, err => {
 
-      .withFailureHandler(err => {
+      endSave();
 
-        endSave();
+      alert('Gagal simpan: ' + err.message);
 
-        alert('Gagal simpan: ' + err.message);
-
-      })
-
-      .saveActivityBatch({
-
-        requestId: requestId,
-
-        date: document.getElementById('outDate').value,
-
-        sin: OUT_QUEUE[0].sinNum,
-
-        partai: OUT_QUEUE[0].partai,
-
-        batch: String(sesiNo),
-
-        activity: 'OUT',
-
-        items: itemsPayload
-
-      }, getAuthToken());
+    });
 
   }
 
@@ -19050,6 +19038,34 @@ const KAS_PER_PAGE = 20;
       const saved = JSON.parse(localStorage.getItem(key) || 'null');
       if (!saved || !requestId || saved.id === requestId) localStorage.removeItem(key);
     } catch (e) {}
+  }
+
+  function runSaveBatchWithLockRetry(payload, token, pendingLabel, onSuccess, onFinalFailure) {
+    const MAX_LOCK_RETRY = 3;
+    const RETRY_DELAY_MS = 2000;
+    let attempt = 0;
+    function isLockTimeout(err) {
+      const msg = String((err && err.message) || '');
+      return /penguncian|menahan kunci|lock timeout|holding the lock|obtain.*lock/i.test(msg);
+    }
+    function send() {
+      attempt += 1;
+      google.script.run
+        .withSuccessHandler(res => onSuccess(res))
+        .withFailureHandler(err => {
+          if (isLockTimeout(err) && attempt < MAX_LOCK_RETRY) {
+            const next = attempt + 1;
+            const label = document.getElementById('savePendingText');
+            if (label) label.textContent = pendingLabel + ' (mencoba ulang ' + next + '/' + MAX_LOCK_RETRY + ')';
+            showToast('Sistem sibuk, mencoba menyimpan lagi (' + next + '/' + MAX_LOCK_RETRY + ')...');
+            setTimeout(send, RETRY_DELAY_MS);
+            return;
+          }
+          onFinalFailure(err);
+        })
+        .saveActivityBatch(payload, token);
+    }
+    send();
   }
 
 
