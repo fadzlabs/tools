@@ -12986,7 +12986,7 @@
       if (settled) return;
       finish();
       if (statusBar) statusBar.textContent = 'Gagal memuat data: ' + (err && err.message ? err.message : String(err || 'Sinkronisasi gagal.'));
-      alert('Gagal memuat data: ' + (err && err.message ? err.message : String(err || 'Sinkronisasi gagal.')));
+      showToast('Gagal memuat data. ' + (err && err.message ? err.message : String(err || 'Sinkronisasi gagal.')) + ' Tekan Sinkron untuk mencoba lagi.');
     };
 
     try {
@@ -21043,6 +21043,7 @@
 
 
 
+  const POD_STATUS_BATCH_MAX = 50;
   let POD_PENDING = {};
 
   let POD_FLUSH_TIMER = null;
@@ -21401,7 +21402,8 @@
 
     if (POD_SENDING || POD_RETRY_TIMER || Object.keys(POD_FLYING).length) return;
 
-    const keys = Object.keys(POD_PENDING);
+    // Keep every request within the backend limit; pending entries remain queued for the next batch.
+    const keys = Object.keys(POD_PENDING).slice(0, POD_STATUS_BATCH_MAX);
 
     if (!keys.length) return;
 
