@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-178-RELIABILITY';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-180-AI_ARMADA_CONTEXT';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1571,6 +1571,7 @@
 .ai-bubble { max-width:88%; padding:10px 12px; border-radius:14px; font-size:13px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
 .ai-bubble.user { align-self:flex-end; background:var(--primary); color:#fff; border-bottom-right-radius:4px; }
 .ai-bubble.model { align-self:flex-start; background:var(--surface); color:var(--text); border:1px solid var(--line); border-bottom-left-radius:4px; box-shadow:var(--shadow); }
+.ai-live-stamp { align-self:flex-start; margin-top:-6px; padding-left:4px; color:var(--muted); font-size:10px; font-weight:600; }
 .ai-proposal-card { align-self:flex-start; width:100%; max-width:460px; background:var(--surface); border:1.5px solid var(--accent); border-radius:12px; padding:11px 12px; box-shadow:var(--shadow); }
 .ai-panel-footer { background:var(--surface); border-top:1px solid var(--line); padding:10px 12px env(safe-area-inset-bottom,10px); }
 .ai-chips-row { display:flex; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; padding-bottom:8px; }
@@ -1728,8 +1729,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v178 · API belum dicek</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v178?</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v179 · API belum dicek</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v179?</span>
 
     </div>
 
@@ -10336,9 +10337,11 @@
 
         <button type="button" class="chip" onclick="sendAiQuickPrompt('Cari mark')">Cari mark</button>
 
+        <button type="button" class="chip" onclick="sendAiQuickPrompt('Marking HWC punya siapa?')">HWC punya siapa?</button>
+
         <button type="button" class="chip" onclick="sendAiQuickPrompt('Stok hari ini')">Stok hari ini</button>
 
-        <button type="button" class="chip" onclick="sendAiQuickPrompt('Apa yang perlu dikirim?')">Apa yang perlu dikirim?</button>
+        <button type="button" class="chip" onclick="sendAiQuickPrompt('Untuk besok apa saja yang bisa dikirim berdasarkan stok dan mobil aktif?')">Rencana kirim besok</button>
 
         <button type="button" class="chip" onclick="sendAiQuickPrompt('Mobil untuk antrean OUT')">Mobil untuk antrean OUT</button>
 
@@ -10346,7 +10349,7 @@
 
       <div class="ai-input-row">
 
-        <input type="text" id="aiChatInput" placeholder="Tanya stok, SIN, mobil, atau usulkan IN/OUT..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendAiMessage(); }">
+        <input type="text" id="aiChatInput" placeholder="Contoh: HWC punya siapa? Tanya stok, SIN, POD..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendAiMessage(); }">
 
         <button type="button" class="btn btn-accent" id="aiSendBtn" onclick="sendAiMessage()">Kirim</button>
 
@@ -24169,7 +24172,8 @@ const KAS_PER_PAGE = 20;
     const button = document.getElementById('aiSendBtn');
     const text = (input && input.value || '').trim();
     if (!text) return;
-    if (!AI_STATUS.hasKey) {
+    const ownerLookupIntent = /\b(milik|punya|pemilik|pemiliknya|kepunyaan|owner)\b/i.test(text);
+    if (!AI_STATUS.hasKey && !ownerLookupIntent) {
       AI_CHAT.messages.push({ role: 'user', text });
       AI_CHAT.messages.push({ role: 'model', text: 'Atur Gemini API Key terlebih dahulu melalui Pengaturan Asisten.' });
       persistAiChat();
@@ -24196,7 +24200,8 @@ const KAS_PER_PAGE = 20;
           role: 'model',
           text: (res && res.reply) || 'Asisten sedang tidak bisa dihubungi',
           proposals: (res && Array.isArray(res.proposals)) ? res.proposals : [],
-          aiRequestId: (res && res.requestId) || ''
+          aiRequestId: (res && res.requestId) || '',
+          dataAsOf: (res && res.dataAsOf) || ''
         });
         (res && res.proposals || []).forEach(p => { if (p && p.id) AI_CHAT.pendingProposalIds[p.id] = 'PENDING'; });
         persistAiChat();
@@ -24217,7 +24222,7 @@ const KAS_PER_PAGE = 20;
     const scroll = document.getElementById('aiChatScroll');
     if (!scroll) return;
     if (!AI_CHAT.messages.length) {
-      scroll.innerHTML = '<div class="ai-bubble model">Halo! Tanya stok, SIN, POD belum kembali, urutan kirim, atau minta usulan IN / OUT / koreksi.</div>';
+      scroll.innerHTML = '<div class="ai-bubble model">Halo! Saya membaca data gudang saat kamu bertanya. Coba: “HWC punya siapa?” Saya bisa cek pemilik marking, stok, riwayat IN/OUT, POD, dan usulan kirim.</div>';
       return;
     }
     const chunks = [];
@@ -24225,7 +24230,10 @@ const KAS_PER_PAGE = 20;
       if (message.role === 'user') {
         chunks.push(`<div class="ai-bubble user">${escapeHtml(message.text)}</div>`);
       } else {
-        chunks.push(`<div class="ai-bubble model">${escapeHtml(message.text)}</div>`);
+        const liveStamp = message.dataAsOf
+          ? `<div class="ai-live-stamp">Data live dibaca ${escapeHtml(message.dataAsOf)} WIB</div>`
+          : '';
+        chunks.push(`<div class="ai-bubble model">${escapeHtml(message.text)}</div>${liveStamp}`);
         (message.proposals || []).forEach((proposal, proposalIndex) => {
           const state = AI_CHAT.pendingProposalIds[proposal.id] || 'PENDING';
           chunks.push(buildProposalCardHtml(proposal, messageIndex, proposalIndex, state, message.aiRequestId || ''));
