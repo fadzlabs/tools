@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261221-187-AI_ARMADA_STANDBY';
+  window.CARGO_BUILD_VERSION = 'F79-20261221-189-AI_MULTIKEY';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1579,10 +1579,12 @@
 .ai-full-panel { position:fixed; inset:0; z-index:var(--z-ai-panel); background:var(--bg); display:none; flex-direction:column; }
 .ai-full-panel.open { display:flex; }
 .ai-panel-header { background:var(--surface); border-bottom:1px solid var(--line); padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-.ai-chat-scroll { flex:1; overflow-y:auto; padding:12px 14px; display:flex; flex-direction:column; gap:10px; }
-.ai-bubble { max-width:88%; padding:10px 12px; border-radius:14px; font-size:13px; line-height:1.45; white-space:pre-wrap; word-break:break-word; }
+.ai-chat-scroll { flex:1; overflow-y:auto; padding:clamp(12px,3vw,24px); display:flex; flex-direction:column; gap:10px; background:var(--bg); }
+.ai-bubble { max-width:min(760px,88%); padding:12px 15px; border-radius:15px; font-size:13.5px; line-height:1.55; white-space:pre-wrap; word-break:break-word; }
 .ai-bubble.user { align-self:flex-end; background:var(--primary); color:#fff; border-bottom-right-radius:4px; }
-.ai-bubble.model { align-self:flex-start; background:var(--surface); color:var(--text); border:1px solid var(--line); border-bottom-left-radius:4px; box-shadow:var(--shadow); }
+.ai-bubble.model { align-self:flex-start; background:var(--surface); color:var(--text); border:1px solid var(--line); border-bottom-left-radius:5px; box-shadow:0 2px 8px rgba(15,23,42,.045); }
+.ai-bubble.model strong { color:var(--primary); font-weight:800; }
+.ai-bubble.model code { padding:1px 4px; border-radius:4px; background:var(--surface-2); font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:.92em; }
 .ai-live-stamp { align-self:flex-start; margin-top:-6px; padding-left:4px; color:var(--muted); font-size:10px; font-weight:600; }
 .ai-proposal-card { align-self:flex-start; width:100%; max-width:460px; background:var(--surface); border:1.5px solid var(--accent); border-radius:12px; padding:11px 12px; box-shadow:var(--shadow); }
 .ai-panel-footer { background:var(--surface); border-top:1px solid var(--line); padding:10px 12px env(safe-area-inset-bottom,10px); }
@@ -1741,8 +1743,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v187 · API belum dicek</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v187?</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v189 · API belum dicek</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v189?</span>
 
     </div>
 
@@ -10383,17 +10385,11 @@
 
       <div style="margin-bottom:8px;">
 
-        <label id="aiPinLabel">PIN Admin (min. 4 digit)</label>
+        <label>Google API Key (satu key per baris)</label>
 
-        <input type="password" id="aiAdminPinInput" inputmode="numeric" placeholder="Contoh: 1234">
+        <textarea id="aiApiKeyInput" rows="4" placeholder="AIza...&#10;AIza..." style="width:100%;resize:vertical;"></textarea>
 
-      </div>
-
-      <div style="margin-bottom:8px;">
-
-        <label>Gemini API Key</label>
-
-        <input type="password" id="aiApiKeyInput" placeholder="AIza...">
+        <small>Key berikutnya dipakai otomatis jika key sebelumnya ditolak. Kuota tetap mengikuti project Google.</small>
 
       </div>
 
@@ -24241,6 +24237,7 @@ const KAS_PER_PAGE = 20;
     const button = document.getElementById('aiSendBtn');
     const text = (input && input.value || '').trim();
     if (!text) return;
+    if (/^(konfirmasi|konfirmasikan|ya|iya|oke|ok|setuju|lanjut|lanjutkan|jalankan|eksekusi)[.!\s]*$/i.test(text) && handleAiTextConfirmation(text)) return;
     const ownerLookupIntent = /\b(milik|punya|pemilik|pemiliknya|kepunyaan|owner)\b/i.test(text);
     if (!AI_STATUS.hasKey && !ownerLookupIntent) {
       AI_CHAT.messages.push({ role: 'user', text });
@@ -24287,6 +24284,30 @@ const KAS_PER_PAGE = 20;
       .askAssistant(history, text, { deviceId: getAiDeviceId() }, getAuthToken());
   }
 
+  function handleAiTextConfirmation(text) {
+    const pending = [];
+    AI_CHAT.messages.forEach(function (message, messageIndex) {
+      (message.proposals || []).forEach(function (proposal, proposalIndex) {
+        const state = AI_CHAT.pendingProposalIds[proposal.id];
+        if (!state || state === 'PENDING') pending.push({ messageIndex: messageIndex, proposalIndex: proposalIndex, requestId: message.aiRequestId || '' });
+      });
+    });
+    if (!pending.length) return false;
+    const input = document.getElementById('aiChatInput');
+    if (input) input.value = '';
+    AI_CHAT.messages.push({ role: 'user', text: text });
+    if (pending.length > 1) {
+      AI_CHAT.messages.push({ role: 'model', text: 'Ada beberapa usulan yang masih menunggu. Pilih tombol Konfirmasi pada usulan yang ingin dijalankan.' });
+      persistAiChat();
+      renderAiChatMessages();
+      return true;
+    }
+    persistAiChat();
+    renderAiChatMessages();
+    confirmAiProposal(pending[0].messageIndex, pending[0].proposalIndex, pending[0].requestId);
+    return true;
+  }
+
   function renderAiChatMessages() {
     const scroll = document.getElementById('aiChatScroll');
     if (!scroll) return;
@@ -24302,7 +24323,7 @@ const KAS_PER_PAGE = 20;
         const liveStamp = message.dataAsOf
           ? `<div class="ai-live-stamp">Data live dibaca ${escapeHtml(message.dataAsOf)} WIB</div>`
           : '';
-        chunks.push(`<div class="ai-bubble model">${escapeHtml(message.text)}</div>${liveStamp}`);
+        chunks.push(`<div class="ai-bubble model">${renderAiText(message.text)}</div>${liveStamp}`);
         (message.proposals || []).forEach((proposal, proposalIndex) => {
           const state = AI_CHAT.pendingProposalIds[proposal.id] || 'PENDING';
           chunks.push(buildProposalCardHtml(proposal, messageIndex, proposalIndex, state, message.aiRequestId || ''));
@@ -24311,6 +24332,13 @@ const KAS_PER_PAGE = 20;
     });
     scroll.innerHTML = chunks.join('');
     scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function renderAiText(value) {
+    return escapeHtml(String(value == null ? '' : value))
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,!?:])/g, '$1<em>$2</em>')
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>');
   }
 
   function buildProposalCardHtml(proposal, messageIndex, proposalIndex, state, aiRequestId) {
@@ -24328,10 +24356,18 @@ const KAS_PER_PAGE = 20;
     } else if (proposal.type === 'DO') {
       summary = `<b>Usulan Status POD Baris #${escapeHtml(proposal.rowNumber)}</b><div>• ${escapeHtml(proposal.mark)} (${escapeHtml(proposal.sin)}) • ${escapeHtml(proposal.qty)} Koli → <b>${proposal.status ? 'POD Kembali (YA)' : 'POD Belum Kembali'}</b></div>`;
     } else if (proposal.type === 'ARMADA_OFF') {
-      summary = `<b>Nonaktifkan armada</b><div>${escapeHtml(proposal.nama)} (${escapeHtml(proposal.plat || '-')})</div><div>Kapasitas ${escapeHtml(proposal.kapasitasCbm || 0)} CBM / ${escapeHtml(proposal.kapasitasKg || 0)} kg.</div><div style="font-size:11.5px;color:var(--muted);">Riwayat armada tetap tersimpan.</div>`;
+      summary = `<b>Ubah armada menjadi nonaktif</b><div>${escapeHtml(proposal.nama)} (${escapeHtml(proposal.plat || '-')})</div><div>Standby di gudang: <b>Ya â†’ Tidak</b></div><div style="font-size:11.5px;color:var(--muted);">Catatan dan riwayat tetap tersimpan.</div>`;
+    } else if (proposal.type === 'ARMADA_ON') {
+      summary = `<b>Aktifkan armada menjadi standby</b><div>${escapeHtml(proposal.nama)} (${escapeHtml(proposal.plat || '-')})</div><div>Standby di gudang: <b>Tidak â†’ Ya</b></div><div style="font-size:11.5px;color:var(--muted);">Armada tersedia lagi untuk rekomendasi.</div>`;
+    } else if (proposal.type === 'KAS_ADD') {
+      summary = `<b>Usulan transaksi kas ${proposal.arah === 'IN' ? 'Masuk' : 'Keluar'}</b><div>${escapeHtml(proposal.date)} â€¢ <b>${escapeHtml(fmtRp(proposal.amount))}</b></div><div>Catatan: ${escapeHtml(proposal.remark)}</div>`;
+    } else if (proposal.type === 'KAS_EDIT') {
+      summary = `<b>Usulan koreksi kas #${escapeHtml(proposal.rowNumber)}</b><div>${escapeHtml(proposal.date)} â€¢ ${proposal.arah === 'IN' ? 'Masuk' : 'Keluar'} <b>${escapeHtml(fmtRp(proposal.amount))}</b></div><div>Catatan: ${escapeHtml(proposal.remark || '-')}</div>`;
+    } else if (proposal.type === 'KAS_VOID') {
+      summary = `<b style="color:var(--over);">Usulan VOID kas #${escapeHtml(proposal.rowNumber)}</b><div>${escapeHtml(proposal.date)} â€¢ ${proposal.arah === 'IN' ? 'Masuk' : 'Keluar'} <b>${escapeHtml(fmtRp(proposal.amount))}</b></div><div>Alasan: ${escapeHtml(proposal.alasan || '-')}</div><div style="font-size:11.5px;color:var(--muted);">Void kas bersifat final.</div>`;
     }
     let actions = '';
-    if (state === 'CONFIRMED') actions = '<div style="margin-top:8px;font-size:11.5px;font-weight:800;color:var(--ok);">✓ Dikonfirmasi & diproses</div>';
+    if (state === 'CONFIRMED') actions = '<div style="margin-top:8px;font-size:11.5px;font-weight:800;color:var(--ok);">Sudah dijalankan dan tersimpan.</div>';
     else if (state === 'PROCESSING') actions = '<div style="margin-top:8px;font-size:11.5px;font-weight:800;color:var(--muted);">Sedang diproses...</div>';
     else if (state === 'CANCELLED') actions = '<div style="margin-top:8px;font-size:11.5px;color:var(--muted);">✕ Dibatalkan</div>';
     else {
@@ -24422,7 +24458,23 @@ const KAS_PER_PAGE = 20;
         .togglePodStatus(proposal.rowNumber, proposal.status, getAuthToken());
     } else if (proposal.type === 'ARMADA_OFF') {
       google.script.run.withSuccessHandler(finishOk).withFailureHandler(finishErr)
-        .saveArmadaMaster({ name: proposal.nama, plate: proposal.plat === '-' ? '' : proposal.plat, cbm: proposal.kapasitasCbm, kg: proposal.kapasitasKg, active: false, note: 'Dinonaktifkan melalui Asisten AI' }, getAuthToken());
+        .saveArmadaMaster({ name: proposal.nama, plate: proposal.plat === '-' ? '' : proposal.plat, cbm: proposal.kapasitasCbm, kg: proposal.kapasitasKg, active: false, note: proposal.catatan || '' }, getAuthToken());
+    } else if (proposal.type === 'ARMADA_ON') {
+      google.script.run.withSuccessHandler(finishOk).withFailureHandler(finishErr)
+        .saveArmadaMaster({ name: proposal.nama, plate: proposal.plat === '-' ? '' : proposal.plat, cbm: proposal.kapasitasCbm, kg: proposal.kapasitasKg, active: true, note: proposal.catatan || '' }, getAuthToken());
+    } else if (proposal.type === 'KAS_ADD') {
+      const inAmt = proposal.arah === 'IN' ? Number(proposal.amount) || 0 : 0;
+      const outAmt = proposal.arah === 'OUT' ? Number(proposal.amount) || 0 : 0;
+      google.script.run.withSuccessHandler(res => { APP_DATA.pettyCash = (res && res.pettyCash) || APP_DATA.pettyCash || []; renderCashTable(); finishOk(); }).withFailureHandler(finishErr)
+        .savePettyCash({ date: proposal.date, inAmt: inAmt, outAmt: outAmt, remark: proposal.remark }, getAuthToken());
+    } else if (proposal.type === 'KAS_EDIT') {
+      const inAmt = proposal.arah === 'IN' ? Number(proposal.amount) || 0 : 0;
+      const outAmt = proposal.arah === 'OUT' ? Number(proposal.amount) || 0 : 0;
+      google.script.run.withSuccessHandler(res => { APP_DATA.pettyCash = (res && res.pettyCash) || APP_DATA.pettyCash || []; renderCashTable(); finishOk(); }).withFailureHandler(finishErr)
+        .savePettyCash({ rowNumber: proposal.rowNumber, oldIn: proposal.oldIn, oldOut: proposal.oldOut, date: proposal.date, inAmt: inAmt, outAmt: outAmt, remark: proposal.remark }, getAuthToken());
+    } else if (proposal.type === 'KAS_VOID') {
+      google.script.run.withSuccessHandler(res => { APP_DATA.pettyCash = (res && res.pettyCash) || APP_DATA.pettyCash || []; renderCashTable(); finishOk(); }).withFailureHandler(finishErr)
+        .savePettyCash({ rowNumber: proposal.rowNumber, void: true, oldIn: proposal.oldIn, oldOut: proposal.oldOut }, getAuthToken());
     } else {
       showToast('Jenis usulan belum didukung pada tampilan ini.');
     }
@@ -24456,11 +24508,9 @@ const KAS_PER_PAGE = 20;
 
   function openAiSettingsModal() {
     const status = AI_STATUS || {};
-    document.getElementById('aiPinLabel').textContent = status.hasPin ? 'PIN Admin' : 'Buat PIN Admin Baru (min. 4 digit)';
     document.getElementById('aiSettingsStatusBox').textContent = status.hasKey
-      ? `Status: API Key tersimpan (${status.keyHint}) • Model: ${status.model}`
+      ? `Status: ${status.keyCount || 1} API Key tersimpan (${status.keyHint}) • Model: ${status.model}`
       : 'Status: API Key belum diatur.';
-    document.getElementById('aiAdminPinInput').value = '';
     document.getElementById('aiApiKeyInput').value = '';
     if (status.model) document.getElementById('aiModelSelect').value = status.model;
     document.getElementById('aiTestResultText').textContent = '';
@@ -24474,7 +24524,6 @@ const KAS_PER_PAGE = 20;
   }
 
   function handleSaveAiSettings() {
-    const pin = document.getElementById('aiAdminPinInput').value.trim();
     const apiKey = document.getElementById('aiApiKeyInput').value.trim();
     const model = document.getElementById('aiModelSelect').value;
     const result = document.getElementById('aiTestResultText');
@@ -24484,44 +24533,40 @@ const KAS_PER_PAGE = 20;
         AI_STATUS = (res && res.status) || AI_STATUS;
         APP_DATA.aiStatus = AI_STATUS;
         updateAiHeaderBadge();
-        document.getElementById('aiAdminPinInput').value = '';
         document.getElementById('aiApiKeyInput').value = '';
-        result.style.color = 'var(--ok)'; result.textContent = res && res.pinCreated ? 'PIN baru dibuat & pengaturan tersimpan.' : 'Pengaturan tersimpan.';
-        document.getElementById('aiSettingsStatusBox').textContent = `Status: API Key tersimpan (${AI_STATUS.keyHint || ''}) • Model: ${AI_STATUS.model || ''}`;
+        result.style.color = 'var(--ok)'; result.textContent = 'Pengaturan tersimpan.';
+        document.getElementById('aiSettingsStatusBox').textContent = `Status: ${AI_STATUS.keyCount || 1} API Key tersimpan (${AI_STATUS.keyHint || ''}) • Model: ${AI_STATUS.model || ''}`;
         renderAdminAiStatus();
         showToast('Pengaturan Asisten tersimpan');
       })
       .withFailureHandler(err => { result.style.color = 'var(--over)'; result.textContent = err && err.message ? err.message : String(err); })
-      .saveAiSettings(pin, apiKey, model, getAuthToken());
+      .saveAiSettings(apiKey, model, getAuthToken());
   }
 
   function handleTestAiConnection() {
-    const pin = document.getElementById('aiAdminPinInput').value.trim();
     const result = document.getElementById('aiTestResultText');
     result.style.color = 'var(--muted)'; result.textContent = 'Menguji koneksi...';
     google.script.run
       .withSuccessHandler(res => { result.style.color = res && res.ok ? 'var(--ok)' : 'var(--over)'; result.textContent = res && res.pesan || 'Tidak ada respons.'; })
       .withFailureHandler(err => { result.style.color = 'var(--over)'; result.textContent = err && err.message ? err.message : String(err); })
-      .testAiConnection(pin, getAuthToken());
+      .testAiConnection(getAuthToken());
   }
 
   function handleClearAiKey() {
-    const pin = document.getElementById('aiAdminPinInput').value.trim();
     const result = document.getElementById('aiTestResultText');
-    if (!pin) { result.style.color = 'var(--over)'; result.textContent = 'Masukkan PIN Admin terlebih dahulu.'; return; }
     result.style.color = 'var(--muted)'; result.textContent = 'Menghapus API Key...';
     google.script.run
       .withSuccessHandler(res => {
         AI_STATUS = (res && res.status) || { hasKey: false, hasPin: true };
         APP_DATA.aiStatus = AI_STATUS; updateAiHeaderBadge();
-        document.getElementById('aiAdminPinInput').value = ''; document.getElementById('aiApiKeyInput').value = '';
+        document.getElementById('aiApiKeyInput').value = '';
         result.style.color = 'var(--warn)'; result.textContent = 'API Key dihapus.';
         document.getElementById('aiSettingsStatusBox').textContent = 'Status: API Key belum diatur.';
         renderAdminAiStatus();
         showToast('API Key dihapus');
       })
       .withFailureHandler(err => { result.style.color = 'var(--over)'; result.textContent = err && err.message ? err.message : String(err); })
-      .clearAiKey(pin, getAuthToken());
+      .clearAiKey(getAuthToken());
   }
 
   function submitMarkDimension() {
