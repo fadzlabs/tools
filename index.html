@@ -21168,7 +21168,7 @@
       }
     });
     if (changed) persistPodPending();
-    if (Object.keys(POD_PENDING).length && (!navigator || navigator.onLine !== false)) schedulePodFlush();
+    if (Object.keys(POD_PENDING).length && (typeof navigator === 'undefined' || navigator.onLine !== false)) schedulePodFlush();
   }
 
   window.__cargoRestorePodQueue = restorePodPending;
@@ -21508,6 +21508,14 @@
 
     if (POD_SENDING || POD_RETRY_TIMER || Object.keys(POD_FLYING).length) return;
 
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+
+      persistPodPending();
+
+      return;
+
+    }
+
     // Keep every request within the backend limit; pending entries remain queued for the next batch.
     const keys = Object.keys(POD_PENDING).slice(0, POD_STATUS_BATCH_MAX);
 
@@ -21601,6 +21609,8 @@
 
         keys.forEach(k => { if (!seen[k]) { delete POD_FLYING[k]; failCount += 1; } });
 
+        persistPodPending();
+
         renderPodTable();
 
         if (okCount > 0 && failCount === 0) showToast('POD tersimpan');
@@ -21653,15 +21663,21 @@
 
     }
 
-    Object.keys(POD_FLYING).forEach(k => { delete POD_FLYING[k]; });
+    Object.keys(POD_FLYING).forEach(k => {
+
+      POD_PENDING[k] = POD_FLYING[k];
+
+      delete POD_FLYING[k];
+
+    });
 
     POD_ATTEMPT = 0;
 
+    persistPodPending();
+
     renderPodTable();
 
-    showToast('POD gagal tersimpan: ' + (err && err.message ? err.message : err));
-
-    if (Object.keys(POD_PENDING).length) flushPodQueue();
+    showToast('POD belum tersimpan. Antrean disimpan di perangkat dan akan dicoba lagi saat koneksi pulih. ' + (err && err.message ? err.message : err));
 
   }
 
@@ -27031,6 +27047,7 @@ const KAS_PER_PAGE = 20;
       var isClient = String(res.role || '').toLowerCase() === 'client';
       window.__cargoClientMode = isClient;
       window.__cargoClientLabel = isClient ? String(res.client || '') : '';
+      if (typeof window.__cargoRestorePodQueue === 'function') window.__cargoRestorePodQueue(res.uid);
       if (isClient) {
         CLIENT_BLOCKED_KEYS.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
         if (!window.__cargoStoragePatched) {
@@ -27143,14 +27160,21 @@ const KAS_PER_PAGE = 20;
       b.addEventListener('click', function () {
         var hasDraft = false;
         var hasQueue = false;
+        var hasPodQueue = false;
         try { hasDraft = Boolean(localStorage.getItem('CARGO_TALLY_DRAFT_V2')); } catch (e) {}
         try {
           var q = JSON.parse(localStorage.getItem('CARGO_OUT_QUEUE') || '[]');
           hasQueue = Array.isArray(q) && q.length > 0;
         } catch (e) {}
+        try {
+          var podKey = 'CARGO_POD_PENDING_V1_' + String(session && session.uid || '');
+          var podQueue = JSON.parse(localStorage.getItem(podKey) || '{}');
+          hasPodQueue = Object.keys(podQueue || {}).length > 0;
+        } catch (e) {}
         var pending = [];
         if (hasDraft) pending.push('draft Bongkar');
         if (hasQueue) pending.push('antrean Muat');
+        if (hasPodQueue) pending.push('antrean POD');
         var confirmText = pending.length
           ? ('Masih ada ' + pending.join(' dan ') + ' yang belum tersimpan. Keluar sekarang?')
           : 'Keluar dan kembali ke layar PIN?';
