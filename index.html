@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261220_168_ROUTE_CACHE -->
+<!-- CARGO_BUILD_F79_20261220_169_DASHBOARD_FIX -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-168-ROUTE_CACHE';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-169-DASHBOARD_FIX';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
@@ -1383,8 +1383,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-168-ROUTE_CACHE</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v168</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-169-DASHBOARD_FIX</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v169</span>
 
     </div>
 
@@ -1622,6 +1622,8 @@
           </div>
 
         </div>
+
+        <div style="font-size:11px; color:var(--muted); margin-bottom:8px;">Kartu menghitung SIN unik; rincian menampilkan mark yang perlu ditinjau.</div>
 
         <div id="summaryDetailBody"></div>
 
@@ -14647,7 +14649,10 @@
       .reverse()
       .filter(a => {
         const dt = String(a.date || '').slice(0, 10);
-        return dt && dt >= cutoffStr;
+        if (!dt || dt < cutoffStr) return false;
+        if (a.activity !== 'IN' && a.activity !== 'OUT') return false;
+        if (isVoidedActivity(a) || isNeutralHistoryRow(a)) return false;
+        return true;
       });
 
     if (countEl) countEl.textContent = recentActs.length;
@@ -16020,6 +16025,8 @@
     updateSummaryToggleStates();
 
     renderSummaryDetailContent();
+
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   }
 
@@ -23490,16 +23497,16 @@ const KAS_PER_PAGE = 20;
     if (!key) return false;
     try {
       const ix = ensureCargoIndex();
-      const claim = (ix && ix.lostInQtyBySin && Number(ix.lostInQtyBySin[key])) || 0;
-      if (claim <= 0) return false;
       let man = 0;
       (APP_DATA.master || []).forEach(m => {
-        const mk = lclKey(m.sinNum == null ? '' : m.sinNum);
-        if (mk === key) man += Number(m.manifestQty) || 0;
+        if (lclKey(m.sinNum == null ? '' : m.sinNum) === key) man += Number(m.manifestQty) || 0;
       });
       if (man <= 0) return false;
-      const out = (ix.outBySin && Number(ix.outBySin[key])) || 0;
-      return (man - out) <= claim;
+      const inQ = ix.inBySin[key] || 0;
+      const out = ix.outBySin[key] || 0;
+      const claim = (ix.lostInQtyBySin && ix.lostInQtyBySin[key]) || 0;
+      if (claim > 0 && (man - out) <= claim) return true;
+      if (ix.neutralBySin && ix.neutralBySin[key] && (inQ + claim) === man && out <= inQ) return true;
     } catch (e) {}
     return false;
   }
@@ -24765,6 +24772,7 @@ const KAS_PER_PAGE = 20;
       lostQtyBySinMark: {},
       lostInQtyBySin: {},
       lostInQtyBySinMark: {},
+      neutralBySin: {},
       outBySin: {},
       outNoPodCount: 0,
       outNoPodKoli: 0,
@@ -24789,7 +24797,10 @@ const KAS_PER_PAGE = 20;
     (acts || []).forEach(function (a) {
       var sin = cargoIdxSinKey(a.sin);
       if (!sin) return;
-      if (pbRows[a.rowNumber] || isReturRowRemark(a.remark)) return;
+      if (pbRows[a.rowNumber] || isReturRowRemark(a.remark)) {
+        ix.neutralBySin[sin] = true;
+        return;
+      }
       var markUp = cargoIdxMark(a.client);
       var key = sin + '||' + markUp;
       var qty = Number(a.actualPackages) || 0;
@@ -24806,6 +24817,7 @@ const KAS_PER_PAGE = 20;
           var bNum = parseInt(a.batch, 10);
           if (!isNaN(bNum) && bNum > (ix.maxBatchBySin[sin] || 0)) ix.maxBatchBySin[sin] = bNum;
       } else if (activity === 'OUT') {
+        if (isGagalRemark(a.remark)) ix.neutralBySin[sin] = true;
         if (!isGagalRemark(a.remark)) {
           ix.outBySinMark[key] = (ix.outBySinMark[key] || 0) + qty;
           ix.outBySin[sin] = (ix.outBySin[sin] || 0) + qty;
@@ -24884,6 +24896,7 @@ const KAS_PER_PAGE = 20;
         lostQtyBySinMark: aggs.lostQtyBySinMark || {},
         lostInQtyBySin: aggs.lostInQtyBySin || {},
         lostInQtyBySinMark: aggs.lostInQtyBySinMark || {},
+        neutralBySin: aggs.neutralBySin || {},
         lastDateBySin: aggs.lastDateBySin || {},
         lastTypeBySin: aggs.lastTypeBySin || {},
         lastDateBySinMark: aggs.lastDateBySinMark || {},
@@ -25542,8 +25555,10 @@ const KAS_PER_PAGE = 20;
         var ix = ensureCargoIndex();
         var doRowsEl = document.getElementById('kpiDoPendingRows');
         var doKoliEl = document.getElementById('kpiDoPendingKoli');
+        var podSub = document.getElementById('kpiPendingPodSub');
         if (doRowsEl) doRowsEl.textContent = (ix.outNoPodCount || 0) + ' baris';
         if (doKoliEl) doKoliEl.textContent = (ix.outNoPodKoli || 0) + ' Koli';
+        if (podSub) podSub.textContent = 'POD: ' + (ix.outNoPodKoli || 0) + ' Koli';
       } catch (e) {}
       return out;
     };
@@ -25983,6 +25998,8 @@ const KAS_PER_PAGE = 20;
         .filter(function (a) {
           var dt = String(a.date || '').slice(0, 10);
           if (!dt || dt < cutoffStr) return false;
+          if (a.activity !== 'IN' && a.activity !== 'OUT') return false;
+          if (isVoidedActivity(a) || isNeutralHistoryRow(a)) return false;
           return !ctx.active || actOk(ctx, a);
         });
 
