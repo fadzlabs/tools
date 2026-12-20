@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-182-AI_VOICE_ACTIONS';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-183-AI_ALWAYS_VISIBLE_VOICE';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -10347,11 +10347,15 @@
 
       <div class="ai-input-row">
 
-        <input type="text" id="aiChatInput" placeholder="Tulis tugas atau pertanyaan..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendAiMessage(); }">
+        <button type="button" class="btn btn-outline" id="aiVoiceBtn" onclick="startAiVoice()" title="Bicara dengan Bantuan" aria-label="Bicara dengan Bantuan">🎙️ Bicara</button>
+
+        <input type="text" id="aiChatInput" placeholder="Atau ketik tugas / pertanyaan..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendAiMessage(); }">
 
         <button type="button" class="btn btn-accent" id="aiSendBtn" onclick="sendAiMessage()">Kirim</button>
 
       </div>
+
+      <div class="ai-voice-status" id="aiVoiceInlineStatus" aria-live="polite"></div>
 
     </div>
 
@@ -24178,7 +24182,7 @@ const KAS_PER_PAGE = 20;
   }
 
   function startAiVoice() {
-    const status = document.getElementById('aiVoiceStatus');
+    const status = document.getElementById('aiVoiceStatus') || document.getElementById('aiVoiceInlineStatus');
     const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognitionApi) {
       if (status) status.textContent = 'Browser ini belum mendukung input suara. Ketik perintah di kolom chat.';
@@ -24195,13 +24199,21 @@ const KAS_PER_PAGE = 20;
     recognition.lang = 'id-ID';
     recognition.continuous = false;
     recognition.interimResults = false;
-    recognition.onstart = function () { if (status) status.textContent = 'Mendengarkan… silakan bicara.'; };
+    recognition.onstart = function () {
+      const voiceButton = document.getElementById('aiVoiceBtn');
+      if (voiceButton) voiceButton.textContent = '⏹ Hentikan';
+      if (status) status.textContent = 'Mendengarkan… silakan bicara.';
+    };
     recognition.onerror = function (event) {
       if (status) status.textContent = event && event.error === 'not-allowed'
         ? 'Izin mikrofon ditolak. Izinkan mikrofon di browser atau gunakan chat.'
         : 'Suara belum terbaca. Coba lagi atau gunakan chat.';
     };
-    recognition.onend = function () { if (window.__cargoAiRecognition === recognition) window.__cargoAiRecognition = null; };
+    recognition.onend = function () {
+      if (window.__cargoAiRecognition === recognition) window.__cargoAiRecognition = null;
+      const voiceButton = document.getElementById('aiVoiceBtn');
+      if (voiceButton) voiceButton.textContent = '🎙️ Bicara';
+    };
     recognition.onresult = function (event) {
       const transcript = Array.from(event.results || []).map(function (result) { return result[0] && result[0].transcript || ''; }).join(' ').trim();
       if (!transcript) { if (status) status.textContent = 'Belum terdengar perintah. Coba lagi.'; return; }
