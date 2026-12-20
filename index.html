@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-183-AI_ALWAYS_VISIBLE_VOICE';
+  window.CARGO_BUILD_VERSION = 'F79-20261221-184-AI_AUTO_VOICE_FULLDATA';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -24154,6 +24154,7 @@ const KAS_PER_PAGE = 20;
   function openAiPanel() {
     document.getElementById('aiFullPanel').classList.add('open');
     renderAiChatMessages();
+    startAiVoice();
     setTimeout(() => { const el = document.getElementById('aiChatInput'); if (el) el.focus(); }, 60);
   }
 
