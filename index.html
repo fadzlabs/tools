@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261220_163_ROUTE_EDITOR -->
+<!-- CARGO_BUILD_F79_20261220_164_COMPACT_ARMADA -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-163-ROUTE_EDITOR';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-164-COMPACT_ARMADA';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
@@ -386,6 +386,7 @@
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 
     .grid-2-summary { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .armada-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
 
     @media (max-width: 640px) {
 
@@ -418,6 +419,7 @@
       .grid-2 { grid-template-columns: 1fr; }
 
       .grid-3 { grid-template-columns: 1fr; }
+      .armada-form-grid { grid-template-columns: 1fr; }
 
       .mode-switch.summary-subtabs { grid-template-columns: repeat(2, 1fr); }
 
@@ -1381,8 +1383,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-163-ROUTE_EDITOR</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v163</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-164-COMPACT_ARMADA</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v164</span>
 
     </div>
 
@@ -2669,6 +2671,15 @@
     border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 7px 9px;
   }
   #peta-root .peta-rencana-hint { font-size: 10.5px; color: var(--muted, #6b7280); line-height: 1.4; }
+  #peta-root .peta-rencana-compact .peta-trip-armcap,
+  #peta-root .peta-rencana-compact .peta-trip-cap,
+  #peta-root .peta-rencana-compact .peta-trip-meta,
+  #peta-root .peta-rencana-compact .peta-stop-meta,
+  #peta-root .peta-rencana-compact .peta-stop-alasan,
+  #peta-root .peta-rencana-compact .peta-stop-ctl { display: none; }
+  #peta-root .peta-rencana-compact .peta-stop { padding: 5px 7px; }
+  #peta-root .peta-rencana-compact .peta-stop-top { flex-wrap: nowrap; }
+  #peta-root .peta-rencana-compact .peta-stop-eta { overflow: hidden; text-overflow: ellipsis; }
   #peta-root .peta-rencana-sec {
     border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 8px 9px;
     display: flex; flex-direction: column; gap: 6px; background: #fff;
@@ -3035,6 +3046,7 @@
           </select>
         </label>
         <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-saranin">Hitung Ulang</button>
+        <button type="button" class="peta-btn" id="peta-rencana-ringkas">Detail</button>
         <button type="button" class="peta-btn" id="peta-rencana-simpan" title="Simpan rencana ke sheet Rencana_Kirim agar tim lain melihat rencana tanggal ini">Simpan Rencana</button>
         <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-hitungulang" hidden title="Susun ulang rute untuk tanggal ini">Hitung ulang</button>
       </div>
@@ -3163,6 +3175,7 @@
       busy: false,
       busyTrip: '',
       dirty: false,
+      compact: true,
       runId: 0,
       infoKuotaShown: false,
       map: null,
@@ -5784,6 +5797,7 @@
     el.rencanaMaxStop = $('peta-rencana-maxstop');
     el.rencanaMode = $('peta-rencana-mode');
     el.rencanaSaranin = $('peta-rencana-saranin');
+    el.rencanaRingkas = $('peta-rencana-ringkas');
     el.rencanaSimpan = $('peta-rencana-simpan');
     el.rencanaHitungUlang = $('peta-rencana-hitungulang');
     el.rencanaMsg = $('peta-rencana-msg');
@@ -5797,6 +5811,11 @@
     if (el.rencanaOpen) el.rencanaOpen.addEventListener('click', openRencana);
     if (el.rencanaClose) el.rencanaClose.addEventListener('click', closeRencana);
     if (el.rencanaSaranin) el.rencanaSaranin.addEventListener('click', function () { rencanaHitung(); });
+    if (el.rencanaRingkas) el.rencanaRingkas.addEventListener('click', function () {
+      S.rencana.compact = S.rencana.compact !== true;
+      el.rencanaRingkas.textContent = S.rencana.compact ? 'Detail' : 'Ringkas';
+      rencanaRender();
+    });
     if (el.rencanaSimpan) el.rencanaSimpan.addEventListener('click', function () { rencanaSimpan(); });
     if (el.rencanaHitungUlang) el.rencanaHitungUlang.addEventListener('click', function () { rencanaHitung(); });
     if (el.rencanaTanggal) el.rencanaTanggal.addEventListener('change', function () {
@@ -8273,6 +8292,8 @@
       html += '<div class="peta-rencana-hint">' + (st.tanggal ? 'Tanggal rencana ' + esc(rencanaTanggalTampil(st.tanggal)) + '. ' : '') + 'Rencana dibuat otomatis. Ubah parameter lalu tekan "Hitung Ulang" bila perlu menyusun ulang.</div>';
     }
     el.rencanaDynamic.innerHTML = html;
+    el.rencanaDynamic.classList.toggle('peta-rencana-compact', S.rencana.compact !== false);
+    if (el.rencanaRingkas) el.rencanaRingkas.textContent = S.rencana.compact ? 'Detail' : 'Ringkas';
     rencanaRenderMap();
     if (S.rencana.hasil) S.routePreview = S.rencana.hasil;
     renderRoutePreview();
@@ -9584,7 +9605,21 @@
 
           <div class="card-title"><span>Armada</span><span id="armadaCountBadge" style="font-size:11px;color:var(--muted);font-weight:600;">0 unit</span></div>
 
-          <div id="armadaMasterList" style="font-size:12px; color:var(--muted); font-weight:600;">Daftar armada diisi di sheet Armada_Master.</div>
+          <div class="armada-form-grid">
+            <div><label>Nama mobil</label><input type="text" id="armadaNewName" placeholder="Contoh: CDE 01" autocomplete="off"></div>
+            <div><label>Plat</label><input type="text" id="armadaNewPlate" placeholder="B 1234 XYZ" autocomplete="off"></div>
+            <div><label>Kapasitas CBM</label><input type="number" id="armadaNewCbm" min="0" step="0.1" placeholder="13"></div>
+            <div><label>Kapasitas Kg</label><input type="number" id="armadaNewKg" min="0" step="1" placeholder="3000"></div>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+            <label style="display:flex; align-items:center; gap:6px; margin:0; text-transform:none; letter-spacing:0;">
+              <input type="checkbox" id="armadaNewActive" checked style="width:15px; min-height:15px; height:15px;">
+              Mobil aktif
+            </label>
+            <button type="button" class="btn btn-accent btn-sm" id="armadaSaveBtn" onclick="saveArmadaMasterEntry()">Simpan Armada</button>
+          </div>
+          <div id="armadaSaveStatus" style="font-size:11px; color:var(--muted); margin-bottom:7px;"></div>
+          <div id="armadaMasterList" style="font-size:12px; color:var(--muted); font-weight:600;">Memuat daftar armada...</div>
 
         </div>
 
@@ -12936,8 +12971,8 @@
     const box = document.getElementById('armadaMasterList');
     if (box) {
       box.innerHTML = list.length
-        ? list.map(a => `<div style="padding:3px 0; border-bottom:1px solid var(--line);"><b>${escapeHtml(a.nama)}</b>${getArmadaMetaText(a) ? ` • ${escapeHtml(getArmadaMetaText(a))}` : ''}</div>`).join('') + '<div style="margin-top:6px;">Ubah daftar di sheet Armada_Master.</div>'
-        : 'Belum ada armada aktif. Isi sheet Armada_Master.';
+        ? list.map(a => `<div style="padding:3px 0; border-bottom:1px solid var(--line);"><b>${escapeHtml(a.nama)}</b>${getArmadaMetaText(a) ? ` • ${escapeHtml(getArmadaMetaText(a))}` : ''}</div>`).join('') + '<div style="margin-top:6px;">Isi nama yang sama untuk memperbarui data armada.</div>'
+        : 'Belum ada armada aktif. Tambahkan lewat form di atas.';
     }
     const dl = document.getElementById('outVehicleOptions');
     const dlIn = document.getElementById('inVehicleOptions');
@@ -12969,6 +13004,57 @@
         box.insertAdjacentHTML('beforeend', '<div style="margin-top:6px; color:var(--warn); font-weight:700;">Belum terdaftar: ' + unknown.map(escapeHtml).join(', ') + '</div><div style="font-size:11px; color:var(--muted); margin-top:2px;">Tambahkan barisnya di sheet Armada_Master agar kapasitas dihitung.</div>');
       }
     }
+  }
+
+  function saveArmadaMasterEntry() {
+    const nameEl = document.getElementById('armadaNewName');
+    const plateEl = document.getElementById('armadaNewPlate');
+    const cbmEl = document.getElementById('armadaNewCbm');
+    const kgEl = document.getElementById('armadaNewKg');
+    const activeEl = document.getElementById('armadaNewActive');
+    const statusEl = document.getElementById('armadaSaveStatus');
+    const btn = document.getElementById('armadaSaveBtn');
+    const name = String(nameEl && nameEl.value || '').trim();
+    if (!name) {
+      if (statusEl) statusEl.textContent = 'Nama mobil wajib diisi.';
+      if (nameEl) nameEl.focus();
+      return;
+    }
+    const payload = {
+      name: name,
+      plate: String(plateEl && plateEl.value || '').trim(),
+      cbm: Number(cbmEl && cbmEl.value) || 0,
+      kg: Number(kgEl && kgEl.value) || 0,
+      active: activeEl ? activeEl.checked === true : true
+    };
+    if (payload.cbm < 0 || payload.kg < 0) {
+      if (statusEl) statusEl.textContent = 'Kapasitas tidak boleh negatif.';
+      return;
+    }
+    if (btn) btn.disabled = true;
+    if (statusEl) statusEl.textContent = 'Menyimpan...';
+    google.script.run
+      .withSuccessHandler(res => {
+        if (btn) btn.disabled = false;
+        if (!res || res.success !== true) {
+          if (statusEl) statusEl.textContent = 'Gagal menyimpan armada.';
+          return;
+        }
+        APP_DATA.armadaList = res.armadaList || [];
+        renderArmadaAdminList();
+        if (nameEl) nameEl.value = '';
+        if (plateEl) plateEl.value = '';
+        if (cbmEl) cbmEl.value = '';
+        if (kgEl) kgEl.value = '';
+        if (activeEl) activeEl.checked = true;
+        if (statusEl) statusEl.textContent = 'Armada tersimpan.';
+        showToast('Armada tersimpan');
+      })
+      .withFailureHandler(err => {
+        if (btn) btn.disabled = false;
+        if (statusEl) statusEl.textContent = 'Gagal: ' + (err && err.message ? err.message : String(err || ''));
+      })
+      .saveArmadaMaster(payload, getAuthToken());
   }
 
   function renderDimensionAdminList() {
