@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261220_151_LAZY_RENDER -->
+<!-- CARGO_BUILD_F79_20261220_152_REVISION_CHECK -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-151-LAZY_RENDER';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-152-REVISION_CHECK';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
@@ -1343,7 +1343,7 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build" id="buildVersion" title="Versi HTML">F79-20261220-151-LAZY_RENDER</span>
+      <span class="brand-build" id="buildVersion" title="Versi HTML">F79-20261220-152-REVISION_CHECK</span>
 
     </div>
 
@@ -10221,6 +10221,14 @@
     }
   }
 
+  function getDataRevision() {
+    try {
+      return APP_DATA && APP_DATA.dataRevision ? String(APP_DATA.dataRevision) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   let DRAFT_COUNTS = {};
 
   let OUT_STEPS_MAP = {};
@@ -11734,6 +11742,16 @@
 
   function applyInitialData(res) {
 
+    if (res && res.notModified) {
+
+      if (res.dataRevision) APP_DATA.dataRevision = String(res.dataRevision);
+
+      if (res.lastSyncedAt) APP_DATA.lastSyncedAt = res.lastSyncedAt;
+
+      return false;
+
+    }
+
     APP_DATA = res;
 
     POD_PHOTOS = res.podPhotos || {};
@@ -11753,6 +11771,8 @@
     syncTabView(ACTIVE_TAB);
 
     updateGlobalNavAndFloatingBar();
+
+    return true;
 
   }
 
@@ -11802,17 +11822,19 @@
 
         if (!canAutoRefresh()) return;
 
+        const changed = applyInitialData(res);
+
         const statusBar = document.getElementById('dataStatusBar');
 
-        if (statusBar) statusBar.textContent = 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-');
-
-        applyInitialData(res);
+        if (statusBar) statusBar.textContent = changed
+          ? 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-')
+          : 'Data sudah terbaru';
 
       })
 
       .withFailureHandler(function (err) { if (window.__cargoAuthFailed) window.__cargoAuthFailed(err); })
 
-      .getInitialData(getAuthToken());
+      .getInitialData(getAuthToken(), getDataRevision());
 
   }
 
@@ -11877,11 +11899,13 @@
 
         }
 
-        if (statusBar) statusBar.textContent = 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-');
+        const changed = applyInitialData(res);
 
-        applyInitialData(res);
+        if (statusBar) statusBar.textContent = changed
+          ? 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-')
+          : 'Data sudah terbaru';
 
-        showToast('Tersinkronisasi');
+        showToast(changed ? 'Tersinkronisasi' : 'Data sudah terbaru');
 
         if (typeof onDone === 'function') {
 
@@ -11893,7 +11917,7 @@
 
       .withFailureHandler(fail)
 
-      .getInitialData(getAuthToken());
+      .getInitialData(getAuthToken(), getDataRevision());
     } catch (err) {
       fail(err);
     }
