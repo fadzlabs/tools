@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261221-189-AI_MULTIKEY';
+  window.CARGO_BUILD_VERSION = 'F79-20261221-191-POD_PHONE_ALIGNMENT';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1717,11 +1717,11 @@
       .pod-table tbody tr.pod-row td:nth-child(8) { grid-column: 2; }
       .pod-table .pod-td-sin, .pod-table .pod-td-mark { white-space: normal; }
       .pod-table .pod-td-pod { min-width: 0; }
-      .pod-cell { min-height: 36px; align-items: center; gap: 8px; }
-      .pod-check { min-width: 40px; min-height: 40px; }
-      .pod-check > .pod-check-box { width: 28px; height: 28px; border-radius: 9px; }
-      .pod-check-text { font-size: 12px; }
-      .pod-ghost, .pod-photo-add, .pod-tag-foto { min-height: 36px; }
+      .pod-cell { min-height: 28px; align-items: center; gap: 8px; }
+      .pod-check { min-width: 0; min-height: 28px; gap: 7px; }
+      .pod-check > .pod-check-box { width: 22px; height: 22px; border-radius: 7px; }
+      .pod-check-text { font-size: 11px; }
+      .pod-ghost, .pod-photo-add, .pod-tag-foto { min-height: 30px; }
       .pod-table tbody tr.pod-row td::before {
         display: block;
         color: var(--muted);
@@ -1766,8 +1766,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v189 · API belum dicek</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v189?</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v191 · API belum dicek</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v191?</span>
 
     </div>
 
