@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-180-AI_ARMADA_CONTEXT';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-182-AI_VOICE_ACTIONS';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1561,6 +1561,18 @@
 
   
 /* Asisten AI Bantuan – tambahan v4.1 */
+.ai-welcome { width:100%; max-width:720px; margin:0 auto; padding:clamp(12px,4vw,30px) 2px; }
+.ai-welcome-hero { padding:18px; border-radius:18px; background:linear-gradient(135deg,var(--primary),var(--accent)); color:#fff; box-shadow:var(--shadow-2); }
+.ai-welcome-hero h2 { margin:0 0 5px; font-size:20px; }
+.ai-welcome-hero p { margin:0; font-size:12px; line-height:1.5; opacity:.9; }
+.ai-voice-start { margin-top:13px; min-height:42px; padding:9px 14px; border:1px solid rgba(255,255,255,.4); border-radius:11px; background:#fff; color:var(--primary); font-size:13px; font-weight:800; cursor:pointer; }
+.ai-voice-status { min-height:18px; margin-top:7px; font-size:11px; font-weight:700; }
+.ai-task-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:12px; }
+.ai-task-card { min-height:82px; padding:12px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:5px; text-align:left; border:1px solid var(--line); border-radius:14px; background:var(--surface); color:var(--text); box-shadow:var(--shadow); cursor:pointer; }
+.ai-task-card b { font-size:13px; }
+.ai-task-card span { font-size:11px; color:var(--muted); line-height:1.35; }
+.ai-task-card:hover { border-color:var(--accent); transform:translateY(-1px); }
+@media(max-width:420px){ .ai-task-grid{grid-template-columns:1fr;} .ai-task-card{min-height:68px;} }
 #modalAiSettings { z-index: var(--z-modal-top); }
 .ai-fab-btn { position:fixed; right:14px; bottom:calc(124px + env(safe-area-inset-bottom)); z-index:var(--z-fab); width:48px; height:48px; border-radius:999px; background:var(--accent); color:var(--on-accent); border:none; box-shadow:var(--shadow-2); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:transform .12s ease; }
 .ai-fab-btn:active { transform:scale(.95); }
@@ -10333,23 +10345,9 @@
 
     <div class="ai-panel-footer">
 
-      <div class="ai-chips-row">
-
-        <button type="button" class="chip" onclick="sendAiQuickPrompt('Cari mark')">Cari mark</button>
-
-        <button type="button" class="chip" onclick="sendAiQuickPrompt('Marking HWC punya siapa?')">HWC punya siapa?</button>
-
-        <button type="button" class="chip" onclick="sendAiQuickPrompt('Stok hari ini')">Stok hari ini</button>
-
-        <button type="button" class="chip" onclick="sendAiQuickPrompt('Untuk besok apa saja yang bisa dikirim berdasarkan stok dan mobil aktif?')">Rencana kirim besok</button>
-
-        <button type="button" class="chip" onclick="sendAiQuickPrompt('Mobil untuk antrean OUT')">Mobil untuk antrean OUT</button>
-
-      </div>
-
       <div class="ai-input-row">
 
-        <input type="text" id="aiChatInput" placeholder="Contoh: HWC punya siapa? Tanya stok, SIN, POD..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendAiMessage(); }">
+        <input type="text" id="aiChatInput" placeholder="Tulis tugas atau pertanyaan..." onkeydown="if(event.key==='Enter'){ event.preventDefault(); sendAiMessage(); }">
 
         <button type="button" class="btn btn-accent" id="aiSendBtn" onclick="sendAiMessage()">Kirim</button>
 
@@ -11525,6 +11523,10 @@
         const parsedAi = JSON.parse(savedAi);
         AI_CHAT.messages = Array.isArray(parsedAi.messages) ? parsedAi.messages : [];
         AI_CHAT.pendingProposalIds = parsedAi.pendingProposalIds || {};
+        if (AI_CHAT.messages.length === 1 && AI_CHAT.messages[0] && /HWC punya siapa/i.test(String(AI_CHAT.messages[0].text || ''))) {
+          AI_CHAT.messages = [];
+          persistAiChat();
+        }
       }
     } catch (e) {}
     AI_STATUS = APP_DATA.aiStatus || {};
@@ -24167,6 +24169,58 @@ const KAS_PER_PAGE = 20;
     if (input) { input.value = text; sendAiMessage(); }
   }
 
+  function beginAiLookup(kind) {
+    const input = document.getElementById('aiChatInput');
+    if (!input) return;
+    input.value = kind === 'owner' ? 'Siapa pemilik marking ' : 'Cek stok dan status marking ';
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
+
+  function startAiVoice() {
+    const status = document.getElementById('aiVoiceStatus');
+    const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognitionApi) {
+      if (status) status.textContent = 'Browser ini belum mendukung input suara. Ketik perintah di kolom chat.';
+      return;
+    }
+    if (window.__cargoAiRecognition) {
+      try { window.__cargoAiRecognition.stop(); } catch (e) {}
+      window.__cargoAiRecognition = null;
+      if (status) status.textContent = 'Perekaman dihentikan.';
+      return;
+    }
+    const recognition = new SpeechRecognitionApi();
+    window.__cargoAiRecognition = recognition;
+    recognition.lang = 'id-ID';
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.onstart = function () { if (status) status.textContent = 'Mendengarkan… silakan bicara.'; };
+    recognition.onerror = function (event) {
+      if (status) status.textContent = event && event.error === 'not-allowed'
+        ? 'Izin mikrofon ditolak. Izinkan mikrofon di browser atau gunakan chat.'
+        : 'Suara belum terbaca. Coba lagi atau gunakan chat.';
+    };
+    recognition.onend = function () { if (window.__cargoAiRecognition === recognition) window.__cargoAiRecognition = null; };
+    recognition.onresult = function (event) {
+      const transcript = Array.from(event.results || []).map(function (result) { return result[0] && result[0].transcript || ''; }).join(' ').trim();
+      if (!transcript) { if (status) status.textContent = 'Belum terdengar perintah. Coba lagi.'; return; }
+      const input = document.getElementById('aiChatInput');
+      if (input) { input.value = transcript; sendAiMessage(); }
+    };
+    try { recognition.start(); }
+    catch (err) { window.__cargoAiRecognition = null; if (status) status.textContent = 'Mikrofon belum bisa dimulai. Coba lagi atau gunakan chat.'; }
+  }
+
+  function openAiRoutePlanner() {
+    closeAiPanel();
+    if (window.PetaPengiriman && typeof window.PetaPengiriman.bukaRencana === 'function') {
+      window.PetaPengiriman.bukaRencana();
+    } else {
+      showToast('Menu Peta Pengiriman belum siap. Buka menu Peta lalu pilih Rencana Kirim.');
+    }
+  }
+
   function sendAiMessage() {
     const input = document.getElementById('aiChatInput');
     const button = document.getElementById('aiSendBtn');
@@ -24222,7 +24276,7 @@ const KAS_PER_PAGE = 20;
     const scroll = document.getElementById('aiChatScroll');
     if (!scroll) return;
     if (!AI_CHAT.messages.length) {
-      scroll.innerHTML = '<div class="ai-bubble model">Halo! Saya membaca data gudang saat kamu bertanya. Coba: “HWC punya siapa?” Saya bisa cek pemilik marking, stok, riwayat IN/OUT, POD, dan usulan kirim.</div>';
+      scroll.innerHTML = '<div class="ai-welcome"><div class="ai-welcome-hero"><h2>Halo, saya Bantuan</h2><p>Ceritakan tugasmu. Saya akan cek data aplikasi dan bantu menyiapkannya.</p><button type="button" class="ai-voice-start" onclick="startAiVoice()">🎙️ Bicara dengan Bantuan</button><div class="ai-voice-status" id="aiVoiceStatus">Atau ketik lewat kolom chat di bawah.</div></div><div class="ai-task-grid"><button type="button" class="ai-task-card" onclick="beginAiLookup(\'owner\')"><b>Cari pemilik marking</b><span>Masukkan marking untuk melihat client, SIN, status, dan sisa.</span></button><button type="button" class="ai-task-card" onclick="beginAiLookup(\'stock\')"><b>Cek stok &amp; status</b><span>Cari saldo, aktivitas, dan informasi marking.</span></button><button type="button" class="ai-task-card" onclick="sendAiQuickPrompt(\'Untuk besok apa saja yang bisa dikirim berdasarkan stok dan mobil aktif?\')"><b>Rencana kirim besok</b><span>Lihat stok prioritas dan daftar mobil aktif.</span></button><button type="button" class="ai-task-card" onclick="openAiRoutePlanner()"><b>Susun routing</b><span>Buka perencana rute dengan data aplikasi.</span></button></div></div>';
       return;
     }
     const chunks = [];
@@ -24258,6 +24312,8 @@ const KAS_PER_PAGE = 20;
       summary = `<b style="color:var(--over);">Usulan Void Baris #${escapeHtml(proposal.rowNumber)}</b><div>• ${escapeHtml(proposal.mark)} (${escapeHtml(proposal.sin)}) • ${escapeHtml(proposal.activity)} (${escapeHtml(proposal.qtyLama)} Koli)</div><div style="font-size:11.5px;color:var(--muted);">Alasan: ${escapeHtml(proposal.alasan)}</div>`;
     } else if (proposal.type === 'DO') {
       summary = `<b>Usulan Status POD Baris #${escapeHtml(proposal.rowNumber)}</b><div>• ${escapeHtml(proposal.mark)} (${escapeHtml(proposal.sin)}) • ${escapeHtml(proposal.qty)} Koli → <b>${proposal.status ? 'POD Kembali (YA)' : 'POD Belum Kembali'}</b></div>`;
+    } else if (proposal.type === 'ARMADA_OFF') {
+      summary = `<b>Nonaktifkan armada</b><div>${escapeHtml(proposal.nama)} (${escapeHtml(proposal.plat || '-')})</div><div>Kapasitas ${escapeHtml(proposal.kapasitasCbm || 0)} CBM / ${escapeHtml(proposal.kapasitasKg || 0)} kg.</div><div style="font-size:11.5px;color:var(--muted);">Riwayat armada tetap tersimpan.</div>`;
     }
     let actions = '';
     if (state === 'CONFIRMED') actions = '<div style="margin-top:8px;font-size:11.5px;font-weight:800;color:var(--ok);">✓ Dikonfirmasi & diproses</div>';
@@ -24349,6 +24405,9 @@ const KAS_PER_PAGE = 20;
     } else if (proposal.type === 'DO') {
       google.script.run.withSuccessHandler(finishOk).withFailureHandler(finishErr)
         .togglePodStatus(proposal.rowNumber, proposal.status, getAuthToken());
+    } else if (proposal.type === 'ARMADA_OFF') {
+      google.script.run.withSuccessHandler(finishOk).withFailureHandler(finishErr)
+        .saveArmadaMaster({ name: proposal.nama, plate: proposal.plat === '-' ? '' : proposal.plat, cbm: proposal.kapasitasCbm, kg: proposal.kapasitasKg, active: false, note: 'Dinonaktifkan melalui Asisten AI' }, getAuthToken());
     } else {
       showToast('Jenis usulan belum didukung pada tampilan ini.');
     }
