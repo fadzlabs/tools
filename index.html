@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261220_160_MOBILE_UX -->
+<!-- CARGO_BUILD_F79_20261220_161_PRO_ROUTING -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-160-MOBILE_UX';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-161-PRO_ROUTING';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
@@ -1381,8 +1381,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-160-MOBILE_UX</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v160</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-161-PRO_ROUTING</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v161</span>
 
     </div>
 
@@ -2430,6 +2430,20 @@
   #peta-root .peta-pin-urgent { color: #dc2626; }
   #peta-root .peta-pin-urgent::before { animation: peta-pin-pulse 1.9s ease-out infinite; }
   #peta-root .peta-pin-none { color: #9ca3af; }
+  #peta-root .peta-cluster-wrap { background: transparent; border: none; }
+  #peta-root .peta-cluster {
+    width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+    color: #fff; font-size: 11px; font-weight: 900; border: 3px solid #fff;
+    box-shadow: 0 2px 8px rgba(15,23,42,.35);
+  }
+  #peta-root .peta-popup-group {
+    max-height: 300px; overflow-y: auto; margin-top: 6px; padding-right: 2px;
+  }
+  #peta-root .peta-popup-group-item {
+    padding: 7px 0; border-top: 1px solid #e5e7eb;
+  }
+  #peta-root .peta-popup-group-item:first-child { border-top: 0; padding-top: 2px; }
+  #peta-root .peta-popup-group-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
   @keyframes peta-pin-pulse { 0% { opacity: .4; transform: scale(.6); } 70% { opacity: 0; transform: scale(1.4); } 100% { opacity: 0; transform: scale(1.4); } }
   @media (prefers-reduced-motion: reduce) { #peta-root .peta-pin-urgent::before { animation: none; } }
 
@@ -2768,7 +2782,7 @@
         <option value="default">Urutan default</option>
         <option value="near">Terdekat dari titik awal</option>
       </select>
-      <button type="button" class="peta-btn peta-btn-primary" id="peta-route">Buka rute Siap/Urgent</button>
+      <button type="button" class="peta-btn peta-btn-primary" id="peta-route" title="Susun rute profesional dengan trip, kapasitas, ETA, dan Google Maps">Rute Profesional Siap/Urgent</button>
     </div>
   </div>
 
@@ -3952,22 +3966,95 @@
     });
   }
 
+  function clusterIcon(count, status) {
+    var color = statusColor(status);
+    return L.divIcon({
+      className: 'peta-cluster-wrap',
+      html: '<span class="peta-cluster" style="background:' + color + '">' + count + '</span>',
+      iconSize: [30, 30],
+      iconAnchor: [15, 15],
+      popupAnchor: [0, -16]
+    });
+  }
+
+  function clusterStatus(items) {
+    var hasUrgent = false;
+    var hasReady = false;
+    (items || []).forEach(function (dest) {
+      var st = destStatus(dest);
+      if (st === 'urgent') hasUrgent = true;
+      else if (st === 'ready') hasReady = true;
+    });
+    return hasUrgent ? 'urgent' : (hasReady ? 'ready' : 'none');
+  }
+
+  function nearbyGroups(list) {
+    var groups = [];
+    var thresholdM = 45;
+    (list || []).forEach(function (dest) {
+      var addr = pointFor(dest);
+      if (!addr) return;
+      var group = null;
+      for (var i = 0; i < groups.length; i++) {
+        var g = groups[i];
+        var d = haversine(g.center, addr);
+        if (d != null && d <= thresholdM) { group = g; break; }
+      }
+      if (!group) {
+        group = { center: { lat: addr.lat, lng: addr.lng }, items: [], latSum: 0, lngSum: 0 };
+        groups.push(group);
+      }
+      group.items.push({ dest: dest, addr: addr });
+      group.latSum += addr.lat;
+      group.lngSum += addr.lng;
+      group.center.lat = group.latSum / group.items.length;
+      group.center.lng = group.lngSum / group.items.length;
+    });
+    return groups;
+  }
+
+  function clusterPopupHtml(group) {
+    var items = group && group.items ? group.items : [];
+    var html = '<div class="peta-popup"><b>' + items.length + ' marking di lokasi berdekatan</b>';
+    html += '<div class="peta-popup-group">';
+    items.forEach(function (item) {
+      var dest = item.dest;
+      var addr = item.addr;
+      var st = destStatus(dest);
+      html += '<div class="peta-popup-group-item">';
+      html += '<b>' + esc(dest.marking) + '</b> <span class="peta-badge peta-rencana-st-' + (st === 'urgent' ? 'urgent' : (st === 'ready' ? 'siap' : 'opsional')) + '">' + esc(STATUS_TEXT[st]) + '</span>';
+      if (dest.sinLabel || dest.partaiLabel) html += '<div class="peta-popup-meta">SIN: ' + esc(dest.sinLabel || '-') + ' • Partai: ' + esc(dest.partaiLabel || '-') + '</div>';
+      html += '<div class="peta-popup-addr">' + esc(addr.address || dest.address || '-') + '</div>';
+      html += '<div class="peta-popup-group-actions">';
+      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-note="1" data-marking="' + esc(dest.marking) + '">Catatan</button>';
+      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-kontak="1" data-marking="' + esc(dest.marking) + '">Kontak</button>';
+      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-ganti="1" data-marking="' + esc(dest.marking) + '">Ganti alamat</button>';
+      html += '</div></div>';
+    });
+    html += '</div></div>';
+    return html;
+  }
+
   function renderMarkers() {
     if (!S.map || !S.layer) return;
     S.layer.clearLayers();
     S.markerByMarking = {};
-    var list = visibleDests();
-    list.forEach(function (dest) {
-      var addr = pointFor(dest);
-      if (!addr) return;
-      var marker = L.marker([addr.lat, addr.lng], {
-        icon: statusIcon(destStatus(dest)),
+    nearbyGroups(visibleDests()).forEach(function (group) {
+      var items = group.items;
+      var first = items[0];
+      if (!first) return;
+      var count = items.length;
+      var status = clusterStatus(items.map(function (item) { return item.dest; }));
+      var marker = L.marker([group.center.lat, group.center.lng], {
+        icon: count > 1 ? clusterIcon(count, status) : statusIcon(status),
         riseOnHover: true,
         keyboard: false
       });
-      marker.bindPopup(popupHtml(dest, addr), { maxWidth: 300 });
+      marker.bindPopup(count > 1 ? clusterPopupHtml(group) : popupHtml(first.dest, first.addr), { maxWidth: 300 });
       marker.addTo(S.layer);
-      S.markerByMarking[markKey(dest.marking)] = marker;
+      items.forEach(function (item) {
+        S.markerByMarking[markKey(item.dest.marking)] = marker;
+      });
     });
   }
 
@@ -5434,12 +5521,10 @@
       if (a) picks.push(a);
     });
     if (!picks.length) { toast('Tandai dulu MARKING sebagai Siap atau Urgent.'); return; }
-    var pts = [];
-    var anchor = anchorPoint();
-    if (anchor) pts.push(anchor.lat + ',' + anchor.lng);
-    picks.slice(0, 9).forEach(function (a) { pts.push(a.lat + ',' + a.lng); });
-    var url = 'https://www.google.com/maps/dir/' + pts.join('/') + '?travelmode=driving';
-    window.open(url, '_blank', 'noopener');
+    openRencana();
+    setTimeout(function () {
+      if (S.modal === 'rencana') rencanaHitung();
+    }, 120);
   }
 
   function bind() {
@@ -6403,9 +6488,8 @@
     var maxPass = Number(config.maksPerbaikanUrutan);
     if (!isFinite(maxPass) || maxPass < 1) maxPass = 12;
     var diperbaiki = false;
-    if (bestNilai.lateCount > 0 && bestUrut.length > 1) {
+    if (bestUrut.length > 1) {
       for (var pass = 0; pass < maxPass; pass++) {
-        if (bestNilai.lateCount === 0) break;
         var dapat = false;
         var n = bestUrut.length;
         var i, j;
