@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261221-186-AI_ALL_APP_FIELDS';
+  window.CARGO_BUILD_VERSION = 'F79-20261221-187-AI_ARMADA_STANDBY';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1741,8 +1741,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v179 · API belum dicek</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v179?</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v187 · API belum dicek</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v187?</span>
 
     </div>
 
@@ -13002,6 +13002,8 @@
   }
 
   function loadData(onDone) {
+
+    updateCargoBuildBadge('');
 
     if (MAP_IS_DIRTY) {
 
