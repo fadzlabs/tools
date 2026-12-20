@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261220_152_REVISION_CHECK -->
+<!-- CARGO_BUILD_F79_20261220_154_SYNC_TIMEOUT -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-152-REVISION_CHECK';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-154-SYNC_TIMEOUT';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
@@ -1343,7 +1343,7 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build" id="buildVersion" title="Versi HTML">F79-20261220-152-REVISION_CHECK</span>
+      <span class="brand-build" id="buildVersion" title="Versi HTML">F79-20261220-154-SYNC_TIMEOUT</span>
 
     </div>
 
@@ -11883,7 +11883,7 @@
       if (typeof google === 'undefined' || !google.script || !google.script.run || typeof google.script.run.getInitialData !== 'function') {
         throw new Error('Runtime Google Apps Script tidak tersedia. Buka dari URL deployment /exec.');
       }
-      timer = setTimeout(() => fail(new Error('Server tidak merespons dalam 20 detik. Periksa koneksi/otorisasi deployment, lalu tekan Sinkron.')), 20000);
+      timer = setTimeout(() => fail(new Error('Server tidak merespons dalam 45 detik. Periksa koneksi/otorisasi deployment, lalu tekan Sinkron.')), 45000);
       google.script.run
 
       .withSuccessHandler(res => {
