@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261220_169_DASHBOARD_FIX -->
+<!-- CARGO_BUILD_F79_20261220_170_DASHBOARD_ALIAS -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-169-DASHBOARD_FIX';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-170-DASHBOARD_ALIAS';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   function postOnce(url, fn, args) {
@@ -1383,8 +1383,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-169-DASHBOARD_FIX</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v169</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-170-DASHBOARD_ALIAS</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v170</span>
 
     </div>
 
@@ -16130,7 +16130,7 @@
 
           <div style="display:flex; justify-content:space-between;">
 
-            <b>${escapeHtml(f.sin)}</b>
+            <b>${escapeHtml(lclLabel(resolveFollowUpSinKey(f)))}</b>
 
             <span class="badge badge-lebih">${escapeHtml(f.status)}</span>
 
@@ -23492,8 +23492,24 @@ const KAS_PER_PAGE = 20;
     return (aggs && aggs.lostInQtyBySin && Number(aggs.lostInQtyBySin[key])) || 0;
   }
 
+  function resolveFollowUpSinKey(f) {
+    const raw = lclKey((f && f.sin) || '');
+    if (!raw) return '';
+    let exact = false;
+    const candidates = {};
+    (APP_DATA.master || []).forEach(m => {
+      const key = lclKey(m.sinNum == null ? '' : m.sinNum);
+      if (key === raw) exact = true;
+      const match = key.match(/^([A-Z]+)-(\d+)$/);
+      if (/^\d+$/.test(raw) && match && match[2] === raw) candidates[key] = true;
+    });
+    if (exact) return raw;
+    const keys = Object.keys(candidates);
+    return keys.length === 1 ? keys[0] : raw;
+  }
+
   function followUpCoveredByClaim(f) {
-    const key = lclKey((f && f.sin) || '');
+    const key = resolveFollowUpSinKey(f);
     if (!key) return false;
     try {
       const ix = ensureCargoIndex();
@@ -25847,7 +25863,7 @@ const KAS_PER_PAGE = 20;
     function countFollowupSins(ctx) {
       var set = {};
       ((APP_DATA.summary && APP_DATA.summary.followUps) || []).forEach(function (f) {
-        if (followOk(ctx, f) && !followUpCoveredByClaim(f)) set[normSin(f.sin)] = true;
+        if (followOk(ctx, f) && !followUpCoveredByClaim(f)) set[resolveFollowUpSinKey(f)] = true;
       });
       getNoMarkSinSummaries(ctx).forEach(function (x) { set[x.sinNum] = true; });
       getLostSinSummaries(ctx).forEach(function (x) { set[x.sinNum] = true; });
@@ -25888,7 +25904,7 @@ const KAS_PER_PAGE = 20;
     }
 
     function followOk(ctx, f) {
-      var s = normSin(f.sin);
+      var s = resolveFollowUpSinKey(f);
       if (ctx.sins.length && ctx.sins.indexOf(s) === -1) return false;
       if (ctx.client && !ctx.clientSins[s]) return false;
       return true;
@@ -26111,7 +26127,7 @@ const KAS_PER_PAGE = 20;
           return `
           <div class="tally-item" style="margin-bottom:7px;">
             <div style="display:flex; justify-content:space-between;">
-              <b>${escapeHtml(f.sin)}</b>
+              <b>${escapeHtml(lclLabel(resolveFollowUpSinKey(f)))}</b>
               <span class="badge badge-lebih">${escapeHtml(f.status)}</span>
             </div>
             <div style="font-size:12px; color:var(--muted); margin-top:3px;">${escapeHtml(String(f.actionPlan || '').replace(/\n/g, ' \u2022 '))}</div>
