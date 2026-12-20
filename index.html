@@ -9,9 +9,16 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261220-177-UI_DASHBOARD_DENAH';
+  window.CARGO_BUILD_VERSION = 'F79-20261220-178-RELIABILITY';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
+  var READ_RETRYABLE_FUNCTIONS = {
+    getInitialData: true,
+    getUsersCheck: true,
+    getAuditLog: true,
+    peta_getTujuan: true,
+    peta_getPlan: true
+  };
   function postOnce(url, fn, args) {
     var failPrefix = 'SYNC_FAILED: ';
     return fetch(url, {
@@ -33,8 +40,14 @@
   }
   function post(fn, args) {
     var i = 0;
+    var readRetries = 0;
     function attempt() {
       if (i >= ENDPOINTS.length) {
+        if (READ_RETRYABLE_FUNCTIONS[fn] && readRetries < 2) {
+          readRetries += 1;
+          i = 0;
+          return new Promise(function (resolve) { setTimeout(resolve, 400 * readRetries); }).then(attempt);
+        }
         return Promise.reject(new Error('SYNC_FAILED: Tidak bisa menghubungi server. Periksa deployment Apps Script (akses Anyone) dan koneksi.'));
       }
       var url = ENDPOINTS[i];
@@ -1715,8 +1728,8 @@
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi HTML">F79-20261220-177-UI_DASHBOARD_DENAH</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi HTML">v177</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v178 · API belum dicek</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v178?</span>
 
     </div>
 
@@ -11514,6 +11527,8 @@
     AI_STATUS = APP_DATA.aiStatus || {};
     updateAiHeaderBadge();
 
+    restorePodPending();
+
     loadData();
 
     syncOutSessionBadge();
@@ -12956,6 +12971,27 @@
 
   }
 
+  function updateCargoBuildBadge(serverVersion) {
+    const uiVersion = String(window.CARGO_BUILD_VERSION || 'unknown');
+    const uiParts = uiVersion.split('-');
+    const server = String(serverVersion || '');
+    const serverParts = server.split('-');
+    const uiLabel = uiParts.length > 2 ? 'v' + uiParts[2] : uiVersion;
+    const serverLabel = serverParts.length > 2 ? 'API v' + serverParts[2] : 'API belum dicek';
+    const matches = Boolean(server && server === uiVersion);
+    const full = document.getElementById('buildVersion');
+    const mobile = document.getElementById('buildVersionMobile');
+    const detail = 'UI ' + uiVersion + ' · ' + (server ? 'backend ' + server : 'backend belum terverifikasi');
+    if (full) {
+      full.textContent = uiLabel + ' · ' + (matches ? 'API cocok' : serverLabel);
+      full.title = detail;
+    }
+    if (mobile) {
+      mobile.textContent = matches ? uiLabel : uiLabel + '!';
+      mobile.title = detail;
+    }
+  }
+
   function loadData(onDone) {
 
     if (MAP_IS_DIRTY) {
@@ -13009,7 +13045,10 @@
 
         }
 
+        updateCargoBuildBadge(res.backendBuildVersion);
+
         const changed = applyInitialData(res);
+        reconcilePodPendingAfterLoad();
 
         if (statusBar) statusBar.textContent = changed
           ? 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-')
@@ -21072,6 +21111,71 @@
 
   let POD_PHOTO_UPLOADING = {};
 
+  const POD_PENDING_STORAGE_PREFIX = 'CARGO_POD_PENDING_V1_';
+  let POD_PENDING_UID = '';
+
+  function podPendingStorageKey(uid) {
+    let userId = String(uid || '').trim();
+    if (!userId) {
+      try {
+        const session = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null');
+        userId = String(session && session.uid || '').trim();
+      } catch (e) {}
+    }
+    return userId ? POD_PENDING_STORAGE_PREFIX + userId : '';
+  }
+
+  function persistPodPending() {
+    const key = podPendingStorageKey(POD_PENDING_UID);
+    if (!key) return;
+    const combined = Object.assign({}, POD_PENDING, POD_FLYING);
+    try {
+      if (Object.keys(combined).length) localStorage.setItem(key, JSON.stringify(combined));
+      else localStorage.removeItem(key);
+    } catch (e) {
+      showToast('Antrean POD belum bisa disimpan di perangkat ini.');
+    }
+  }
+
+  function restorePodPending(uid) {
+    const key = podPendingStorageKey(uid);
+    const userId = key ? key.slice(POD_PENDING_STORAGE_PREFIX.length) : '';
+    if (!key || !userId) return;
+    if (POD_FLUSH_TIMER) { clearTimeout(POD_FLUSH_TIMER); POD_FLUSH_TIMER = null; }
+    if (POD_RETRY_TIMER) { clearTimeout(POD_RETRY_TIMER); POD_RETRY_TIMER = null; }
+    if (POD_REQ_TIMER) { clearTimeout(POD_REQ_TIMER); POD_REQ_TIMER = null; }
+    POD_REQ_SEQ += 1;
+    POD_PENDING_UID = userId;
+    POD_PENDING = {};
+    POD_FLYING = {};
+    POD_SENDING = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || '{}');
+      Object.keys(saved || {}).forEach(rowNumber => {
+        const row = Number(rowNumber);
+        if (Number.isInteger(row) && row >= 2 && typeof saved[rowNumber] === 'boolean') POD_PENDING[String(row)] = saved[rowNumber];
+      });
+    } catch (e) {}
+  }
+
+  function reconcilePodPendingAfterLoad() {
+    let changed = false;
+    Object.keys(POD_PENDING).forEach(rowNumber => {
+      const activity = findActivityByRow(Number(rowNumber));
+      if (activity && Boolean(activity.returnProof) === Boolean(POD_PENDING[rowNumber])) {
+        delete POD_PENDING[rowNumber];
+        changed = true;
+      }
+    });
+    if (changed) persistPodPending();
+    if (Object.keys(POD_PENDING).length && (!navigator || navigator.onLine !== false)) schedulePodFlush();
+  }
+
+  window.__cargoRestorePodQueue = restorePodPending;
+  window.addEventListener('online', function () {
+    if (Object.keys(POD_PENDING).length) schedulePodFlush();
+  });
+
 
 
   let POD_FILTER = { mode: 'ALL', showAll: false };
@@ -21370,6 +21474,8 @@
 
     }
 
+    persistPodPending();
+
     updateMuatPodBtn();
 
     renderPodTable();
@@ -21408,6 +21514,8 @@
     if (!keys.length) return;
 
     keys.forEach(k => { POD_FLYING[k] = POD_PENDING[k]; delete POD_PENDING[k]; });
+
+    persistPodPending();
 
     POD_ATTEMPT = 0;
 
