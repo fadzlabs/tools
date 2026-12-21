@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261221_192_PETA_KLOP_TRIP_EDIT -->
+<!-- CARGO_BUILD_F79_20261221_194_PETA_KLOP_TRIP_EDIT -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261221-192-PETA_KLOP_TRIP_EDIT';
+  window.CARGO_BUILD_VERSION = 'F79-20261221-194-PETA_KLOP_TRIP_EDIT';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -3029,12 +3029,12 @@
     display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 8px;
   }
   #peta-root .peta-rencana-ctrl label {
-    display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; color: #374151;
+    display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--text);
   }
   #peta-root .peta-rencana-ctrl input,
   #peta-root .peta-rencana-ctrl select {
     min-height: 32px; height: 32px; font-size: 12px; padding: 4px 8px; border-radius: 8px;
-    border: 1px solid var(--line, #e5e7eb); background: #fff; color: var(--text, #111827);
+    border: 1px solid var(--line); background: var(--surface); color: var(--text);
   }
   #peta-root #peta-rencana-bongkar,
   #peta-root #peta-rencana-maxstop { width: 92px; }
@@ -3044,9 +3044,9 @@
   }
   #peta-root .peta-rencana-map-wrap {
     height: 300px; min-height: 220px; flex: 0 0 auto; border-radius: 12px; overflow: hidden;
-    background: #e5e7eb; position: relative; z-index: 0;
+    background: var(--surface-2); position: relative; z-index: 0;
   }
-  #peta-root #peta-rencana-map { width: 100%; height: 100%; background: #e5e7eb; z-index: 1; }
+  #peta-root #peta-rencana-map { width: 100%; height: 100%; background: var(--surface-2); z-index: 1; }
   #peta-root .peta-stop-wrap { background: transparent; border: none; }
   #peta-root .peta-num-pin {
     display: flex; align-items: center; justify-content: center; width: 22px; height: 22px;
@@ -3057,7 +3057,7 @@
     display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
     width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 800;
   }
-  #peta-root .peta-rencana-counts { font-size: 11.5px; color: #374151; }
+  #peta-root .peta-rencana-counts { font-size: 11.5px; color: var(--text); }
   #peta-root .peta-rencana-sum {
     font-size: 12px; color: #111827; background: var(--surface-2, #f9fafb);
     border: 1px solid var(--line, #e5e7eb); border-radius: 10px; padding: 7px 9px;
@@ -3261,6 +3261,49 @@
       touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
     }
+    #peta-root .peta-rencana-stickybar {
+      position: sticky; bottom: 0; z-index: 8; display: flex; gap: 8px;
+      padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+      background: var(--surface, var(--card, #fff));
+    }
+    #peta-root .peta-rencana-stickybar .peta-btn { flex: 1 1 0; min-height: 44px; }
+    #peta-root .peta-stop-ctl { display: none; }
+    #peta-root .peta-stop-meta, #peta-root .peta-stop-alasan { display: none; }
+    #peta-root .peta-stop-qty { font-weight: 800; color: var(--text); white-space: nowrap; }
+    #peta-root .peta-stop-action, #peta-root .peta-add-trip { min-height: 44px; }
+    #peta-root .peta-stop-top { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    #peta-root .peta-stop-top b { min-width: 0; overflow-wrap: anywhere; }
+    #peta-root .peta-stop-eta { margin-left: auto; }
+    #peta-root .peta-sheet {
+      position: fixed; inset: 0; z-index: 9999; display: flex; align-items: flex-end;
+      background: rgba(0,0,0,.45); padding: 0;
+    }
+    #peta-root .peta-sheet[hidden] { display: none; }
+    #peta-root .peta-sheet-card {
+      width: 100%; max-height: 85vh; overflow: auto; padding: 16px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+      border-radius: 16px 16px 0 0; background: var(--surface, var(--card, #fff)); color: var(--text);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #peta-root .peta-sheet-card input, #peta-root .peta-sheet-card select { min-height: 44px; font-size: 16px; width: 100%; }
+    #peta-root .peta-sheet-card .peta-btn { min-height: 48px; }
+    #peta-root .peta-stop-meta { overflow-wrap: anywhere; }
+    #peta-root .peta-popup { min-width: 0; max-width: calc(100vw - 52px); }
+    #peta-root .peta-popup-actions .peta-btn { min-height: 44px; }
+    #peta-root .peta-rencana-ctrl input, #peta-root .peta-rencana-ctrl select,
+    #peta-root .peta-filters input, #peta-root .peta-filters select { font-size: 16px; min-height: 44px; }
+    #peta-root .peta-rencana-trip-tabs { background: var(--surface, var(--card, #fff)); }
+    #peta-root .peta-rencana-trip-tab { background: var(--surface-2); color: var(--text); border-color: var(--line); min-height: 44px; }
+    #peta-root .peta-rencana-trip-tab.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary, #fff); }
+    #peta-root .peta-more-toggle { min-width: 44px; min-height: 44px; }
+    #peta-root .peta-head-actions.menu-collapsed > .peta-secondary { display: none; }
+    #peta-root .peta-head-actions.menu-open { flex-wrap: wrap; overflow: visible; }
+    #peta-root .peta-head-actions.menu-open > .peta-secondary { display: inline-flex; }
+    #peta-root { max-width: 100%; overflow-x: clip; }
+    #peta-root .peta-modal-rencana { max-height: 94dvh; }
+    #peta-root .peta-accordion { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }
+    #peta-root .peta-accordion > summary { min-height: 44px; padding: 11px; cursor: pointer; font-size: 12px; font-weight: 800; }
+    #peta-root .peta-accordion > .peta-rencana-sec { padding: 0 9px 9px; }
+    #peta-root .peta-rencana-sec-title { display: none; }
   }
 </style>
 <div id="peta-root">
@@ -3531,7 +3574,7 @@
   var VIEW_KEY = 'CARGO_PETA_VIEW_V1';
   var CACHE_TTL_MS = 60000;
   var STATUS_COLORS = { ready: '#16a34a', urgent: '#dc2626', belumklop: '#9ca3af' };
-  var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', belumklop: 'Belum klop' };
+  var STATUS_TEXT = { ready: '\u2713 Siap (klop)', urgent: '\u26a0 Urgent (klop + penanda)', belumklop: 'Belum klop' };
   var STATUS_ORDER = ['ready', 'urgent', 'belumklop'];
   var ORIGIN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8"/><path d="M7 16.5h10"/></svg>';
   var RENCANA_CONFIG = {
@@ -4571,14 +4614,14 @@
   function nextStatus(status) {
     if (status === 'ready') return 'urgent';
     if (status === 'urgent') return 'none';
-    if (status === 'belumklop') return 'ready';
+    if (status === 'belumklop') return 'belumklop';
     return 'ready';
   }
 
   function statusLabel(status) {
-    if (status === 'ready') return '\u2713 Siap';
-    if (status === 'urgent') return '\u26a0 Urgent';
-    if (status === 'belumklop') return 'Belum klop';
+    if (status === 'ready') return STATUS_TEXT.ready;
+    if (status === 'urgent') return STATUS_TEXT.urgent;
+    if (status === 'belumklop') return STATUS_TEXT.belumklop;
     return 'Tandai';
   }
 
@@ -4844,7 +4887,7 @@
 
       var chk = document.createElement('input');
       chk.type = 'checkbox';
-      chk.checked = st === 'ready' || st === 'urgent';
+      chk.checked = st === 'urgent';
       chk.style.accentColor = statusColor(st);
       chk.disabled = !!S.checkBusy[key] || st === 'belumklop';
       chk.title = st === 'belumklop' ? 'Belum klop, tidak bisa ditandai' : 'Klik: 1× Siap, 2× Urgent, 3× batal';
@@ -4960,6 +5003,9 @@
 
   function setDispatch(dest, status) {
     if (!dest) return;
+    if ((status === 'ready' || status === 'urgent') && destStatus(dest) === 'belumklop') {
+      toast('Belum klop, tidak bisa ditandai.'); return;
+    }
     var key = markKey(dest.marking);
     if (S.checkBusy[key]) return;
     S.checkBusy[key] = true;
@@ -6230,7 +6276,7 @@
     if (!n) { toast('Belum ada marking Siap Kirim (klop). Selesaikan Bongkar hingga inQty = manifestQty dan balanceQty > 0, lalu coba lagi.'); return; }
     openRencana();
     setTimeout(function () {
-      if (S.modal === 'rencana') rencanaHitung();
+      if (S.modal === 'rencana') rencanaHitungDenganKonfirmasi();
     }, 120);
   }
 
@@ -6341,6 +6387,29 @@
     el.headActions = $('peta-head-actions');
     el.petaMoreToggle = $('peta-more-toggle');
     el.rencanaMapToggle = $('peta-rencana-map-toggle');
+
+    if (el.petaRoot && typeof MutationObserver !== 'undefined') {
+      var aiFab = document.querySelector('.ai-fab-btn');
+      if (aiFab && !aiFab.__petaVisibilityObserver) {
+        var originalFabDisplay = aiFab.style.display;
+        var syncPetaFab = function () {
+          var petaVisible = !!(el.petaRoot.getClientRects && el.petaRoot.getClientRects().length);
+          aiFab.style.display = petaVisible ? 'none' : originalFabDisplay;
+        };
+        aiFab.__petaVisibilityObserver = new MutationObserver(syncPetaFab);
+        aiFab.__petaVisibilityObserver.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        syncPetaFab();
+      }
+    }
+
+    if (el.headActions && el.petaMoreToggle && window.matchMedia && window.matchMedia('(max-width:860px)').matches) {
+      el.headActions.classList.add('menu-collapsed');
+      el.petaMoreToggle.addEventListener('click', function () {
+        var open = el.headActions.classList.toggle('menu-open');
+        el.headActions.classList.toggle('menu-collapsed', !open);
+        el.petaMoreToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+    }
 
     if (el.refresh) el.refresh.addEventListener('click', function () { refresh(); });
     if (el.syncDb) el.syncDb.addEventListener('click', function () { syncDatabase(true); });
@@ -6932,7 +7001,7 @@
       // F79-192: 'urgent' hanya untuk marking klop + dispatch urgent. Marking klop selalu
       // 'siap' (dispatch 'ready' hanya penanda konfirmasi alamat, bukan syarat rute).
       // Marking belum klop selalu 'opsional' dan dispatch-nya diabaikan.
-      var isUrgent = !!(disp && disp.status === 'urgent');
+      var isUrgent = a.readyQty > 0 && !!(disp && disp.status === 'urgent');
       var status;
       if (a.readyQty > 0) status = isUrgent ? 'urgent' : 'siap';
       else status = 'opsional';
@@ -8065,7 +8134,7 @@
           { marking: 'OPS-1', operationalTime: '16:00-', defaultAddress: { lat: -6.2, lng: 106.8, address: 'C' } },
           { marking: 'SIAP-1', operationalTime: '', defaultAddress: { lat: -6.21, lng: 106.81, address: 'B' } }
         ],
-        dispatches: {},
+        dispatches: { 'OPS-1': { status: 'urgent' } },
         notes: {},
         dimensiMap: {},
         includeOptional: true,
@@ -8073,8 +8142,19 @@
       });
       var opsMasuk = kandidatOps.rute.filter(function (c) { return c.key === 'OPS1'; })[0];
       var siapOverride = kandidatOps.rute.filter(function (c) { return c.key === 'SIAP1'; })[0];
-      cek(!!opsMasuk && opsMasuk.status === 'opsional' && opsMasuk.jamOperasional.buka === 960 && opsMasuk.jamOperasional.tutup === null, 'kandidat: opsional yang dipilih ikut rute, jam 16:00- jadi buka 16:00');
+      cek(!opsMasuk && kandidatOps.opsional.some(function (c) { return c.key === 'OPS1'; }), 'kandidat: marking belum klop selalu opsional walau includeOptional aktif');
+      cek(kandidatOps.opsional.filter(function (c) { return c.key === 'OPS1'; })[0].status === 'opsional', 'kandidat: dispatch urgent diabaikan untuk marking belum klop');
       cek(!!siapOverride && siapOverride.butuhTertutup === true, 'kandidat: override butuh tertutup per rencana berlaku');
+
+      var stopAwal = { qty: 10, cbm: 2, kg: 100 };
+      var buangQty = 4, buangRatio = buangQty / stopAwal.qty;
+      var poolUji = { qty: buangQty, cbm: stopAwal.cbm * buangRatio, kg: stopAwal.kg * buangRatio };
+      var stopSisa = { qty: stopAwal.qty - buangQty, cbm: stopAwal.cbm * (1 - buangRatio), kg: stopAwal.kg * (1 - buangRatio) };
+      cek(poolUji.qty === 4 && stopSisa.qty === 6 && dekatAngka(poolUji.cbm + stopSisa.cbm, 2) && dekatAngka(poolUji.kg + stopSisa.kg, 100), 'edit trip: buang parsial kembali ke pool dengan CBM/kg proporsional');
+      var tambahQty = 2, tambahRatio = tambahQty / 10;
+      poolUji.qty -= tambahQty; poolUji.cbm -= 2 * tambahRatio; poolUji.kg -= 100 * tambahRatio;
+      stopSisa.qty += tambahQty; stopSisa.cbm += 2 * tambahRatio; stopSisa.kg += 100 * tambahRatio;
+      cek(poolUji.qty === 2 && stopSisa.qty === 8 && poolUji.qty + stopSisa.qty === 10, 'edit trip: tambah parsial mengurangi pool dan tidak melewati balanceQty');
 
       var closedStop = [{ marking: 'C', key: 'C', cbm: 2, kg: 100, qty: 1, butuhTertutup: true, kendaraanKhusus: '' }];
       var armClosed = rencanaPilihArmada(closedStop, armada, {}, cfg);
@@ -8146,17 +8226,17 @@
       var hasil = rencanaSusunRute(ruteInput, { jamBerangkat: '07:00' });
       var semuaStop = [];
       hasil.trips.forEach(function (t) { t.stops.forEach(function (s) { semuaStop.push(s); }); });
-      cek(hasil.trips.length === 2, 'rute: dua trip jauh terbentuk (dapat ' + hasil.trips.length + ')');
+      cek(hasil.trips.length === 3, 'rute: dua trip jauh dan satu trip dekat tertutup terbentuk');
       var tripN = hasil.trips.filter(function (t) { return t.stops.some(function (s) { return s.key === 'UFARN'; }); })[0];
       cek(!!tripN && tripN.armada.nama === 'L300', 'rute: trip utara tertutup memakai L300');
       cek(!!tripN && tripN.stops.length === 3 && tripN.stops.some(function (s) { return s.key === 'SFARN'; }) && tripN.stops.some(function (s) { return s.key === 'NNORTH'; }), 'rute: koridor searah menarik kandidat searah + dekat searah');
       var tripE = hasil.trips.filter(function (t) { return t.stops.some(function (s) { return s.key === 'SFARE'; }); })[0];
       cek(!!tripE && tripE.armada.nama === 'Engkel' && tripE.armada.tertutup === true, 'rute: trip timur tertutup tidak memakai Rangga (L300 terpakai) -> Engkel');
-      cek(hasil.pool.some(function (c) { return c.key === 'NSOUTH'; }), 'rute: kandidat dekat tidak searah masuk pool fleksibel');
+      cek(hasil.trips.some(function (t) { return t.tipe === 'dekat' && t.stops.some(function (s) { return s.key === 'NSOUTH'; }); }), 'rute: kandidat dekat tertutup yang tidak searah mendapat trip valid');
       cek(hasil.trips.every(function (t) { return rencanaValidasiArmadaTrip(t.armada, t.stops, cfg).valid; }), 'rute: tanpa pelanggaran aturan keras armada/kapasitas');
       cek(hasil.trips.every(function (t) { return t.stops.filter(function (s) { return s.status === 'urgent'; }).length <= 1 || true; }), 'rute: urgent selalu terangkut');
       cek(semuaStop.some(function (s) { return s.key === 'UFARN'; }), 'rute: urgent jauh terangkut');
-      cek(!!tripN && tripN.bisaMuatLagi === true && dekatAngka(tripN.sisaCbm, 2.0, 1e-6), 'rute: sisa kapasitas trip dihitung (2 CBM)');
+      cek(!!tripN && tripN.bisaMuatLagi === true && dekatAngka(tripN.sisaCbm, 1.5, 1e-6), 'rute: sisa kapasitas aman trip dihitung (1,5 CBM)');
       cek(hasil.peringatan.every(function (w) { return w.jenis !== 'konflik_armada' && w.jenis !== 'konflik_tertutup'; }), 'rute: tidak ada konflik armada/tertutup pada hasil otomatis');
 
       var ruteKonflik = rencanaSusunRute({
@@ -8678,7 +8758,7 @@
       buckets[key].items.push(w);
     });
     if (!urutan.length) return '';
-    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Peringatan</div><div class="peta-warn-list">';
+    var html = '<details class="peta-accordion"><summary>Peringatan (' + list.length + ')</summary><div class="peta-rencana-sec"><div class="peta-warn-list">';
     urutan.forEach(function (k) {
       var b = buckets[k];
       html += '<div class="peta-warn-group peta-warn-' + b.g.cls + '"><b>' + esc(b.g.label) + ' (' + b.items.length + ')</b><ul>';
@@ -8688,7 +8768,7 @@
       if (b.items.length > 30) html += '<li>+' + (b.items.length - 30) + ' lainnya</li>';
       html += '</ul></div>';
     });
-    html += '</div></div>';
+    html += '</div></div></details>';
     return html;
   }
 
@@ -8696,33 +8776,31 @@
     var list = ((siap && siap.semua) || []).filter(function (c) { return c && c.status === 'opsional'; });
     if (!list.length) return '';
     var busy = !!S.rencana.busy;
-    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Belum klop — opsional (' + list.length + ')</div>';
-    html += '<div class="peta-rencana-hint">Abu-abu: ada stok tapi belum Klop/Siap Kirim. Tidak otomatis masuk rute — centang "Ikutkan" bila mau dimasukkan, lalu tekan "Hitung Ulang".</div><div class="peta-opt-list">';
+    var html = '<details class="peta-accordion"><summary>Belum klop (stok ada) (' + list.length + ')</summary><div class="peta-rencana-sec">';
+    html += '<div class="peta-rencana-hint">Marking ini tidak pernah masuk rute otomatis. Anda dapat menambahkannya secara manual dengan konfirmasi.</div><div class="peta-opt-list">';
     list.forEach(function (c) {
       var key = String(c.key || markKey(c.marking));
-      var ikut = !!(S.rencana.pilihOpsional && S.rencana.pilihOpsional[key]);
       html += '<div class="peta-opt-item">';
-      html += '<label class="peta-check"><input type="checkbox" data-peta-act="ikut" data-key="' + esc(key) + '"' + (ikut ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>Ikutkan</span></label>';
       html += '<div class="peta-opt-main"><b>' + esc(c.marking || '') + '</b><span class="peta-opt-meta">' + esc(String(Number(c.qty) || 0)) + ' koli • ' + esc(rencanaFormatRingkas(c.cbm, 2)) + ' CBM • ' + esc(rencanaFormatRingkas(c.kg, 0)) + ' kg' + ((c.tanpaDimensi === true || c.dimensiEstimasi === true) ? ' • ± estimasi' : '') + '</span></div>';
-      html += '<label class="peta-check" title="Wajib armada tertutup (tidak boleh Rangga)"><input type="checkbox" data-peta-act="closed" data-key="' + esc(key) + '"' + (c.butuhTertutup === true ? ' checked' : '') + (busy ? ' disabled' : '') + '><span>Tertutup</span></label>';
+      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="tambah-marking" data-key="' + esc(key) + '"' + (busy ? ' disabled' : '') + '>Tambah ke trip…</button>';
       html += '</div>';
     });
-    html += '</div></div>';
+    html += '</div></div></details>';
     return html;
   }
 
   function rencanaPerluHtml(list) {
     var arr = Array.isArray(list) ? list : [];
-    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Perlu dilengkapi (' + arr.length + ')</div>';
+    var html = '<details class="peta-accordion"><summary>Perlu dilengkapi (' + arr.length + ')</summary><div class="peta-rencana-sec">';
     if (!arr.length) {
-      html += '<div class="peta-rencana-hint">Semua marking sudah punya titik.</div></div>';
+      html += '<div class="peta-rencana-hint">Semua marking sudah punya titik.</div></div></details>';
       return html;
     }
     html += '<div class="peta-rencana-hint">Belum ada titik/alamat — tidak masuk rute. Lengkapi lewat kartu marking di daftar peta.</div><ul class="peta-need-list">';
     arr.forEach(function (c) {
       html += '<li><b>' + esc(c.marking || '') + '</b> ' + rencanaStatusBadgeHtml(c.status) + ' — ' + esc(c.alasan || 'Titik/alamat belum lengkap') + '</li>';
     });
-    html += '</ul></div>';
+    html += '</ul></div></details>';
     return html;
   }
 
@@ -8799,8 +8877,9 @@
       var etoCls = eto === 'telat' ? ' peta-stop-telat' : eto === 'tunggu' ? ' peta-stop-tunggu' : '';
       html += '<div class="peta-stop' + etoCls + '" data-key="' + esc(key) + '">';
       html += '<div class="peta-stop-top"><span class="peta-stop-num" style="background:' + color + '">' + esc(String(s.urutan || si + 1)) + '</span>';
-      html += '<b>' + esc(s.marking || '') + '</b>' + rencanaStatusBadgeHtml(s.status);
+      html += '<b>' + esc(s.marking || '') + '</b><span class="peta-stop-qty">' + esc(String(Number(s.qty) || 0)) + ' koli</span>' + rencanaStatusBadgeHtml(s.status);
       html += '<span class="peta-stop-eta">ETA <b>' + esc(s.eta || s.tiba || '-') + '</b> ' + rencanaEtaBadgeHtml(s) + '</span></div>';
+      html += '<button type="button" class="peta-btn peta-btn-sm peta-stop-action" data-peta-act="stop-aksi" data-trip="' + esc(tripId) + '" data-key="' + esc(key) + '"' + (busy ? ' disabled' : '') + '>⋯ Aksi</button>';
       var meta = esc(String(Number(s.qty) || 0)) + ' koli • ' + esc(rencanaFormatRingkas(s.cbm, 2)) + ' CBM • ' + esc(rencanaFormatRingkas(s.kg, 0)) + ' kg';
       if (s.tanpaDimensi === true || s.dimensiEstimasi === true) meta += ' • ± estimasi';
       if (s.selesai) meta += ' • selesai ' + esc(s.selesai);
@@ -8833,6 +8912,7 @@
       html += '</div></div>';
     });
     html += '</div>';
+    html += '<button type="button" class="peta-btn peta-btn-sm peta-add-trip" data-peta-act="tambah" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + '>+ Tambah marking</button>';
     html += '<div class="peta-trip-actions">';
     html += '<button type="button" class="peta-btn peta-btn-sm peta-btn-primary" data-peta-act="muat" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + ' title="Terapkan urutan trip ini ke antrean Muat">Terapkan ke Muat</button>';
     html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="rgoogle" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + ' title="Panggil Google rute hanya untuk trip ini (memakai kuota bila belum di cache)">' + (busy && String(S.rencana.busyTrip || '') === String(tripId) ? 'Memanggil Google...' : 'Segarkan rute Google') + '</button>';
@@ -8846,10 +8926,10 @@
     var pool = hasil.pool || [];
     var trips = hasil.trips || [];
     var busy = !!S.rencana.busy;
-    var html = '<div class="peta-rencana-sec"><div class="peta-rencana-sec-title">Pool Fleksibel (' + pool.length + ')</div>';
+    var html = '<details class="peta-accordion"><summary>Pool Fleksibel (' + pool.length + ')</summary><div class="peta-rencana-sec">';
     html += '<div class="peta-rencana-hint">Sisa dekat / belum terangkut — bebas mobil, bisa ditarik ke trip mana pun yang masih muat.</div>';
     if (!pool.length) {
-      html += '<div class="peta-empty">Pool kosong.</div></div>';
+      html += '<div class="peta-empty">Pool kosong.</div></div></details>';
       return html;
     }
     html += '<div class="peta-pool-list">';
@@ -8859,13 +8939,9 @@
       html += '<div class="peta-pool-top"><b>' + esc(c.marking || '') + '</b> ' + rencanaStatusBadgeHtml(c.status) + '</div>';
       html += '<div class="peta-stop-meta">' + esc(String(Number(c.qty) || 0)) + ' koli • ' + esc(rencanaFormatRingkas(c.cbm, 2)) + ' CBM • ' + esc(rencanaFormatRingkas(c.kg, 0)) + ' kg</div>';
       if (c.alasan) html += '<div class="peta-stop-meta">' + esc(c.alasan) + '</div>';
-      html += '<div class="peta-stop-ctl"><select data-peta-act="poolmove" data-key="' + esc(key) + '"' + (busy || !trips.length ? ' disabled' : '') + '><option value="">Pindah ke...</option>';
-      trips.forEach(function (t, i) {
-        html += '<option value="' + esc((t && t.id) || ('T' + (i + 1))) + '">Trip ' + (i + 1) + ' (' + esc((t && t.armada && t.armada.nama) || '-') + ')</option>';
-      });
-      html += '</select></div></div>';
+      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="tambah-pool" data-key="' + esc(key) + '"' + (busy || !trips.length ? ' disabled' : '') + '>Tambah ke trip…</button></div>';
     });
-    html += '</div></div>';
+    html += '</div></div></details>';
     return html;
   }
 
@@ -8888,6 +8964,11 @@
         else nSiap++;
       });
       html += '<div class="peta-rencana-counts">Kandidat: <b>' + (nSiap + nUrgent) + '</b> wajib (' + nSiap + ' siap, ' + nUrgent + ' urgent) • <b>' + nOpt + '</b> opsional belum klop • <b>' + ((siap.perluDilengkapi || []).length) + '</b> perlu dilengkapi</div>';
+      if (hasil) {
+        var unallocated = 0;
+        (siap.semua || []).forEach(function (c) { unallocated += rencanaSisaKandidat(c.marking); });
+        if (unallocated > 0) html += '<div class="peta-rencana-counts">Sisa belum teralokasi: <b>' + unallocated + ' koli</b></div>';
+      }
       if (!(siap.semua || []).length) html += '<div class="peta-msg peta-msg-info">Belum ada kandidat kiriman. Pastikan data stok/Klop (Siap Kirim) sudah dimuat.</div>';
     }
     if (hasil) {
@@ -9267,6 +9348,20 @@
     });
   }
 
+  function rencanaHitungDenganKonfirmasi() {
+    if (S.rencana.planDirty) {
+      showConfirmPopup({
+        title: 'Timpa edit manual?',
+        message: 'Hitung ulang akan mengganti susunan trip dan pool yang sudah diedit manual.',
+        confirmLabel: 'Hitung ulang',
+        danger: true,
+        onConfirm: function () { rencanaHitung(); }
+      });
+      return;
+    }
+    rencanaHitung();
+  }
+
   function rencanaGantiArmada(tripId, nama) {
     var hasil = S.rencana.hasil;
     if (!hasil || S.rencana.busy) return;
@@ -9375,11 +9470,10 @@
     }
     if (pos < 0) return;
     var stop = stops.splice(pos, 1)[0];
-    if (!hasil.pool) hasil.pool = [];
     var bersih = rencanaSalinObjek(stop);
     ['urutan', 'etaMenit', 'eta', 'tibaMenit', 'tiba', 'mulaiBongkarMenit', 'mulaiBongkar', 'selesaiMenit', 'selesai', 'bongkarMenit', 'statusEta', 'statusAlasan', 'tungguMenit', 'tungguSampaiMenit', 'tungguSampai', 'jarakDariSebelumMeter', 'durasiLegDetik'].forEach(function (f) { delete bersih[f]; });
     bersih.alasan = 'Dipindah manual ke pool fleksibel';
-    hasil.pool.push(bersih);
+    rencanaPoolGabung(hasil, bersih);
     if (!stops.length) {
       hasil.trips.splice(idx, 1);
     } else {
@@ -9388,6 +9482,151 @@
     S.rencana.planDirty = true;
     rencanaSegarkanRingkasan(hasil);
     rencanaRender();
+  }
+
+  function rencanaKeyMarking(marking) { return markKey(marking); }
+
+  function rencanaPoolGabung(hasil, piece) {
+    if (!hasil.pool) hasil.pool = [];
+    var k = rencanaKeyMarking(piece.marking);
+    var old = null;
+    (hasil.pool || []).some(function (p) {
+      if (rencanaKeyMarking(p.marking) === k) { old = p; return true; }
+      return false;
+    });
+    if (old) {
+      var oq = Number(old.qty) || 0, pq = Number(piece.qty) || 0;
+      old.cbm = (Number(old.cbm) || 0) + (Number(piece.cbm) || 0);
+      old.kg = (Number(old.kg) || 0) + (Number(piece.kg) || 0);
+      old.qty = oq + pq; old.key = k;
+    } else {
+      piece.key = k;
+      hasil.pool.push(piece);
+    }
+  }
+
+  function rencanaBuangDariTrip(tripId, key, qty) {
+    var hasil = S.rencana.hasil;
+    var trip = hasil && rencanaCariTrip(hasil, tripId);
+    if (!trip || S.rencana.busy) return;
+    var pos = -1;
+    (trip.stops || []).forEach(function (s, i) { if (String(s.key || markKey(s.marking)) === String(key)) pos = i; });
+    if (pos < 0) return;
+    var stop = trip.stops[pos], q = Number(stop.qty) || 0, n = Math.floor(Number(qty));
+    if (n < 1 || n > q) { toast('Qty buang harus 1 sampai ' + q + ' koli.'); return; }
+    var ratio = n / q, piece = rencanaSalinObjek(stop);
+    piece.qty = n; piece.cbm = (Number(stop.cbm) || 0) * ratio; piece.kg = (Number(stop.kg) || 0) * ratio;
+    rencanaPoolGabung(hasil, piece);
+    if (n === q) trip.stops.splice(pos, 1);
+    else { stop.qty = q - n; stop.cbm = (Number(stop.cbm) || 0) * (1 - ratio); stop.kg = (Number(stop.kg) || 0) * (1 - ratio); }
+    var ti = (hasil.trips || []).indexOf(trip);
+    if (!trip.stops.length) hasil.trips.splice(ti, 1);
+    else hasil.trips[ti] = rencanaEtaLokalTrip(trip, true);
+    S.rencana.planDirty = true; rencanaSegarkanRingkasan(hasil); rencanaRender();
+  }
+
+  function rencanaSisaKandidat(marking) {
+    var k = markKey(marking), qty = 0, si = rencanaSiapkanKandidat(rencanaInputSiap(), rencanaConfigSettings());
+    (si.semua || []).forEach(function (c) { if (c.key === k) qty = Number(c.qty) || 0; });
+    var allocated = 0, hasil = S.rencana.hasil || {};
+    (hasil.trips || []).forEach(function (t) { (t.stops || []).forEach(function (s) { if (markKey(s.marking) === k) allocated += Number(s.qty) || 0; }); });
+    (hasil.pool || []).forEach(function (s) { if (markKey(s.marking) === k) allocated += Number(s.qty) || 0; });
+    return Math.max(0, qty - allocated);
+  }
+
+  function rencanaQtyBisaTambah(marking) {
+    var n = rencanaSisaKandidat(marking), hasil = S.rencana.hasil || {};
+    (hasil.pool || []).forEach(function (p) { if (markKey(p.marking) === markKey(marking)) n += Number(p.qty) || 0; });
+    return n;
+  }
+
+  function rencanaTambahKeTrip(marking, tripId, qty, allowUnready) {
+    var hasil = S.rencana.hasil, trip = hasil && rencanaCariTrip(hasil, tripId);
+    if (!trip || S.rencana.busy) return;
+    var c = null, si = rencanaSiapkanKandidat(rencanaInputSiap(), rencanaConfigSettings());
+    (si.semua || []).some(function (x) { if (markKey(x.marking) === markKey(marking)) { c = x; return true; } });
+    if (!c) { toast('Marking tidak ditemukan pada data stok.'); return; }
+    if (c.status === 'opsional' && !allowUnready) { toast('Marking belum klop. Konfirmasi diperlukan.'); return; }
+    var poolQty = 0;
+    (hasil.pool || []).forEach(function (p) { if (markKey(p.marking) === markKey(marking)) poolQty += Number(p.qty) || 0; });
+    var avail = rencanaSisaKandidat(marking) + poolQty, n = Math.floor(Number(qty));
+    if (n < 1 || n > avail) { toast('Qty melebihi sisa belum teralokasi (' + avail + ' koli).'); return; }
+    var part = rencanaSalinObjek(c), ratio = n / Math.max(1, Number(c.qty) || 0);
+    part.qty = n; part.cbm = (Number(c.cbm) || 0) * ratio; part.kg = (Number(c.kg) || 0) * ratio;
+    var same = null; (trip.stops || []).some(function (s) { if (markKey(s.marking) === markKey(marking)) { same = s; return true; } });
+    var calon = rencanaSalinObjek(trip); calon.stops = (trip.stops || []).map(rencanaSalinObjek);
+    if (same) {
+      var target = calon.stops.filter(function (s) { return markKey(s.marking) === markKey(marking); })[0];
+      target.qty = (Number(target.qty) || 0) + n; target.cbm = (Number(target.cbm) || 0) + part.cbm; target.kg = (Number(target.kg) || 0) + part.kg;
+    } else {
+      if (calon.stops.length >= (Number(S.rencana.settings.maxStop) || 8)) { toast('Trip penuh: batas maks stop ' + S.rencana.settings.maxStop + '.'); return; }
+      calon.stops.push(part);
+    }
+    var v = rencanaValidasiArmadaTrip(calon.armada, calon.stops, rencanaConfigSettings());
+    if (!v.valid) { toast('Tidak bisa menambah: ' + (v.pelanggaran[0] ? v.pelanggaran[0].pesan : 'kapasitas/armada tidak memenuhi aturan') + '.'); return; }
+    calon = rencanaEtaLokalTrip(calon, true); hasil.trips[hasil.trips.indexOf(trip)] = calon;
+    var ambilPool = n;
+    for (var pi = (hasil.pool || []).length - 1; pi >= 0 && ambilPool > 0; pi--) {
+      var p = hasil.pool[pi]; if (markKey(p.marking) !== markKey(marking)) continue;
+      var take = Math.min(ambilPool, Number(p.qty) || 0), remain = (Number(p.qty) || 0) - take;
+      var keepRatio = remain / Math.max(1, Number(p.qty) || 0);
+      p.qty = remain; p.cbm = (Number(p.cbm) || 0) * keepRatio; p.kg = (Number(p.kg) || 0) * keepRatio;
+      ambilPool -= take; if (!remain) hasil.pool.splice(pi, 1);
+    }
+    S.rencana.planDirty = true; rencanaSegarkanRingkasan(hasil); rencanaRender();
+  }
+
+  function rencanaBukaSheet(kind, ctx) {
+    var host = el.petaSheet; if (!host) return;
+    S.sheet = { open: true, kind: kind, ctx: ctx || {} };
+    if (kind === 'stop-aksi') {
+      var trip = rencanaCariTrip(S.rencana.hasil, ctx.tripId), stop = null;
+      (trip && trip.stops || []).some(function (s) { if (String(s.key || markKey(s.marking)) === String(ctx.key)) { stop = s; return true; } });
+      if (!stop) return;
+      var otherTrips = ((S.rencana.hasil && S.rencana.hasil.trips) || []).filter(function (t) { return String(t.id) !== String(ctx.tripId); });
+      var tripOptions = otherTrips.map(function (t, i) { return '<option value="' + esc(t.id || ('T' + (i + 1))) + '">' + esc(t.id || ('Trip ' + (i + 1))) + '</option>'; }).join('');
+      host.innerHTML = '<div class="peta-sheet-card"><button class="peta-btn peta-sheet-close" data-sheet="close">Tutup</button><h3>' + esc(stop.marking) + ' • ' + esc(String(stop.qty)) + ' koli</h3><label>Qty aksi <input type="number" min="1" max="' + esc(String(stop.qty)) + '" value="' + esc(String(stop.qty)) + '" data-sheet="qty"></label><label>Trip tujuan<select data-sheet="target"><option value="">Pilih trip…</option>' + tripOptions + '</select></label><button class="peta-btn" data-sheet="move">Pindah semua ke trip</button><button class="peta-btn" data-sheet="split">Split N koli ke trip</button><button class="peta-btn peta-btn-primary" data-sheet="remove">Buang N koli</button><button class="peta-btn" data-sheet="all">Buang semua ke Pool</button><label><input type="checkbox" data-sheet="closed"' + (stop.butuhTertutup ? ' checked' : '') + '> Tertutup</label></div>';
+    } else {
+      var all = rencanaSiapkanKandidat(rencanaInputSiap(), rencanaConfigSettings());
+      var choices = (all.semua || []).filter(function (c) { return rencanaQtyBisaTambah(c.marking) > 0; });
+      var tripChoice = ctx.tripId ? '' : '<label>Trip tujuan<select data-sheet="trip">' + ((S.rencana.hasil && S.rencana.hasil.trips) || []).map(function (t, i) { return '<option value="' + esc(t.id || ('T' + (i + 1))) + '">Trip ' + (i + 1) + '</option>'; }).join('') + '</select></label>';
+      host.innerHTML = '<div class="peta-sheet-card"><button class="peta-btn peta-sheet-close" data-sheet="close">Tutup</button><h3>Tambah marking ke trip</h3>' + tripChoice + '<input type="search" placeholder="Cari marking" data-sheet="search"><select data-sheet="marking">' + choices.map(function (c) { return '<option value="' + esc(c.marking) + '" data-qty="' + rencanaQtyBisaTambah(c.marking) + '" data-status="' + esc(c.status) + '"' + (ctx.preKey && markKey(ctx.preKey) === c.key ? ' selected' : '') + '>' + esc(c.marking) + (c.status === 'opsional' ? ' — Belum klop' : '') + ' (' + rencanaQtyBisaTambah(c.marking) + ' koli tersisa)</option>'; }).join('') + '</select><label>Qty <input type="number" min="1" value="' + esc(String(choices.length ? rencanaQtyBisaTambah(choices[0].marking) : 1)) + '" data-sheet="qty"></label><button class="peta-btn peta-btn-primary" data-sheet="add" data-trip="' + esc(ctx.tripId || '') + '">Tambah ke trip</button></div>';
+    }
+    host.hidden = false;
+  }
+
+  function onSheetInput(e) {
+    var t = e.target, host = el.petaSheet; if (!t || !host) return;
+    if (t.getAttribute('data-sheet') === 'search') {
+      var q = String(t.value || '').toLowerCase(), sel = host.querySelector('[data-sheet="marking"]');
+      Array.prototype.forEach.call(sel.options, function (o) { o.hidden = o.text.toLowerCase().indexOf(q) < 0; });
+    }
+    if (t.getAttribute('data-sheet') === 'marking') {
+      var qty = host.querySelector('[data-sheet="qty"]'), opt = t.options[t.selectedIndex];
+      if (qty && opt) { qty.max = opt.getAttribute('data-qty') || '1'; qty.value = qty.max; }
+    }
+  }
+
+  function onSheetClick(e) {
+    var b = e.target.closest('[data-sheet]'); if (!b) return;
+    var kind = b.getAttribute('data-sheet'), ctx = S.sheet.ctx || {}, host = el.petaSheet;
+    if (kind === 'close') { host.hidden = true; return; }
+    var q = Number(host.querySelector('[data-sheet="qty"]') && host.querySelector('[data-sheet="qty"]').value);
+    if (S.sheet.kind === 'stop-aksi' && (kind === 'remove' || kind === 'all')) rencanaBuangDariTrip(ctx.tripId, ctx.key, kind === 'all' ? Number(host.querySelector('[data-sheet="qty"]').max) : q);
+    if (S.sheet.kind === 'stop-aksi' && kind === 'closed') rencanaSetTertutup(ctx.key, b.checked === true);
+    if (S.sheet.kind === 'stop-aksi' && (kind === 'move' || kind === 'split')) {
+      var target = host.querySelector('[data-sheet="target"]');
+      if (!target || !target.value) { toast('Pilih trip tujuan.'); return; }
+      if (kind === 'move') rencanaPindahKeTrip(ctx.tripId, ctx.key, target.value);
+      else rencanaSplitKeTrip(ctx.tripId, ctx.key, target.value, q);
+    }
+    if (S.sheet.kind === 'tambah-marking' && kind === 'add') {
+      var sel = host.querySelector('[data-sheet="marking"]'), opt = sel && sel.options[sel.selectedIndex];
+      if (opt && opt.getAttribute('data-status') === 'opsional' && !window.confirm('Marking ini belum klop. Tambahkan manual ke trip?')) return;
+      var tripSel = host.querySelector('[data-sheet="trip"]');
+      if (opt) rencanaTambahKeTrip(sel.value, b.getAttribute('data-trip') || ctx.tripId || (tripSel && tripSel.value), q, true);
+    }
+    host.hidden = true;
   }
 
   function rencanaPindahKeTrip(tripIdAsal, key, tripIdTujuan) {
@@ -9408,14 +9647,20 @@
       if (String(asal.stops[i].key || markKey(asal.stops[i].marking)) === String(key)) { pos = i; break; }
     }
     if (pos < 0) return;
-    var maxStop = Number(S.rencana.settings.maxStop) || 8;
-    if ((tujuan.stops || []).length >= maxStop) { toast('Trip tujuan sudah penuh (maks ' + maxStop + ' stop).'); rencanaRender(); return; }
     var stop = asal.stops[pos];
     if (S.rencana.overrideTertutup && Object.prototype.hasOwnProperty.call(S.rencana.overrideTertutup, String(key))) {
       stop.butuhTertutup = S.rencana.overrideTertutup[String(key)] === true;
     }
     var config = rencanaConfigSettings();
-    var calonStops = (tujuan.stops || []).concat([stop]);
+    var calonStops = (tujuan.stops || []).map(rencanaSalinObjek);
+    var sameTarget = calonStops.filter(function (s) { return markKey(s.marking) === markKey(stop.marking); })[0];
+    var maxStop = Number(S.rencana.settings.maxStop) || 8;
+    if (!sameTarget && calonStops.length >= maxStop) { toast('Trip tujuan sudah penuh (maks ' + maxStop + ' stop).'); rencanaRender(); return; }
+    if (sameTarget) {
+      sameTarget.qty = (Number(sameTarget.qty) || 0) + (Number(stop.qty) || 0);
+      sameTarget.cbm = (Number(sameTarget.cbm) || 0) + (Number(stop.cbm) || 0);
+      sameTarget.kg = (Number(sameTarget.kg) || 0) + (Number(stop.kg) || 0);
+    } else calonStops.push(rencanaSalinObjek(stop));
     var v = rencanaValidasiArmadaTrip(tujuan.armada, calonStops, config);
     if (!v.valid) {
       toast('Tidak bisa pindah ke Trip ' + (idxTujuan + 1) + ': ' + (v.pelanggaran[0] ? v.pelanggaran[0].pesan : 'tidak muat') + '.');
@@ -9486,8 +9731,9 @@
       rencanaPindahKeTrip(tripIdAsal, key, tripIdTujuan);
       return;
     }
+    var existingTarget = (tujuan.stops || []).filter(function (s) { return markKey(s.marking) === markKey(source.marking); })[0];
     var maxStop = Number(S.rencana.settings.maxStop) || 8;
-    if ((tujuan.stops || []).length >= maxStop) {
+    if (!existingTarget && (tujuan.stops || []).length >= maxStop) {
       toast('Trip tujuan sudah penuh (maks ' + maxStop + ' stop).');
       return;
     }
@@ -9507,7 +9753,13 @@
     source.qty = remainingQty;
     source.cbm = sourceCbm * (remainingQty / sourceQty);
     source.kg = sourceKg * (remainingQty / sourceQty);
-    var calonStops = (tujuan.stops || []).concat([targetStop]);
+    var calonStops = (tujuan.stops || []).map(rencanaSalinObjek);
+    if (existingTarget) {
+      var merged = calonStops.filter(function (s) { return markKey(s.marking) === markKey(source.marking); })[0];
+      merged.qty = (Number(merged.qty) || 0) + targetStop.qty;
+      merged.cbm = (Number(merged.cbm) || 0) + targetStop.cbm;
+      merged.kg = (Number(merged.kg) || 0) + targetStop.kg;
+    } else calonStops.push(targetStop);
     var config = rencanaConfigSettings();
     var v = rencanaValidasiArmadaTrip(tujuan.armada, calonStops, config);
     if (!v.valid) {
@@ -9542,14 +9794,20 @@
     });
     if (idx < 0) return;
     var trip = hasil.trips[idx];
-    var maxStop = Number(S.rencana.settings.maxStop) || 8;
-    if ((trip.stops || []).length >= maxStop) { toast('Trip tujuan sudah penuh (maks ' + maxStop + ' stop).'); rencanaRender(); return; }
     var stop = pool[pos];
     if (S.rencana.overrideTertutup && Object.prototype.hasOwnProperty.call(S.rencana.overrideTertutup, String(key))) {
       stop.butuhTertutup = S.rencana.overrideTertutup[String(key)] === true;
     }
     var config = rencanaConfigSettings();
-    var calonStops = (trip.stops || []).concat([stop]);
+    var calonStops = (trip.stops || []).map(rencanaSalinObjek);
+    var sameTarget = calonStops.filter(function (s) { return markKey(s.marking) === markKey(stop.marking); })[0];
+    var maxStop = Number(S.rencana.settings.maxStop) || 8;
+    if (!sameTarget && calonStops.length >= maxStop) { toast('Trip tujuan sudah penuh (maks ' + maxStop + ' stop).'); rencanaRender(); return; }
+    if (sameTarget) {
+      sameTarget.qty = (Number(sameTarget.qty) || 0) + (Number(stop.qty) || 0);
+      sameTarget.cbm = (Number(sameTarget.cbm) || 0) + (Number(stop.cbm) || 0);
+      sameTarget.kg = (Number(sameTarget.kg) || 0) + (Number(stop.kg) || 0);
+    } else calonStops.push(rencanaSalinObjek(stop));
     var v = rencanaValidasiArmadaTrip(trip.armada, calonStops, config);
     if (!v.valid) {
       toast('Tidak bisa pindah ke Trip ' + (idx + 1) + ': ' + (v.pelanggaran[0] ? v.pelanggaran[0].pesan : 'tidak muat') + '.');
@@ -9668,6 +9926,7 @@
       var queue = [];
       var steps = {};
       var skipped = [];
+      var assignedByStock = {};
       (trip.stops || []).forEach(function (stop) {
         var marking = String(stop.marking || '').trim();
         var target = Number(stop.qty) || 0;
@@ -9680,27 +9939,38 @@
         var remaining = target;
         candidates.forEach(function (d) {
           if (remaining <= 0) return;
-          var available = Number(d.balanceQty) || 0;
-          var qty = Math.min(available, remaining);
-          if (qty <= 0) return;
           var sinNum = normalizeSinNum(d.sinNum || d.sin || '');
           if (!sinNum) return;
+          var stockKey = sinNum + '||' + markKey(marking);
+          var rawStock = Number(d.balanceQty) || 0;
+          var usedStock = Number(assignedByStock[stockKey]) || 0;
+          var available = Math.max(0, rawStock - usedStock);
+          var qty = Math.min(available, remaining);
+          if (qty <= 0) return;
           var meta = findAutoMetaForMark(sinNum, marking);
           var key = sinNum + '||' + marking;
-          queue.push({
-            sinNum: sinNum,
-            sinCode: lclLabel(sinNum),
-            mark: marking,
-            qty: qty,
-            maxStock: available,
-            partai: meta.partai || d.partai || '',
-            tn: meta.tn || d.tn || '',
-            returnProof: false,
-            remark: 'Rute Trip ' + (tripIdx + 1) + (stop.eta ? ' • ETA ' + stop.eta : ''),
-            routeTrip: String(trip.id || ('T' + (tripIdx + 1))),
-            routeOrder: Number(stop.urutan) || (queue.length + 1)
-          });
-          steps[key] = [{ type: 'CUSTOM', val: qty }];
+          var existingQueue = queue.filter(function (q) { return normalizeSinNum(q.sinNum) === sinNum && markKey(q.mark) === markKey(marking); })[0];
+          if (existingQueue) {
+            existingQueue.qty += qty;
+            if (!steps[key]) steps[key] = [{ type: 'CUSTOM', val: 0 }];
+            steps[key][0].val += qty;
+          } else {
+            queue.push({
+              sinNum: sinNum,
+              sinCode: lclLabel(sinNum),
+              mark: marking,
+              qty: qty,
+              maxStock: rawStock,
+              partai: meta.partai || d.partai || '',
+              tn: meta.tn || d.tn || '',
+              returnProof: false,
+              remark: 'Rute Trip ' + (tripIdx + 1) + (stop.eta ? ' • ETA ' + stop.eta : ''),
+              routeTrip: String(trip.id || ('T' + (tripIdx + 1))),
+              routeOrder: Number(stop.urutan) || (queue.length + 1)
+            });
+            steps[key] = [{ type: 'CUSTOM', val: qty }];
+          }
+          assignedByStock[stockKey] = usedStock + qty;
           remaining -= qty;
         });
         if (remaining > 0) skipped.push(marking);
