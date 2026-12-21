@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261220_177_UI_DASHBOARD_DENAH -->
+<!-- CARGO_BUILD_F79_20261221_192_PETA_KLOP_TRIP_EDIT -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261221-191-POD_PHONE_ALIGNMENT';
+  window.CARGO_BUILD_VERSION = 'F79-20261221-192-PETA_KLOP_TRIP_EDIT';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -3268,19 +3268,20 @@
     <div class="peta-head">
       <div>
         <div class="peta-title">Peta Pengiriman</div>
-        <div class="peta-sub">Fokus marking Siap Kirim (Klop) • centang 1× Siap (konfirmasi alamat), 2× Urgent, 3× batal • warna titik: hijau Siap, merah Urgent, abu belum • klik legenda untuk filter status • titik hilang otomatis setelah kiriman selesai</div>
+        <div class="peta-sub">Fokus marking Siap Kirim (Klop) • centang 1× Siap (konfirmasi alamat), 2× Urgent, 3× batal • legenda: hijau Siap (klop), merah Urgent (klop + penanda), abu Belum klop • klik legenda untuk filter status • titik hilang otomatis setelah kiriman selesai</div>
       </div>
-      <div class="peta-head-actions">
+      <div class="peta-head-actions" id="peta-head-actions">
         <span class="peta-chip" id="peta-origin-chip" hidden></span>
         <span class="peta-chip" id="peta-geo-counter">Geocoding Google hari ini: -/900</span>
         <span class="peta-chip" id="peta-route-counter">Rute Google hari ini: -/900</span>
         <span class="peta-chip peta-chip-osm" id="peta-osm-badge" hidden>pakai OSM</span>
+        <button type="button" class="peta-btn peta-btn-sm peta-more-toggle" id="peta-more-toggle" title="Menu lain" aria-expanded="false">⋯</button>
         <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-open">Rencana Kirim</button>
-        <button type="button" class="peta-btn" id="peta-origin-set">Titik gudang</button>
-        <button type="button" class="peta-btn" id="peta-refresh">Segarkan</button>
-        <button type="button" class="peta-btn" id="peta-sync-db" title="Tulis catatan &amp; armada yang tersimpan di aplikasi ke Customer Database (kolom Vehicle &amp; Catatan).">Update Database</button>
-        <button type="button" class="peta-btn" id="peta-center">Pusatkan ke lokasi saya</button>
-        <button type="button" class="peta-btn" id="peta-fit">Tampilkan semua titik</button>
+        <button type="button" class="peta-btn peta-secondary" id="peta-origin-set">Titik gudang</button>
+        <button type="button" class="peta-btn peta-secondary" id="peta-refresh">Segarkan</button>
+        <button type="button" class="peta-btn peta-secondary" id="peta-sync-db" title="Tulis catatan &amp; armada yang tersimpan di aplikasi ke Customer Database (kolom Vehicle &amp; Catatan).">Update Database</button>
+        <button type="button" class="peta-btn peta-secondary" id="peta-center">Pusatkan ke lokasi saya</button>
+        <button type="button" class="peta-btn peta-secondary" id="peta-fit">Tampilkan semua titik</button>
       </div>
     </div>
     <div class="peta-filters">
@@ -3298,7 +3299,7 @@
         <option value="default">Urutan default</option>
         <option value="near">Terdekat dari titik awal</option>
       </select>
-      <button type="button" class="peta-btn peta-btn-primary" id="peta-route" title="Susun rute profesional dengan trip, kapasitas, ETA, dan Google Maps">Rute Profesional Siap/Urgent</button>
+      <button type="button" class="peta-btn peta-btn-primary" id="peta-route" title="Susun rute otomatis untuk marking Siap Kirim (klop) dengan trip, kapasitas, ETA, dan Google Maps">Rute Otomatis (Siap Kirim)</button>
     </div>
   </div>
 
@@ -3356,7 +3357,6 @@
           <label class="peta-check" id="peta-fill-wrap" hidden>
             <input type="checkbox" id="peta-fill-db"><span id="peta-fill-label">Isi juga ke Customer Database</span>
           </label>
-          <button type="button" class="peta-btn" id="peta-rencana-settings-toggle">Pengaturan</button>
         </div>
         <div class="peta-msg" id="peta-address-msg" hidden></div>
         <div id="peta-preview-wrap" hidden>
@@ -3500,15 +3500,21 @@
             <option value="searah">Searah berangkat</option>
           </select>
         </label>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-saranin">Hitung Ulang</button>
+        <button type="button" class="peta-btn" id="peta-rencana-settings-toggle" title="Tampilkan pengaturan lanjutan (bongkar, maks stop, mode urutan)">Pengaturan</button>
         <button type="button" class="peta-btn" id="peta-rencana-ringkas">Detail</button>
-        <button type="button" class="peta-btn" id="peta-rencana-simpan" title="Simpan rencana ke sheet Rencana_Kirim agar tim lain melihat rencana tanggal ini">Simpan Rencana</button>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-hitungulang" hidden title="Susun ulang rute untuk tanggal ini">Hitung ulang</button>
       </div>
       <div class="peta-msg" id="peta-rencana-msg" hidden></div>
       <div class="peta-rencana-body">
-        <div class="peta-rencana-map-wrap"><div id="peta-rencana-map"></div></div>
+        <div class="peta-rencana-map-wrap" id="peta-rencana-map-wrap">
+          <div id="peta-rencana-map"></div>
+          <button type="button" class="peta-btn peta-btn-sm peta-map-fold" id="peta-rencana-map-toggle" title="Lipat / buka peta rencana">⌄ Peta</button>
+        </div>
         <div id="peta-rencana-dynamic"></div>
+      </div>
+      <div class="peta-rencana-stickybar">
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-saranin" title="Susun ulang trip dari kandidat Siap Kirim (klop)">Hitung Ulang</button>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-simpan" title="Simpan rencana ke sheet Rencana_Kirim agar tim lain melihat rencana tanggal ini">Simpan Rencana</button>
+        <button type="button" class="peta-btn" id="peta-rencana-hitungulang" hidden title="Susun ulang rute untuk tanggal ini">Hitung ulang</button>
       </div>
     </div>
   </div>
@@ -3524,9 +3530,9 @@
   var CACHE_KEY = 'CARGO_PETA_CACHE_V1';
   var VIEW_KEY = 'CARGO_PETA_VIEW_V1';
   var CACHE_TTL_MS = 60000;
-  var STATUS_COLORS = { ready: '#16a34a', urgent: '#dc2626', none: '#9ca3af' };
-  var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', none: 'Belum ditandai' };
-  var STATUS_ORDER = ['ready', 'urgent', 'none'];
+  var STATUS_COLORS = { ready: '#16a34a', urgent: '#dc2626', belumklop: '#9ca3af' };
+  var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', belumklop: 'Belum klop' };
+  var STATUS_ORDER = ['ready', 'urgent', 'belumklop'];
   var ORIGIN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8"/><path d="M7 16.5h10"/></svg>';
   var RENCANA_CONFIG = {
     cbmPerKoliTanpaDimensi: 0.05,
@@ -3581,7 +3587,7 @@
     readyCache: {},
     destIndex: {},
     destIndexSrc: null,
-    filter: { q: '', vehicle: '', time: '', sort: 'default', ready: true, status: { ready: true, urgent: true, none: true } },
+    filter: { q: '', vehicle: '', time: '', sort: 'default', ready: true, status: { ready: true, urgent: true, belumklop: true } },
     checkBusy: {},
     confirmAfter: null,
     confirmReadyAfter: false,
@@ -3617,6 +3623,7 @@
     originMarker: null,
     originHit: null,
     busy: false,
+    sheet: { open: false, kind: '', ctx: {} },
     coarse: false,
     mapLocked: false,
     relockTimer: 0,
@@ -3624,7 +3631,6 @@
     rencana: {
       tanggal: '',
       settings: { jamBerangkat: '07:00', bongkarMenit: 20, maxStop: 8, modeUrutan: 'deadline' },
-      pilihOpsional: {},
       overrideTertutup: {},
       siap: null,
       hasil: null,
@@ -4159,7 +4165,15 @@
   }
 
   function statusColor(status) {
-    return STATUS_COLORS[status] || STATUS_COLORS.none;
+    return STATUS_COLORS[status] || STATUS_COLORS.belumklop;
+  }
+
+  // F79-192: Filter cache lama masih memakai key 'none' — migrasikan ke 'belumklop'.
+  function normalisasiFilterStatus() {
+    if (!S.filter) S.filter = { q: '', vehicle: '', time: '', sort: 'default', ready: true, status: {} };
+    if (!S.filter.status) S.filter.status = {};
+    if (typeof S.filter.status.belumklop !== 'boolean') S.filter.status.belumklop = true;
+    delete S.filter.status.none;
   }
 
   function normalizePhone(raw) {
@@ -4543,19 +4557,28 @@
     return out;
   }
 
+  // F79-192: Status tampilan peta — 'ready' (Siap/klop), 'urgent' (klop + penanda),
+  // 'belumklop' (abu-abu). Marking belum klop tidak bisa ditandai Siap/Urgent
+  // (divalidasi juga di server lewat peta_setDispatch).
   function destStatus(dest) {
-    return (dest && dest.dispatch && dest.dispatch.status) || 'none';
+    var d = (dest && dest.dispatch && dest.dispatch.status) || '';
+    var klop = readyMarkSet();
+    if (klop && !klop[markKey(dest && dest.marking)]) return 'belumklop';
+    if (d === 'urgent') return 'urgent';
+    return 'ready';
   }
 
   function nextStatus(status) {
     if (status === 'ready') return 'urgent';
     if (status === 'urgent') return 'none';
+    if (status === 'belumklop') return 'ready';
     return 'ready';
   }
 
   function statusLabel(status) {
     if (status === 'ready') return '\u2713 Siap';
     if (status === 'urgent') return '\u26a0 Urgent';
+    if (status === 'belumklop') return 'Belum klop';
     return 'Tandai';
   }
 
@@ -4657,7 +4680,7 @@
       if (st === 'urgent') hasUrgent = true;
       else if (st === 'ready') hasReady = true;
     });
-    return hasUrgent ? 'urgent' : (hasReady ? 'ready' : 'none');
+    return hasUrgent ? 'urgent' : (hasReady ? 'ready' : 'belumklop');
   }
 
   function nearbyGroups(list) {
@@ -4732,6 +4755,7 @@
 
   function renderLegend() {
     if (!el.legend) return;
+    normalisasiFilterStatus();
     el.legend.innerHTML = '';
     var base = filteredDests(true);
     if (!base.length) {
@@ -4741,7 +4765,7 @@
       el.legend.appendChild(em);
       return;
     }
-    var counts = { ready: 0, urgent: 0, none: 0 };
+    var counts = { ready: 0, urgent: 0, belumklop: 0 };
     base.forEach(function (d) {
       var k = destStatus(d);
       counts[k] = (counts[k] || 0) + 1;
@@ -4787,7 +4811,7 @@
         var dk = Object.keys(detailKeys);
         fullDone = dk.length > 0 && dk.every(function (k) { return doneSet[k]; });
       }
-      var anyStatus = S.filter.status.ready || S.filter.status.urgent || S.filter.status.none;
+      var anyStatus = S.filter.status.ready || S.filter.status.urgent || S.filter.status.belumklop;
       if (fullDone) empty.textContent = 'Semua kiriman sudah selesai — titik disembunyikan. Kiriman baru akan muncul otomatis.';
       else if (!anyStatus) empty.textContent = 'Semua status disembunyikan. Klik legenda untuk mengaktifkan minimal satu status.';
       else if (readyList && readyList.length) empty.textContent = 'Tidak ada MARKING yang cocok dengan filter.';
@@ -4820,10 +4844,10 @@
 
       var chk = document.createElement('input');
       chk.type = 'checkbox';
-      chk.checked = st !== 'none';
+      chk.checked = st === 'ready' || st === 'urgent';
       chk.style.accentColor = statusColor(st);
-      chk.disabled = !!S.checkBusy[key];
-      chk.title = 'Klik: 1× Siap, 2× Urgent, 3× batal';
+      chk.disabled = !!S.checkBusy[key] || st === 'belumklop';
+      chk.title = st === 'belumklop' ? 'Belum klop, tidak bisa ditandai' : 'Klik: 1× Siap, 2× Urgent, 3× batal';
       chk.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
@@ -4970,7 +4994,9 @@
     if (!dest) return;
     var key = markKey(dest.marking);
     if (S.busy || S.checkBusy[key]) return;
-    var next = nextStatus(destStatus(dest));
+    var st = destStatus(dest);
+    if (st === 'belumklop') { toast('Belum klop, tidak bisa ditandai Siap/Urgent.'); return; }
+    var next = nextStatus(st);
     if (next === 'urgent' || next === 'none') {
       setDispatch(dest, next);
       return;
@@ -5092,6 +5118,7 @@
   function applyData(data, fromCache) {
     S.data = data || { destinations: [] };
     S.origin = data && data.origin ? data.origin : null;
+    normalisasiFilterStatus();
     var dispMap = {};
     Object.keys((S.data && S.data.dispatches) || {}).forEach(function (k) { dispMap[markKey(k)] = S.data.dispatches[k]; });
     ((S.data && S.data.destinations) || []).forEach(function (d) {
@@ -6184,28 +6211,23 @@
     showAddressMsg('ok', 'Koordinat terbaca. Geser pin bila perlu, lalu simpan manual.');
   }
 
+  // F79-192: Syarat rute otomatis = ada marking klop (Siap Kirim: isReadyToShip).
+  // Marking belum klop tidak ikut auto-route; tanda tangan Siap/Urgent tidak jadi syarat.
   function routeSelected() {
-    var picks = [];
-    var seen = {};
+    var klopSet = readyMarkSet();
     var doneSet = doneMarkSet();
+    var keys = {};
     ((S.data && S.data.destinations) || []).forEach(function (d) {
-      seen[markKey(d.marking)] = true;
-      if (doneSet && doneSet[markKey(d.marking)]) return;
-      var st = destStatus(d);
-      if (st !== 'ready' && st !== 'urgent') return;
-      var a = pointFor(d);
-      if (a) picks.push(a);
+      var k = markKey(d.marking);
+      if (k) keys[k] = true;
     });
-    Object.keys(S.readyCache || {}).forEach(function (k) {
-      if (seen[k]) return;
+    Object.keys(S.readyCache || {}).forEach(function (k) { if (k) keys[k] = true; });
+    var n = 0;
+    Object.keys(keys).forEach(function (k) {
       if (doneSet && doneSet[k]) return;
-      var d = S.readyCache[k];
-      var st = destStatus(d);
-      if (st !== 'ready' && st !== 'urgent') return;
-      var a = pointFor(d);
-      if (a) picks.push(a);
+      if (!klopSet || klopSet[k]) n++;
     });
-    if (!picks.length) { toast('Tandai dulu MARKING sebagai Siap atau Urgent.'); return; }
+    if (!n) { toast('Belum ada marking Siap Kirim (klop). Selesaikan Bongkar hingga inQty = manifestQty dan balanceQty > 0, lalu coba lagi.'); return; }
     openRencana();
     setTimeout(function () {
       if (S.modal === 'rencana') rencanaHitung();
@@ -6315,15 +6337,37 @@
     el.rencanaHitungUlang = $('peta-rencana-hitungulang');
     el.rencanaMsg = $('peta-rencana-msg');
     el.rencanaDynamic = $('peta-rencana-dynamic');
+    el.petaRoot = $('peta-root');
+    el.headActions = $('peta-head-actions');
+    el.petaMoreToggle = $('peta-more-toggle');
+    el.rencanaMapToggle = $('peta-rencana-map-toggle');
 
     if (el.refresh) el.refresh.addEventListener('click', function () { refresh(); });
     if (el.syncDb) el.syncDb.addEventListener('click', function () { syncDatabase(true); });
     if (el.center) el.center.addEventListener('click', function () { locate(true); });
     if (el.fit) el.fit.addEventListener('click', fitAll);
     if (el.route) el.route.addEventListener('click', routeSelected);
+    if (el.petaMoreToggle && el.headActions) el.petaMoreToggle.addEventListener('click', function () {
+      var buka = el.headActions.classList.toggle('menu-open');
+      el.petaMoreToggle.setAttribute('aria-expanded', buka ? 'true' : 'false');
+    });
+    if (el.rencanaMapToggle) el.rencanaMapToggle.addEventListener('click', function () {
+      var wrap = $('peta-rencana-map-wrap');
+      if (!wrap) return;
+      var lipat = wrap.classList.toggle('lipat');
+      el.rencanaMapToggle.textContent = lipat ? '\u2303 Peta' : '\u2304 Peta';
+      if (!lipat && S.rencana.map) {
+        setTimeout(function () {
+          if (!S.rencana.map) return;
+          S.rencana.map.invalidateSize();
+          S.rencana.mapFitSig = '';
+          rencanaRenderMap();
+        }, 220);
+      }
+    });
     if (el.rencanaOpen) el.rencanaOpen.addEventListener('click', openRencana);
     if (el.rencanaClose) el.rencanaClose.addEventListener('click', closeRencana);
-    if (el.rencanaSaranin) el.rencanaSaranin.addEventListener('click', function () { rencanaHitung(); });
+    if (el.rencanaSaranin) el.rencanaSaranin.addEventListener('click', function () { rencanaHitungDenganKonfirmasi(); });
     if (el.rencanaRingkas) el.rencanaRingkas.addEventListener('click', function () {
       S.rencana.compact = S.rencana.compact !== true;
       el.rencanaRingkas.textContent = S.rencana.compact ? 'Detail' : 'Ringkas';
@@ -6336,7 +6380,7 @@
       el.rencanaSettingsToggle.textContent = S.rencana.settingsOpen ? 'Tutup Pengaturan' : 'Pengaturan';
     });
     if (el.rencanaSimpan) el.rencanaSimpan.addEventListener('click', function () { rencanaSimpan(); });
-    if (el.rencanaHitungUlang) el.rencanaHitungUlang.addEventListener('click', function () { rencanaHitung(); });
+    if (el.rencanaHitungUlang) el.rencanaHitungUlang.addEventListener('click', function () { rencanaHitungDenganKonfirmasi(); });
     if (el.rencanaTanggal) el.rencanaTanggal.addEventListener('change', function () {
       var v = String(el.rencanaTanggal.value || '');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) { rencanaSinkronKontrol(); return; }
@@ -6398,12 +6442,6 @@
           if (tujuanP) rencanaPindahPoolKeTrip(keyP, tujuanP);
         } else if (act === 'closed') {
           rencanaSetTertutup(t.getAttribute('data-key') || '', t.checked === true);
-        } else if (act === 'ikut') {
-          if (!S.rencana.pilihOpsional) S.rencana.pilihOpsional = {};
-          var keyO = t.getAttribute('data-key') || '';
-          if (t.checked) S.rencana.pilihOpsional[keyO] = true; else delete S.rencana.pilihOpsional[keyO];
-          S.rencana.dirty = true;
-          rencanaRender();
         }
       });
       el.rencanaDynamic.addEventListener('click', function (e) {
@@ -6415,6 +6453,10 @@
         else if (act === 'gmaps') rencanaBukaGmaps(tripId);
         else if (act === 'wa') rencanaSalinWa(tripId);
         else if (act === 'muat') rencanaTerapkanKeMuat(tripId);
+        else if (act === 'tambah') rencanaBukaSheet('tambah-marking', { tripId: tripId });
+        else if (act === 'tambah-pool') rencanaBukaSheet('tambah-marking', { preKey: btn.getAttribute('data-key') || '' });
+        else if (act === 'tambah-marking') rencanaBukaSheet('tambah-marking', { preKey: btn.getAttribute('data-key') || '' });
+        else if (act === 'stop-aksi') rencanaBukaSheet('stop-aksi', { tripId: tripId, key: btn.getAttribute('data-key') || '' });
         else if (act === 'split') {
           var card = btn.closest('.peta-stop');
           var qtyEl = card ? card.querySelector('[data-peta-act="split-qty"]') : null;
@@ -6527,6 +6569,18 @@
         var h = window.innerHeight || 0;
         if (r.bottom < 40 || r.top > h - 40) setMapLocked(true);
       }, { passive: true });
+    }
+    // F79-192: Satu bottom action sheet untuk aksi stop trip & tambah marking.
+    if (el.petaRoot && !el.petaSheet) {
+      var sheetHost = document.createElement('div');
+      sheetHost.id = 'peta-sheet';
+      sheetHost.className = 'peta-sheet';
+      sheetHost.hidden = true;
+      el.petaRoot.appendChild(sheetHost);
+      el.petaSheet = sheetHost;
+      sheetHost.addEventListener('click', onSheetClick);
+      sheetHost.addEventListener('input', onSheetInput);
+      sheetHost.addEventListener('change', onSheetInput);
     }
   }
 
@@ -6804,8 +6858,6 @@
     var destList = input.destinations || [];
     var dimMap = input.dimensiMap || {};
     var dimResolver = typeof input.dimensiResolver === 'function' ? input.dimensiResolver : null;
-    var includeOptional = input.includeOptional === true;
-    var pilihOpsional = input.pilihOpsional || {};
     var overrideTertutup = input.overrideTertutup || {};
     var cbmTanpaDim = Number(config.cbmPerKoliTanpaDimensi);
     if (!isFinite(cbmTanpaDim)) cbmTanpaDim = 0.05;
@@ -6877,9 +6929,13 @@
       } else if (typeof catatan === 'string') {
         note = catatan;
       }
+      // F79-192: 'urgent' hanya untuk marking klop + dispatch urgent. Marking klop selalu
+      // 'siap' (dispatch 'ready' hanya penanda konfirmasi alamat, bukan syarat rute).
+      // Marking belum klop selalu 'opsional' dan dispatch-nya diabaikan.
       var isUrgent = !!(disp && disp.status === 'urgent');
-      var isReadyDisp = !!(disp && disp.status === 'ready');
-      var status = isUrgent ? 'urgent' : ((isReadyDisp || a.readyQty > 0) ? 'siap' : 'opsional');
+      var status;
+      if (a.readyQty > 0) status = isUrgent ? 'urgent' : 'siap';
+      else status = 'opsional';
       var qty = a.readyQty > 0 ? a.readyQty : a.optQty;
       var rows = a.readyQty > 0 ? a.rowsReady : a.rowsOpt;
 
@@ -6908,9 +6964,8 @@
       var butuhTertutup = closed;
       if (overrideTertutup && Object.prototype.hasOwnProperty.call(overrideTertutup, key)) butuhTertutup = overrideTertutup[key] === true;
       else if (overrideTertutup && Object.prototype.hasOwnProperty.call(overrideTertutup, a.marking)) butuhTertutup = overrideTertutup[a.marking] === true;
-      var pilih = status === 'opsional' && (includeOptional === true || pilihOpsional[key] === true || pilihOpsional[a.marking] === true);
       var wajib = status === 'urgent' || status === 'siap';
-      var disertakan = wajib || pilih;
+      var disertakan = wajib;
       var kontak = (contactsByKey[key] || []).slice();
       if (!kontak.length && dest && (dest.pic || dest.phone)) kontak = [{ name: dest.pic || '', phone: dest.phone || '' }];
       var cand = {
@@ -8594,7 +8649,7 @@
 
   function rencanaStatusBadgeHtml(status) {
     if (status === 'urgent') return '<span class="peta-badge peta-rencana-st-urgent">Urgent</span>';
-    if (status === 'opsional') return '<span class="peta-badge peta-rencana-st-opsional">Opsional</span>';
+    if (status === 'opsional') return '<span class="peta-badge peta-rencana-st-opsional">Belum klop</span>';
     return '<span class="peta-badge peta-rencana-st-siap">Siap</span>';
   }
 
@@ -9025,8 +9080,6 @@
       dispatches: (S.data && S.data.dispatches) || {},
       notes: (S.data && S.data.notes) || {},
       contacts: (S.data && S.data.contacts) || {},
-      includeOptional: false,
-      pilihOpsional: S.rencana.pilihOpsional || {},
       overrideTertutup: S.rencana.overrideTertutup || {}
     };
   }
