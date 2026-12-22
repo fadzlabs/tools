@@ -2748,13 +2748,9 @@
     flex: 0 0 auto;
   }
   #peta-root .peta-sub { font-size: 10.5px; color: var(--muted, #6b7280); margin-top: 2px; line-height: 1.35; }
-  #peta-root .peta-sub .peta-sub-more { display: none; }
+  /* Teks panduan dipotong 1 baris agar header tetap tipis di HP */
   #peta-root .peta-sub:not(.peta-sub-open) {
     display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
-  }
-  #peta-root .peta-sub-toggle {
-    appearance: none; border: 0; background: transparent; color: var(--accent);
-    font: inherit; font-size: 10.5px; font-weight: 800; padding: 0 2px; cursor: pointer;
   }
   #peta-root .peta-head-actions,
   #peta-root .peta-filters {
@@ -2869,6 +2865,15 @@
   }
   #peta-root .peta-map-status:empty { display: none; }
   #peta-root .peta-map-wrap.peta-map-locked #peta-map { touch-action: pan-y !important; }
+  /* Mobile: peta TIDAK boleh merebut gesture scroll halaman */
+  @media (max-width: 860px) {
+    #peta-root .peta-map-wrap.peta-map-locked #peta-map { touch-action: auto !important; }
+    #peta-root .peta-map-wrap.peta-map-locked .leaflet-container { touch-action: auto !important; }
+    #peta-root .peta-map-wrap.peta-map-locked .leaflet-pane,
+    #peta-root .peta-map-wrap.peta-map-locked .leaflet-overlay-pane,
+    #peta-root .peta-map-wrap.peta-map-locked .leaflet-marker-pane { touch-action: auto !important; }
+  }
+
   #peta-root .peta-map-hint {
     position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 450;
     background: rgba(17,24,39,.82); color: #fff; font-size: 11px; font-weight: 600;
@@ -3075,7 +3080,7 @@
   #peta-root .peta-msg-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok); }
   #peta-root .peta-msg-info { background: var(--info-bg); color: var(--info-text); border: 1px solid var(--info); }
 
-  #peta-root #peta-preview-map, #peta-root #peta-manual-map {
+  #peta-root #peta-preview-map {
     width: 100%; height: 220px; border-radius: 10px; background: var(--surface-2); z-index: 1;
   }
   #peta-root .peta-preview-hint { font-size: 10.5px; color: var(--muted, #6b7280); margin: 5px 0 7px; }
@@ -3087,6 +3092,13 @@
   #peta-root .peta-confirm-item input { margin-top: 2px; accent-color: var(--primary); }
   #peta-root .peta-confirm-item small { display: block; color: var(--muted, #6b7280); font-size: 10px; margin-top: 2px; }
   #peta-root .peta-popup { font-size: 12px; line-height: 1.45; min-width: 210px; }
+  #peta-root .peta-popup-head {
+    display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    margin-bottom: 2px;
+  }
+  #peta-root .peta-popup-head b { font-size: 13px; letter-spacing: -0.01em; }
+  #peta-root .peta-popup-head .peta-tag { margin: 0; }
+
   #peta-root .peta-popup b { font-size: 13px; }
   #peta-root .peta-popup .peta-popup-addr { margin: 3px 0 5px; }
   #peta-root .peta-popup .peta-popup-meta { color: var(--muted); font-size: 11px; }
@@ -3438,45 +3450,245 @@
     box-shadow: var(--shadow-2); max-width: 240px;
   }
   #peta-root .peta-item-active { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+  /* ===== KOMPAK-ULTRA: override terakhir, hemat ruang di HP ===== */
+  #peta-root { gap: 5px; }
+  #peta-root .peta-card { padding: 7px 8px; border-radius: 10px; }
+  #peta-root .peta-head { gap: 4px; }
+  #peta-root .peta-title { font-size: 12.5px; gap: 5px; }
+  #peta-root .peta-title::before { width: 5px; height: 13px; border-radius: 2px; }
+  #peta-root .peta-sub { font-size: 9.5px; margin-top: 1px; }
+  #peta-root .peta-head-actions,
+  #peta-root .peta-filters { gap: 4px; }
+  #peta-root .peta-filters { margin-top: 5px; }
+  #peta-root .peta-chip { font-size: 9.5px; padding: 2px 7px; }
+  #peta-root .peta-btn { border-radius: 9px; gap: 4px; }
+  #peta-root .peta-btn-sm { min-height: 26px; font-size: 10.5px; border-radius: 7px; padding: 0 7px; }
+  #peta-root .peta-btn-icon,
+  #peta-root .peta-btn-icon.peta-btn-sm { width: 30px; min-width: 30px; min-height: 30px; }
+  #peta-root .peta-btn-icon .peta-ico,
+  #peta-root .peta-btn-icon.peta-btn-sm .peta-ico { width: 15px; height: 15px; }
+  #peta-root .peta-body { gap: 5px; }
+  #peta-root .peta-sidebar { padding: 6px; gap: 5px; border-radius: 10px; }
+  #peta-root .peta-list { gap: 4px; }
+  #peta-root .peta-item { padding: 5px 7px; border-radius: 9px; }
+  #peta-root .peta-item-top { gap: 4px; }
+  #peta-root .peta-item-top b { font-size: 11.5px; }
+  #peta-root .peta-item-top input[type="checkbox"] { width: 15px; height: 15px; }
+  #peta-root .peta-item-meta { font-size: 9.5px; margin-top: 1px; }
+  #peta-root .peta-item-addr { font-size: 10.5px; margin-top: 1px; }
+  #peta-root .peta-item-tools { gap: 3px; margin-top: 4px; }
+  #peta-root .peta-item-note { margin-top: 3px; padding: 2px 5px; font-size: 9.5px; gap: 4px; }
+  #peta-root .peta-item-top .peta-dispatch { font-size: 9px; padding: 1px 5px; }
+  #peta-root .peta-badge { font-size: 9px; padding: 1px 6px; margin-top: 3px; }
+  #peta-root .peta-legend { gap: 3px; }
+  #peta-root .peta-legend-chip { font-size: 9.5px; padding: 2px 6px; gap: 3px; }
+  #peta-root .peta-dot { width: 7px; height: 7px; }
+  #peta-root .peta-map-status { font-size: 9.5px; padding: 3px 7px; left: 6px; bottom: 6px; }
+  #peta-root .peta-map-hint { font-size: 9.5px; padding: 3px 8px; top: 6px; }
+  #peta-root .peta-map-wrap { border-radius: 10px; }
+  #peta-root .peta-msg,
+  #peta-root .peta-note,
+  #peta-root .peta-rencana-hint,
+  #peta-root .peta-rencana-counts,
+  #peta-root .peta-rencana-sum { font-size: 10px; padding: 5px 7px; line-height: 1.35; }
+  #peta-root .peta-modal-head { font-size: 12.5px; margin-bottom: 6px; }
+  #peta-root .peta-modal-foot { margin-top: 7px; gap: 4px; }
+  #peta-root .peta-modal-body { gap: 6px; }
+  #peta-root .peta-modal { padding: 10px; border-radius: 12px; }
+  #peta-root .peta-grid { gap: 5px; }
+  #peta-root .peta-grid label { font-size: 10px; gap: 2px; }
+
+  /* Tabel/model rencana: tipiskan semua jarak */
+  #peta-root .peta-rencana-sec { padding: 6px 7px; gap: 5px; border-radius: 9px; }
+  #peta-root .peta-rencana-sec-title { font-size: 11px; }
+  #peta-root .peta-rencana-trips { gap: 6px; }
+  #peta-root .peta-trip { padding: 6px 7px; gap: 5px; border-radius: 10px; }
+  #peta-root .peta-trip-head { gap: 4px; }
+  #peta-root .peta-trip-head b { font-size: 11.5px; }
+  #peta-root .peta-trip-stops { gap: 3px; padding-left: 0; }
+  #peta-root .peta-trip-stops::before { display: none; }
+  #peta-root .peta-stop { padding: 4px 6px; gap: 2px; border-radius: 8px; font-size: 10.5px; }
+  #peta-root .peta-stop-top { gap: 4px; }
+  #peta-root .peta-stop-top b { font-size: 11px; }
+  #peta-root .peta-stop-eta { font-size: 9.5px; }
+  #peta-root .peta-stop-num { width: 17px; height: 17px; font-size: 9px; }
+  #peta-root .peta-stop-qty { font-size: 9.5px; }
+  #peta-root .peta-trip-actions { gap: 4px; margin-top: 1px; }
+  #peta-root .peta-drag-handle { width: 19px; height: 19px; font-size: 11px; border-radius: 5px; }
+  #peta-root .peta-cap { height: 4px; }
+  #peta-root .peta-cap-label { font-size: 9px; }
+  #peta-root .peta-trip-meta,
+  #peta-root .peta-stop-meta { font-size: 9.5px; line-height: 1.3; }
+  #peta-root .peta-eta-tag { font-size: 9px; padding: 0 5px; }
+  #peta-root .peta-rencana-trip-tab { min-height: 30px; padding: 5px 9px; font-size: 10.5px; }
+  #peta-root .peta-pool-item,
+  #peta-root .peta-opt-item { padding: 4px 6px; border-radius: 7px; }
+  #peta-root .peta-warn-group { font-size: 9.5px; padding: 4px 6px; }
+
+  /* ===== Mobile: label disembunyikan, ikon saja ===== */
+  @media (max-width: 860px) {
+    #peta-root .peta-label { display: none; }
+    #peta-root .peta-btn:has(.peta-ico) { padding: 0; width: 30px; min-width: 30px; min-height: 30px; }
+    #peta-root .peta-head-actions,
+    #peta-root .peta-filters { overflow: visible; flex-wrap: wrap; }
+    /* Fitur sekunder disembunyikan; buka lewat tombol "⋯" (tanpa perlu JS) */
+    #peta-root .peta-head-actions:not(.menu-open) > .peta-secondary { display: none; }
+    #peta-root .peta-more-toggle { display: inline-flex; order: 1; }
+    #peta-root .peta-head-actions.menu-open > .peta-secondary { display: inline-flex; }
+    #peta-root .peta-map-wrap { height: 38vh; min-height: 240px; max-height: 300px; }
+    #peta-root .peta-body { gap: 5px; }
+    #peta-root .peta-card { padding: 6px 7px; }
+    #peta-root #peta-search { flex: 1 1 100px; min-width: 90px; }
+    #peta-root .peta-filters select { flex: 1 1 42%; }
+    #view-peta { padding-bottom: 86px; }
+    #peta-root .peta-modal-rencana { height: 74dvh; max-height: 74dvh; }
+  }
+  @media (min-width: 861px) {
+    #peta-root .peta-more-toggle { display: none; }
+    #peta-root .peta-head-actions > .peta-secondary { display: inline-flex; }
+    /* Desktop: label selalu tampil */
+    #peta-root .peta-label { display: inline; }
+  }
+  @media (max-width: 420px) {
+    #peta-root .peta-title { font-size: 12px; }
+    #peta-root .peta-chip { font-size: 9px; padding: 2px 6px; }
+    #peta-root .peta-btn-icon,
+    #peta-root .peta-btn-icon.peta-btn-sm,
+    #peta-root .peta-btn:has(.peta-ico) { width: 28px; min-width: 28px; min-height: 28px; }
+    #peta-root .peta-map-wrap { height: 34vh; min-height: 210px; }
+  }
+
+  /* ===== Kartu marking: ringkas + bisa dibentangkan (detail on demand) ===== */
+  #peta-root .peta-item-detail { display: none; }
+  #peta-root .peta-item.open .peta-item-detail { display: block; }
+  #peta-root .peta-item-toggle {
+    position: absolute; top: 0; right: 0; width: 30px; height: 26px;
+    display: inline-flex; align-items: center; justify-content: center;
+    appearance: none; border: 0; background: transparent; color: var(--muted);
+    cursor: pointer; padding: 0; border-radius: 0 8px 0 8px;
+  }
+  #peta-root .peta-item-toggle .peta-ico { width: 13px; height: 13px; transition: transform .15s ease; }
+  #peta-root .peta-item.open .peta-item-toggle .peta-ico { transform: rotate(90deg); }
+  #peta-root .peta-item-addr-compact {
+    font-size: 10px; color: var(--muted); margin-top: 1px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #peta-root .peta-item.open .peta-item-addr-compact { display: none; }
+  #peta-root .peta-item-tagrow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+  #peta-root .peta-tag {
+    font-size: 9px; font-weight: 800; border-radius: 999px; padding: 1px 6px;
+    background: var(--surface-2); border: 1px solid var(--line); color: var(--muted);
+    white-space: nowrap;
+  }
+  #peta-root .peta-tag-ok { background: var(--ok-bg); border-color: var(--ok); color: var(--ok-text); }
+  #peta-root .peta-tag-warn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn-text); }
+  #peta-root .peta-tag-over { background: var(--over-bg); border-color: var(--over); color: var(--over-text); }
+  #peta-root .peta-item-top b { padding-right: 20px; }
+  #peta-root .peta-btn.on {
+    background: var(--surface-2); border-color: var(--primary); color: var(--primary);
+  }
+  #peta-root .peta-btn-icon.on {
+    background: var(--primary); border-color: var(--primary); color: var(--on-primary);
+  }
+  #peta-root .peta-btn-primary.on {
+    background: var(--primary); border-color: var(--primary); color: var(--on-primary);
+  }
+  #peta-root .peta-btn.is-busy .peta-ico { animation: peta-spin 1s linear infinite; }
+  @keyframes peta-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  #peta-root .peta-sub.peta-sub-open {
+    display: block; -webkit-line-clamp: unset; overflow: visible;
+  }
+  #peta-root .peta-sheet-close {
+    align-self: flex-end; margin-bottom: -4px;
+  }
+
+  #peta-root .peta-tag-rute {
+    background: var(--surface); font-weight: 800; border-width: 1.5px;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #peta-root .peta-item-toggle {
+    background: transparent; border: 0; box-shadow: none; color: var(--muted);
+    border-radius: 0 8px 0 8px;
+  }
+  #peta-root .peta-item-toggle:hover { background: var(--surface-2); color: var(--text); }
+  #peta-root .peta-item.open .peta-item-toggle { color: var(--primary); }
+
+
 </style>
 <div id="peta-root">
+  <!-- Sprite ikon: ringan (tanpa library), dipakai lewat <svg class="peta-ico"><use href="#..."/></svg> -->
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;overflow:hidden">
+    <symbol id="peta-i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="peta-i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.8V21h14V9.8"/><path d="M9.5 21v-6h5v6"/></symbol>
+    <symbol id="peta-i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/><path d="M4 11.5v6c0 1.7 3.6 3 8 3 1.2 0 2.4-.1 3.4-.3"/><path d="M17.5 15v5"/><path d="M15 17.5h5"/></symbol>
+    <symbol id="peta-i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="1.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="peta-i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="peta-i-route" viewBox="0 0 24 24"><circle cx="6" cy="19" r="2.4"/><circle cx="18" cy="5" r="2.4"/><path d="M8.4 19h5.1a4 4 0 0 0 0-8H10a4 4 0 0 1 0-8h5.6"/></symbol>
+    <symbol id="peta-i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+    <symbol id="peta-i-filter" viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></symbol>
+    <symbol id="peta-i-layers" viewBox="0 0 24 24"><path d="M12 3 3 7.5 12 12l9-4.5L12 3Z"/><path d="M3 12.5 12 17l9-4.5"/><path d="M3 17 12 21.5 21 17"/></symbol>
+    <symbol id="peta-i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
+    <symbol id="peta-i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="peta-i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="peta-i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+    <symbol id="peta-i-note" viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/><path d="M8.5 8.5h7M8.5 12h4.5"/></symbol>
+    <symbol id="peta-i-phone" viewBox="0 0 24 24"><path d="M7 3.5 9.5 9 7.7 10.8a12 12 0 0 0 5.5 5.5L15 14.5l5.5 2.5V20a1.5 1.5 0 0 1-1.7 1.5C11 20.7 3.3 13 2.5 4.2A1.5 1.5 0 0 1 4 2.5z"/></symbol>
+    <symbol id="peta-i-check" viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5"/></symbol>
+    <symbol id="peta-i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M15 5.8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h.8"/></symbol>
+    <symbol id="peta-i-chat" viewBox="0 0 24 24"><path d="M20 15.5A2.5 2.5 0 0 1 17.5 18H8l-4 3V6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5z"/><path d="M8.5 9.5h7M8.5 13h4.5"/></symbol>
+    <symbol id="peta-i-truck" viewBox="0 0 24 24"><path d="M2 6.5h10.5V17H2z"/><path d="M12.5 10H17l3 3v4h-7.5"/><circle cx="6.5" cy="18.5" r="1.8"/><circle cx="16.5" cy="18.5" r="1.8"/></symbol>
+    <symbol id="peta-i-trip" viewBox="0 0 24 24"><path d="M4 6h11M4 12h11M4 18h7"/><circle cx="19" cy="6" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="15" cy="18" r="1.6"/></symbol>
+    <symbol id="peta-i-split" viewBox="0 0 24 24"><path d="M5 4v5.5a3 3 0 0 0 3 3h11"/><path d="M5 20v-5.5a3 3 0 0 1 3-3h11"/><path d="M15.5 8.5 19 12.5l-3.5 4"/></symbol>
+    <symbol id="peta-i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8.5 4v5h7V4"/><path d="M8.5 15.5h7"/></symbol>
+    <symbol id="peta-i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9.5 4.5h5"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 10.5v6M14 10.5v6"/></symbol>
+    <symbol id="peta-i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="16" rx="2.4"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="peta-i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3.2 2"/></symbol>
+    <symbol id="peta-i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 14.5a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H2a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H8a1.7 1.7 0 0 0 1-1.5V2a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V8a1.7 1.7 0 0 0 1.5 1h.2a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1.5Z"/></symbol>
+    <symbol id="peta-i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+    <symbol id="peta-i-gmaps" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><path d="M12 10.5 10 8.5l1.4-1.4L12 7.7l1.6-1.6L15 7.5l-2 2"/><path d="M9.5 12.5h5"/></symbol>
+    <symbol id="peta-i-expand" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></symbol>
+    <symbol id="peta-i-muat" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M7.5 8.5 12 13l4.5-4.5"/><path d="M4 17v1.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V17"/></symbol>
+    <symbol id="peta-i-init" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 1.8"/></symbol>
+    <symbol id="peta-i-design" viewBox="0 0 24 24"><path d="M4 5h16v4H4z"/><path d="M4 13h10v6H4z"/><path d="M18 13v6"/></symbol>
+  </svg>
   <div class="peta-card">
     <div class="peta-head">
-      <div>
+      <div style="min-width:0;flex:1 1 auto;">
         <div class="peta-title">Peta Pengiriman</div>
-        <div class="peta-sub">Fokus marking Siap Kirim (Klop) • centang 1× Siap (konfirmasi alamat), 2× Urgent, 3× batal • legenda: hijau Siap (klop), merah Urgent (klop + penanda), abu Belum klop • klik legenda untuk filter status • titik hilang otomatis setelah kiriman selesai</div>
+        <div class="peta-sub" id="peta-sub">Siap Kirim (Klop) • ketuk 1× Siap, 2× Urgent, 3× batal • ketuk legenda untuk filter status • titik hilang otomatis setelah kiriman selesai</div>
       </div>
       <div class="peta-head-actions" id="peta-head-actions">
         <span class="peta-chip" id="peta-origin-chip" hidden></span>
-        <span class="peta-chip" id="peta-geo-counter">Geocoding Google hari ini: -/900</span>
-        <span class="peta-chip" id="peta-route-counter">Rute Google hari ini: -/900</span>
-        <span class="peta-chip peta-chip-osm" id="peta-osm-badge" hidden>pakai OSM</span>
-        <button type="button" class="peta-btn peta-btn-sm peta-more-toggle" id="peta-more-toggle" title="Menu lain" aria-expanded="false">⋯</button>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-open">Rencana Kirim</button>
-        <button type="button" class="peta-btn peta-secondary" id="peta-origin-set">Titik gudang</button>
-        <button type="button" class="peta-btn peta-secondary" id="peta-refresh">Segarkan</button>
-        <button type="button" class="peta-btn peta-secondary" id="peta-sync-db" title="Tulis catatan &amp; armada yang tersimpan di aplikasi ke Customer Database (kolom Vehicle &amp; Catatan).">Update Database</button>
-        <button type="button" class="peta-btn peta-secondary" id="peta-center">Pusatkan ke lokasi saya</button>
-        <button type="button" class="peta-btn peta-secondary" id="peta-fit">Tampilkan semua titik</button>
+        <span class="peta-chip" id="peta-geo-counter" title="Kuota geocoding Google hari ini">-/-</span>
+        <span class="peta-chip" id="peta-route-counter" title="Kuota rute Google hari ini">-/-</span>
+        <span class="peta-chip peta-chip-osm" id="peta-osm-badge" hidden>OSM</span>
+        <button type="button" class="peta-btn peta-btn-sm peta-more-toggle peta-btn-icon peta-secondary" id="peta-more-toggle" title="Menu lain" aria-label="Menu lain" aria-expanded="false"><svg class="peta-ico"><use href="#peta-i-more"/></svg></button>
+        <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-rencana-open" title="Rencana Kirim — susun trip &amp; rute" aria-label="Rencana Kirim"><svg class="peta-ico"><use href="#peta-i-trip"/></svg><span class="peta-label">Rencana Kirim</span></button>
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-origin-set" title="Titik gudang (titik awal rute)" aria-label="Titik gudang"><svg class="peta-ico"><use href="#peta-i-home"/></svg><span class="peta-label">Titik gudang</span></button>
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-refresh" title="Segarkan data peta" aria-label="Segarkan"><svg class="peta-ico"><use href="#peta-i-refresh"/></svg><span class="peta-label">Segarkan</span></button>
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-sync-db" title="Tulis catatan &amp; armada ke Customer Database (kolom Vehicle &amp; Catatan)" aria-label="Update Database"><svg class="peta-ico"><use href="#peta-i-db"/></svg><span class="peta-label">Update Database</span></button>
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-center" title="Pusatkan ke lokasi saya" aria-label="Pusatkan ke lokasi saya"><svg class="peta-ico"><use href="#peta-i-locate"/></svg><span class="peta-label">Lokasi saya</span></button>
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-fit" title="Tampilkan semua titik" aria-label="Tampilkan semua titik"><svg class="peta-ico"><use href="#peta-i-fit"/></svg><span class="peta-label">Semua titik</span></button>
       </div>
     </div>
     <div class="peta-filters">
       <button type="button" class="peta-chip peta-chip-toggle on" id="peta-filter-ready"
               title="Tampilkan hanya marking Siap Kirim (Klop). Klik untuk menampilkan semua.">Siap Kirim</button>
-      <input id="peta-search" type="search" placeholder="Cari MARKING siap kirim..." autocomplete="off">
-      <select id="peta-filter-vehicle" title="Tampilkan marking yang hanya boleh dipakai armada tertentu" aria-label="Filter armada khusus"><option value="">Semua Armada Khusus</option></select>
-      <select id="peta-filter-time">
-        <option value="">Tanpa batas</option>
-        <option value="tutup12">Tutup sebelum 12:00</option>
+      <input id="peta-search" type="search" placeholder="Cari marking…" autocomplete="off" aria-label="Cari marking">
+      <select id="peta-filter-vehicle" title="Filter armada khusus" aria-label="Filter armada khusus"><option value="">Semua armada</option></select>
+      <select id="peta-filter-time" aria-label="Filter jam operasional">
+        <option value="">Semua jam</option>
+        <option value="tutup12">Tutup &lt; 12:00</option>
         <option value="pagi">Buka pagi</option>
         <option value="sore">Buka sore</option>
       </select>
-      <select id="peta-sort">
+      <select id="peta-sort" aria-label="Urutan daftar">
         <option value="default">Urutan default</option>
-        <option value="near">Terdekat dari titik awal</option>
+        <option value="near">Terdekat</option>
       </select>
-      <button type="button" class="peta-chip peta-chip-toggle on" id="peta-route-toggle" title="Tampilkan/sembunyikan garis rute trip di peta utama">Rute: tampil</button>
-      <button type="button" class="peta-btn peta-btn-primary" id="peta-route" title="Susun rute otomatis untuk marking Siap Kirim (klop) dengan trip, kapasitas, ETA, dan Google Maps">Rute Otomatis (Siap Kirim)</button>
+      <button type="button" class="peta-chip peta-chip-toggle on" id="peta-route-toggle" title="Tampilkan/sembunyikan garis rute trip di peta" aria-label="Garis rute"><svg class="peta-ico" style="width:12px;height:12px"><use href="#peta-i-route"/></svg><span class="peta-label">Rute: tampil</span></button>
+      <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-route" title="Rute otomatis untuk marking Siap Kirim (klop)" aria-label="Rute otomatis"><svg class="peta-ico"><use href="#peta-i-route"/></svg><span class="peta-label">Rute otomatis</span></button>
     </div>
   </div>
 
@@ -3496,19 +3708,25 @@
 
   <div class="peta-overlay" id="peta-modal-confirm" hidden>
     <div class="peta-modal" role="dialog" aria-modal="true" aria-labelledby="peta-confirm-title">
-      <div class="peta-modal-head"><b id="peta-confirm-title">Konfirmasi alamat</b></div>
+      <div class="peta-modal-head">
+        <b id="peta-confirm-title"><svg class="peta-ico"><use href="#peta-i-check"/></svg>Konfirmasi alamat</b>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-confirm-close" title="Tutup" aria-label="Tutup"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
+      </div>
       <div id="peta-confirm-body"></div>
       <div class="peta-modal-foot">
         <button type="button" class="peta-btn peta-btn-ghost" id="peta-confirm-skip">Lewati dulu</button>
-        <button type="button" class="peta-btn" id="peta-confirm-no">Bukan, alamat lain</button>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-confirm-yes">Ya, sama</button>
+        <button type="button" class="peta-btn" id="peta-confirm-no"><svg class="peta-ico"><use href="#peta-i-pin"/></svg><span class="peta-label">Bukan, alamat lain</span></button>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-confirm-yes"><svg class="peta-ico"><use href="#peta-i-check"/></svg><span class="peta-label">Ya, sama</span></button>
       </div>
     </div>
   </div>
 
   <div class="peta-overlay" id="peta-modal-address" hidden>
     <div class="peta-modal peta-modal-lg" role="dialog" aria-modal="true" aria-labelledby="peta-address-title">
-      <div class="peta-modal-head"><b id="peta-address-title">Alamat kirim</b></div>
+      <div class="peta-modal-head">
+        <b id="peta-address-title"><svg class="peta-ico"><use href="#peta-i-pin"/></svg>Alamat kirim</b>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-address-close" title="Tutup" aria-label="Tutup"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
+      </div>
       <div class="peta-modal-body">
         <div class="peta-note" id="peta-db-note" hidden></div>
         <div class="peta-grid">
@@ -3557,18 +3775,21 @@
 
   <div class="peta-overlay" id="peta-modal-quick" hidden>
     <div class="peta-modal peta-modal-lg" role="dialog" aria-modal="true" aria-labelledby="peta-quick-title">
-      <div class="peta-modal-head"><b id="peta-quick-title">Titik belum ada</b></div>
+      <div class="peta-modal-head">
+        <b id="peta-quick-title"><svg class="peta-ico"><use href="#peta-i-pin"/></svg>Titik belum ada</b>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-quick-close" title="Tutup" aria-label="Tutup"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
+      </div>
       <div class="peta-modal-body">
         <div class="peta-note" id="peta-quick-addr"></div>
         <div class="peta-actions-row">
-          <button type="button" class="peta-btn peta-btn-primary" id="peta-quick-find">Cari titik otomatis</button>
-          <button type="button" class="peta-btn" id="peta-quick-form">Lengkapi alamat manual</button>
+          <button type="button" class="peta-btn peta-btn-primary" id="peta-quick-find" title="Cari titik otomatis"><svg class="peta-ico"><use href="#peta-i-search"/></svg><span class="peta-label">Cari titik otomatis</span></button>
+          <button type="button" class="peta-btn peta-btn-icon" id="peta-quick-form" title="Lengkapi alamat manual" aria-label="Lengkapi alamat manual"><svg class="peta-ico"><use href="#peta-i-note"/></svg></button>
         </div>
         <div class="peta-msg" id="peta-quick-msg" hidden></div>
         <div id="peta-quick-preview" hidden>
           <div id="peta-quick-map"></div>
           <div class="peta-preview-hint">Geser pin bila titik kurang tepat, lalu simpan &amp; tandai siap.</div>
-          <button type="button" class="peta-btn peta-btn-primary" id="peta-quick-save">Simpan &amp; Tandai Siap</button>
+          <button type="button" class="peta-btn peta-btn-primary" id="peta-quick-save" title="Simpan &amp; tandai siap"><svg class="peta-ico"><use href="#peta-i-check"/></svg><span class="peta-label">Simpan &amp; Tandai Siap</span></button>
         </div>
       </div>
       <div class="peta-modal-foot">
@@ -3579,13 +3800,16 @@
 
   <div class="peta-overlay" id="peta-modal-origin" hidden>
     <div class="peta-modal peta-modal-lg" role="dialog" aria-modal="true" aria-labelledby="peta-origin-title">
-      <div class="peta-modal-head"><b id="peta-origin-title">Titik awal pengiriman (gudang)</b></div>
+      <div class="peta-modal-head">
+        <b id="peta-origin-title"><svg class="peta-ico"><use href="#peta-i-home"/></svg>Titik awal (gudang)</b>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-origin-close" title="Tutup" aria-label="Tutup"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
+      </div>
       <div class="peta-modal-body">
         <div class="peta-note">Isi alamat gudang lalu cari titik satu kali. Titik ini disimpan di server dan dipakai sebagai titik awal rute serta acuan jarak. Kosongkan untuk memakai lokasi perangkat.</div>
         <div class="peta-actions-row">
           <input id="peta-origin-address" placeholder="Alamat gudang" autocomplete="off"
                  style="flex:1 1 220px; min-height:32px; font-size:12px; padding:5px 8px; border-radius:8px; border:1px solid #e5e7eb;">
-          <button type="button" class="peta-btn peta-btn-primary" id="peta-origin-find">Cari titik</button>
+          <button type="button" class="peta-btn peta-btn-primary" id="peta-origin-find" title="Cari titik gudang"><svg class="peta-ico"><use href="#peta-i-search"/></svg><span class="peta-label">Cari titik</span></button>
         </div>
         <div class="peta-msg" id="peta-origin-msg" hidden></div>
         <div id="peta-origin-preview" hidden>
@@ -3594,32 +3818,38 @@
         </div>
       </div>
       <div class="peta-modal-foot">
-        <button type="button" class="peta-btn peta-btn-ghost" id="peta-origin-clear">Kosongkan</button>
+        <button type="button" class="peta-btn peta-btn-ghost" id="peta-origin-clear" title="Kosongkan titik gudang"><svg class="peta-ico"><use href="#peta-i-trash"/></svg><span class="peta-label">Kosongkan</span></button>
         <button type="button" class="peta-btn peta-btn-ghost" id="peta-origin-cancel">Tutup</button>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-origin-save">Simpan titik gudang</button>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-origin-save" title="Simpan titik gudang"><svg class="peta-ico"><use href="#peta-i-save"/></svg><span class="peta-label">Simpan titik gudang</span></button>
       </div>
     </div>
   </div>
 
   <div class="peta-overlay" id="peta-modal-contacts" hidden>
     <div class="peta-modal" role="dialog" aria-modal="true" aria-labelledby="peta-contacts-title">
-      <div class="peta-modal-head"><b id="peta-contacts-title">Kontak / PIC</b></div>
+      <div class="peta-modal-head">
+        <b id="peta-contacts-title"><svg class="peta-ico"><use href="#peta-i-phone"/></svg>Kontak / PIC</b>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-contacts-close" title="Tutup" aria-label="Tutup"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
+      </div>
       <div class="peta-modal-body">
         <div class="peta-note">Bisa lebih dari satu PIC/nomor sebagai alternatif. Kontak pertama menjadi utama.</div>
         <div class="peta-confirm-list" id="peta-contacts-list"></div>
-        <div><button type="button" class="peta-btn" id="peta-contact-add">+ Tambah PIC</button></div>
+        <div><button type="button" class="peta-btn peta-btn-sm" id="peta-contact-add" title="Tambah PIC"><svg class="peta-ico"><use href="#peta-i-plus"/></svg><span class="peta-label">Tambah PIC</span></button></div>
         <div class="peta-msg" id="peta-contacts-msg" hidden></div>
       </div>
       <div class="peta-modal-foot">
         <button type="button" class="peta-btn peta-btn-ghost" id="peta-contacts-cancel">Tutup</button>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-contacts-save">Simpan kontak</button>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-contacts-save" title="Simpan kontak"><svg class="peta-ico"><use href="#peta-i-save"/></svg><span class="peta-label">Simpan kontak</span></button>
       </div>
     </div>
   </div>
 
   <div class="peta-overlay" id="peta-modal-note" hidden>
     <div class="peta-modal" role="dialog" aria-modal="true" aria-labelledby="peta-note-title">
-      <div class="peta-modal-head"><b id="peta-note-title">Catatan pengiriman</b></div>
+      <div class="peta-modal-head">
+        <b id="peta-note-title"><svg class="peta-ico"><use href="#peta-i-note"/></svg>Catatan pengiriman</b>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-note-close" title="Tutup" aria-label="Tutup"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
+      </div>
       <div class="peta-modal-body">
         <div class="peta-note">Tersimpan per MARKING, tampil di daftar/popup, dan ditulis ke Customer Database (armada → kolom Vehicle, catatan → kolom Catatan) pada baris alamat terpilih.</div>
         <label class="peta-field">Catatan pengiriman (opsional)
@@ -3643,9 +3873,9 @@
         <div class="peta-msg" id="peta-note-msg" hidden></div>
       </div>
       <div class="peta-modal-foot">
-        <button type="button" class="peta-btn peta-btn-ghost" id="peta-note-clear">Kosongkan</button>
+        <button type="button" class="peta-btn peta-btn-ghost" id="peta-note-clear" title="Kosongkan catatan"><svg class="peta-ico"><use href="#peta-i-trash"/></svg><span class="peta-label">Kosongkan</span></button>
         <button type="button" class="peta-btn peta-btn-ghost" id="peta-note-cancel">Tutup</button>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-note-save">Simpan catatan</button>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-note-save" title="Simpan catatan"><svg class="peta-ico"><use href="#peta-i-save"/></svg><span class="peta-label">Simpan catatan</span></button>
       </div>
     </div>
   </div>
@@ -3653,15 +3883,15 @@
   <div class="peta-overlay" id="peta-modal-rencana" hidden>
     <div class="peta-modal peta-modal-rencana" role="dialog" aria-modal="true" aria-labelledby="peta-rencana-title">
       <div class="peta-modal-head">
-        <div>
+        <div style="min-width:0;">
           <b id="peta-rencana-title">Rencana Kirim</b>
-          <div class="peta-src">Susun trip, ETA, dan rute — Google dulu sampai kuota habis, lalu perkiraan lokal.</div>
+          <div class="peta-src" id="peta-rencana-src">Google dulu sampai kuota habis, lalu perkiraan lokal.</div>
         </div>
-        <button type="button" class="peta-btn peta-btn-sm" id="peta-rencana-close">Tutup</button>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-rencana-close" title="Tutup panel rencana" aria-label="Tutup panel rencana"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
       </div>
       <div class="peta-rencana-ctrl">
-        <label>Tanggal rencana<input type="date" id="peta-rencana-tanggal"></label>
-        <label>Jam berangkat<input type="time" id="peta-rencana-jam" value="07:00"></label>
+        <label class="peta-ctrl-date" title="Tanggal rencana"><svg class="peta-ico"><use href="#peta-i-calendar"/></svg><input type="date" id="peta-rencana-tanggal" aria-label="Tanggal rencana"></label>
+        <label class="peta-ctrl-time" title="Jam berangkat"><svg class="peta-ico"><use href="#peta-i-clock"/></svg><input type="time" id="peta-rencana-jam" value="07:00" aria-label="Jam berangkat"></label>
         <label class="rencana-advanced">Bongkar/stop (menit)<input type="number" id="peta-rencana-bongkar" min="0" max="180" step="5" value="20"></label>
         <label class="rencana-advanced">Maks stop/trip<input type="number" id="peta-rencana-maxstop" min="1" max="20" step="1" value="8"></label>
         <label class="rencana-advanced">Mode urutan
@@ -3670,8 +3900,9 @@
             <option value="searah">Searah berangkat</option>
           </select>
         </label>
-        <button type="button" class="peta-btn" id="peta-rencana-settings-toggle" title="Tampilkan pengaturan lanjutan (bongkar, maks stop, mode urutan)">Pengaturan</button>
-        <button type="button" class="peta-btn" id="peta-rencana-ringkas">Detail</button>
+        <button type="button" class="peta-chip peta-chip-toggle" id="peta-rencana-tanpa-google" title="Hemat kuota: susun rute tanpa memanggil Google (pakai perkiraan lokal + rute tersimpan)" aria-pressed="false"><svg class="peta-ico" style="width:12px;height:12px"><use href="#peta-i-clock"/></svg><span class="peta-label">Tanpa Google</span></button>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-rencana-settings-toggle" title="Pengaturan lanjutan (bongkar, maks stop, mode urutan)" aria-label="Pengaturan lanjutan"><svg class="peta-ico"><use href="#peta-i-settings"/></svg></button>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-rencana-ringkas" title="Ringkas / detail kartu trip" aria-label="Ringkas atau detail"><svg class="peta-ico"><use href="#peta-i-expand"/></svg></button>
       </div>
       <div class="peta-msg" id="peta-rencana-msg" hidden></div>
       <div class="peta-rencana-body">
@@ -3679,15 +3910,16 @@
           <div id="peta-rencana-map-tabs"></div>
           <div class="peta-rencana-toolbar-right">
             <span class="peta-rencana-legend-inline"><span style="color:var(--info)">━━</span> Google &nbsp;<span style="color:var(--muted)">┄┄</span> Perkiraan</span>
-            <button type="button" class="peta-btn peta-btn-sm" id="peta-rencana-map-fit" title="Pas seluruh rute ke peta utama">⤢ Pas ke peta</button>
+            <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-rencana-map-fit" title="Pas seluruh rute ke peta utama" aria-label="Pas ke peta"><svg class="peta-ico"><use href="#peta-i-fit"/></svg></button>
+            <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-rencana-trip-baru" title="Tambah trip manual (tanpa Google)" aria-label="Tambah trip manual"><svg class="peta-ico"><use href="#peta-i-plus"/></svg></button>
           </div>
         </div>
         <div id="peta-rencana-dynamic"></div>
       </div>
       <div class="peta-rencana-stickybar">
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-saranin" title="Susun ulang trip dari kandidat Siap Kirim (klop)">Hitung Ulang</button>
-        <button type="button" class="peta-btn peta-btn-primary" id="peta-rencana-simpan" title="Simpan rencana ke sheet Rencana_Kirim agar tim lain melihat rencana tanggal ini">Simpan Rencana</button>
-        <button type="button" class="peta-btn" id="peta-rencana-hitungulang" hidden title="Susun ulang rute untuk tanggal ini">Hitung ulang</button>
+        <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-rencana-saranin" title="Hitung ulang susunan trip" aria-label="Hitung ulang"><svg class="peta-ico"><use href="#peta-i-init"/></svg><span class="peta-label">Hitung Ulang</span></button>
+        <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-rencana-simpan" title="Simpan rencana ke sheet Rencana_Kirim" aria-label="Simpan Rencana"><svg class="peta-ico"><use href="#peta-i-save"/></svg><span class="peta-label">Simpan Rencana</span></button>
+        <button type="button" class="peta-btn peta-btn-icon" id="peta-rencana-hitungulang" hidden title="Susun ulang rute untuk tanggal ini" aria-label="Hitung ulang rute"><svg class="peta-ico"><use href="#peta-i-refresh"/></svg></button>
       </div>
     </div>
   </div>
@@ -3814,6 +4046,7 @@
       selectedTripId: '',
       runId: 0,
       infoKuotaShown: false,
+      tanpaGoogle: false,
       map: null,
       mapLayer: null,
       mapOriginLayer: null,
@@ -4148,23 +4381,36 @@
       if (S.mapLocked) setMapLocked(false);
       var node = ev.popup && ev.popup.getElement ? ev.popup.getElement() : null;
       if (!node) return;
-      var btn = node.querySelector('[data-peta-ganti]');
-      if (btn) btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        var dest = findDest(btn.getAttribute('data-marking') || '');
-        if (dest) changeAddress(dest);
+      /* Popup cluster berisi banyak tombol: pasang handler ke SEMUA, bukan hanya yang pertama. */
+      Array.prototype.forEach.call(node.querySelectorAll('[data-peta-ganti]'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          var dest = findDest(btn.getAttribute('data-marking') || '');
+          if (dest) changeAddress(dest);
+        });
       });
-      var kbtn = node.querySelector('[data-peta-kontak]');
-      if (kbtn) kbtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        var dest = findDest(kbtn.getAttribute('data-marking') || '');
-        if (dest) openContacts(dest);
+      Array.prototype.forEach.call(node.querySelectorAll('[data-peta-kontak]'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          var dest = findDest(btn.getAttribute('data-marking') || '');
+          if (dest) openContacts(dest);
+        });
       });
-      var nbtn = node.querySelector('[data-peta-note]');
-      if (nbtn) nbtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        var dest = findDest(nbtn.getAttribute('data-marking') || '');
-        if (dest) openNote(dest);
+      Array.prototype.forEach.call(node.querySelectorAll('[data-peta-note]'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          var dest = findDest(btn.getAttribute('data-marking') || '');
+          if (dest) openNote(dest);
+        });
+      });
+      Array.prototype.forEach.call(node.querySelectorAll('[data-cluster-gmaps]'), function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          var lat = btn.getAttribute('data-lat') || '';
+          var lng = btn.getAttribute('data-lng') || '';
+          if (!lat || !lng) return;
+          window.open('https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng, '_blank', 'noopener');
+        });
       });
     });
     if (S.coarse) setMapLocked(true);
@@ -4698,8 +4944,12 @@
   function popupHtml(dest, addr) {
     var lat = addr.lat, lng = addr.lng;
     var contacts = contactsFor(dest);
+    var info = infoFor(dest);
+    var rute = ruteInfoForMarking(dest.marking);
     var html = '<div class="peta-popup">';
-    html += '<b>' + esc(dest.marking) + '</b>';
+    html += '<div class="peta-popup-head"><b>' + esc(dest.marking) + '</b>';
+    html += rute ? ruteTagHtml(rute) : '';
+    html += '</div>';
     if (dest.sinLabel || dest.partaiLabel) {
       html += '<div class="peta-popup-meta">SIN: ' + esc(dest.sinLabel || '-') + ' \u2022 Partai: ' + esc(dest.partaiLabel || '-') + '</div>';
     }
@@ -4707,27 +4957,34 @@
     if (!contacts.length) {
       html += '<div class="peta-popup-meta">PIC: -</div>';
     } else {
-      contacts.slice(0, 3).forEach(function (c) {
+      contacts.slice(0, 2).forEach(function (c) {
         var ph = normalizePhone(c.phone);
-        html += '<div class="peta-popup-meta">PIC: ' + esc(c.name || '-') + (ph.call ? ' • ' + esc(ph.call) : '');
+        html += '<div class="peta-popup-meta">PIC: ' + esc(c.name || '-') + (ph.call ? ' \u2022 ' + esc(ph.call) : '');
         if (ph.call) html += ' <a class="peta-contact-call" href="tel:' + esc(ph.call) + '">Telp</a>';
         if (ph.wa) html += ' <a class="peta-contact-call" href="https://wa.me/' + esc(ph.wa) + '" target="_blank" rel="noopener">WA</a>';
         html += '</div>';
       });
-      if (contacts.length > 3) html += '<div class="peta-popup-meta">+' + (contacts.length - 3) + ' kontak lain</div>';
+      if (contacts.length > 2) html += '<div class="peta-popup-meta">+' + (contacts.length - 2) + ' kontak lain</div>';
     }
-    html += '<div class="peta-popup-meta">Vehicle: ' + esc(dest.vehicle || '-') + ' • Operasional: ' + esc(dest.operationalTime || '-') + '</div>';
+    var metaParts = [];
+    if (dest.vehicle) metaParts.push('Vehicle: ' + dest.vehicle);
+    if (dest.operationalTime) metaParts.push('Operasional: ' + dest.operationalTime);
     var jarakPopup = fmtDist(nearestDistance(dest));
-    if (jarakPopup) html += '<div class="peta-popup-meta">Jarak dari titik awal: ' + esc(jarakPopup) + '</div>';
-    var info = infoFor(dest);
+    if (jarakPopup) metaParts.push('Jarak: ' + jarakPopup);
+    if (metaParts.length) html += '<div class="peta-popup-meta">' + esc(metaParts.join(' \u2022 ')) + '</div>';
     if (info.note) html += '<div class="peta-popup-note"><b>Catatan:</b> ' + esc(info.note) + '</div>';
     if (info.vehicle) html += '<div class="peta-popup-note peta-popup-vehicle"><b>Armada:</b> ' + esc(info.vehicle) + ' saja</div>';
+    if (rute) {
+      html += '<div class="peta-popup-meta">Rute: <b style="color:' + esc(rute.warna || '') + '">Trip ' + esc(String(rute.trip)) + '</b>' +
+        ' \u2022 stop ke-' + esc(String(rute.urutan)) + (rute.eta ? ' \u2022 ETA ' + esc(rute.eta) : '') +
+        (rute.armada ? ' \u2022 ' + esc(rute.armada) : '') + '</div>';
+    }
     if (addr.sumber) html += '<div class="peta-src">Titik: ' + esc(addr.sumber) + (addr.presisi ? ' (' + esc(addr.presisi) + ')' : '') + '</div>';
     html += '<div class="peta-popup-actions">';
-    html += '<a class="peta-btn peta-btn-sm" href="https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng + '" target="_blank" rel="noopener">Buka di Google Maps</a>';
-    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-note="1" data-marking="' + esc(dest.marking) + '">Catatan</button>';
-    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-kontak="1" data-marking="' + esc(dest.marking) + '">Kontak</button>';
-    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-ganti="1" data-marking="' + esc(dest.marking) + '">Ganti alamat</button>';
+    html += '<a class="peta-btn peta-btn-sm peta-btn-icon" title="Buka di Google Maps" aria-label="Buka di Google Maps" href="https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng + '" target="_blank" rel="noopener">' + petaIcoSvg('gmaps') + '</a>';
+    html += petaIconBtnHtml('note', info.note ? 'Ubah catatan' : 'Tambah catatan', 'data-peta-note="1" data-marking="' + esc(dest.marking) + '"');
+    html += petaIconBtnHtml('phone', 'Kontak / PIC', 'data-peta-kontak="1" data-marking="' + esc(dest.marking) + '"');
+    html += petaIconBtnHtml('pin', 'Ganti alamat', 'data-peta-ganti="1" data-marking="' + esc(dest.marking) + '"');
     html += '</div></div>';
     return html;
   }
@@ -4798,14 +5055,20 @@
       var dest = item.dest;
       var addr = item.addr;
       var st = destStatus(dest);
+      var info = infoFor(dest);
+      var rute = ruteInfoForMarking(dest.marking);
       html += '<div class="peta-popup-group-item">';
-      html += '<b>' + esc(dest.marking) + '</b> <span class="peta-badge peta-rencana-st-' + (st === 'urgent' ? 'urgent' : (st === 'ready' ? 'siap' : 'opsional')) + '">' + esc(STATUS_TEXT[st]) + '</span>';
-      if (dest.sinLabel || dest.partaiLabel) html += '<div class="peta-popup-meta">SIN: ' + esc(dest.sinLabel || '-') + ' • Partai: ' + esc(dest.partaiLabel || '-') + '</div>';
+      html += '<div class="peta-popup-head"><b>' + esc(dest.marking) + '</b>' + (rute ? ruteTagHtml(rute) : '') + '</div>';
+      html += '<div class="peta-popup-meta">' + esc(STATUS_TEXT[st] || '-');
+      if (dest.sinLabel || dest.partaiLabel) html += ' \u2022 SIN ' + esc(dest.sinLabel || '-') + ' \u2022 Partai ' + esc(dest.partaiLabel || '-');
+      html += '</div>';
       html += '<div class="peta-popup-addr">' + esc(addr.address || dest.address || '-') + '</div>';
+      if (info.note) html += '<div class="peta-popup-note"><b>Catatan:</b> ' + esc(info.note) + '</div>';
       html += '<div class="peta-popup-group-actions">';
-      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-note="1" data-marking="' + esc(dest.marking) + '">Catatan</button>';
-      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-kontak="1" data-marking="' + esc(dest.marking) + '">Kontak</button>';
-      html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-ganti="1" data-marking="' + esc(dest.marking) + '">Ganti alamat</button>';
+      html += petaIconBtnHtml('gmaps', 'Buka di Google Maps', 'data-cluster-gmaps="' + esc(dest.marking) + '" data-lat="' + esc(String(addr.lat || '')) + '" data-lng="' + esc(String(addr.lng || '')) + '"', 'peta-cluster-gmaps');
+      html += petaIconBtnHtml('note', info.note ? 'Ubah catatan' : 'Tambah catatan', 'data-peta-note="1" data-marking="' + esc(dest.marking) + '"');
+      html += petaIconBtnHtml('phone', 'Kontak / PIC', 'data-peta-kontak="1" data-marking="' + esc(dest.marking) + '"');
+      html += petaIconBtnHtml('pin', 'Ganti alamat', 'data-peta-ganti="1" data-marking="' + esc(dest.marking) + '"');
       html += '</div></div>';
     });
     html += '</div></div>';
@@ -4847,6 +5110,69 @@
       items[i].classList.toggle('peta-item-active', cocok);
       if (cocok && items[i].scrollIntoView) items[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
+  }
+
+  /* Info rute ringkas untuk satu marking: trip ke-, urutan stop, ETA, jarak leg.
+     Dipakai di kartu daftar & popup peta agar detail rute tetap terlihat tanpa memakan ruang. */
+  function ruteInfoForMarking(marking) {
+    var hasil = S.rencana && S.rencana.hasil;
+    if (!hasil || !Array.isArray(hasil.trips)) return null;
+    var key = markKey(marking);
+    if (!key) return null;
+    for (var i = 0; i < hasil.trips.length; i++) {
+      var t = hasil.trips[i];
+      if (!t) continue;
+      var stops = t.stops || [];
+      for (var j = 0; j < stops.length; j++) {
+        var s = stops[j];
+        if (!s) continue;
+        if (markKey(s.marking || '') !== key) continue;
+        return {
+          trip: i + 1,
+          warna: rencanaWarnaTrip(i),
+          urutan: Number(s.urutan) || (j + 1),
+          eta: String(s.eta || s.tiba || ''),
+          jarak: fmtDist(s.jarakDariSebelumMeter) || '',
+          statusEta: String(s.statusEta || ''),
+          selesai: String(s.selesai || ''),
+          armada: String((t.armada && t.armada.nama) || '')
+        };
+      }
+    }
+    return null;
+  }
+
+  function ruteTagHtml(r, extraCls) {
+    if (!r) return '';
+    var cls = 'peta-tag peta-tag-rute' + (extraCls ? ' ' + extraCls : '');
+    var txt = 'T' + r.trip;
+    if (r.urutan) txt += '#' + r.urutan;
+    if (r.eta) txt += ' ' + r.eta;
+    if (r.jarak) txt += ' \u00b7 ' + r.jarak;
+    if (r.selesai) cls += ' peta-tag-ok';
+    return '<span class="' + cls + '" style="border-color:' + esc(r.warna || '') + ';color:' + esc(r.warna || '') + '" title="Trip ' + esc(String(r.trip)) + (r.armada ? ' \u2022 ' + esc(r.armada) : '') + (r.eta ? ' \u2022 ETA ' + esc(r.eta) : '') + '">' + esc(txt) + '</span>';
+  }
+
+  function petaIcoSvg(name, cls) {
+    return '<svg class="peta-ico' + (cls ? ' ' + cls : '') + '"><use href="#peta-i-' + name + '"/></svg>';
+  }
+
+  /* Tombol ikon siap pakai untuk markup string (popup & panel rencana). */
+  function petaIconBtnHtml(icon, label, attrs, extraCls) {
+    return '<button type="button" class="peta-btn peta-btn-sm peta-btn-icon' +
+      (extraCls ? ' ' + extraCls : '') +
+      '" title="' + esc(label) + '" aria-label="' + esc(label) + '"' +
+      (attrs ? ' ' + attrs : '') + '>' + petaIcoSvg(icon) + '</button>';
+  }
+
+  function petaIcoBtn(label, icon, cls) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'peta-btn peta-btn-sm peta-btn-icon' + (cls ? ' ' + cls : '');
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.innerHTML = petaIcoSvg(icon);
+    return b;
   }
 
   function renderLegend() {
@@ -4953,90 +5279,139 @@
       top.appendChild(name);
       top.appendChild(pill);
       top.appendChild(chk);
-
-      var meta = document.createElement('div');
-      meta.className = 'peta-item-meta';
-      var dist = nearestDistance(dest);
-      meta.textContent = dest.readyOnly
-        ? 'Siap Kirim (Klop) \u2022 belum ada di Customer Database'
-        : [dest.vehicle || '-', dest.operationalTime || '-', fmtDist(dist)].filter(Boolean).join(' \u2022 ');
-
-      var addrDiv = document.createElement('div');
-      addrDiv.className = 'peta-item-addr';
-      addrDiv.textContent = addr ? addr.address : (dest.address || 'Alamat belum diisi.');
-
       item.appendChild(top);
-      item.appendChild(meta);
-
-      var sinPartai = document.createElement('div');
-      sinPartai.className = 'peta-item-meta';
-      sinPartai.textContent = 'SIN: ' + (dest.sinLabel || '-') + ' \u2022 Partai: ' + (dest.partaiLabel || '-');
-      item.appendChild(sinPartai);
-      item.appendChild(addrDiv);
-
-      var addrBtn = document.createElement('button');
-      addrBtn.type = 'button';
-      addrBtn.className = 'peta-btn peta-btn-sm';
-      addrBtn.textContent = (dest.addresses || []).length ? 'Ganti alamat' : 'Tambah alamat';
-      addrBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        changeAddress(dest);
-      });
-      item.appendChild(addrBtn);
 
       var info = infoFor(dest);
       var infoParts = [];
       if (info.note) infoParts.push(info.note);
       if (info.vehicle) infoParts.push('Armada: ' + info.vehicle + ' saja');
+      var contacts = contactsFor(dest);
+      var rute = ruteInfoForMarking(dest.marking);
+
+      /* Baris alamat 1 baris — hemat tinggi, tidak memotong info penting */
+      var addrCompact = document.createElement('div');
+      addrCompact.className = 'peta-item-addr-compact';
+      addrCompact.textContent = addr ? addr.address : (dest.address || 'Alamat belum diisi.');
+      item.appendChild(addrCompact);
+
+      /* Baris tag ringkas: rute, titik, catatan, PIC */
+      var tagrow = document.createElement('div');
+      tagrow.className = 'peta-item-tagrow';
+      if (rute) tagrow.innerHTML = ruteTagHtml(rute);
+      if (!addr) {
+        var tagNo = document.createElement('span');
+        tagNo.className = 'peta-tag peta-tag-warn';
+        tagNo.textContent = 'Belum ada titik';
+        tagrow.appendChild(tagNo);
+      } else if (dest.confirmedToday) {
+        var tagOk = document.createElement('span');
+        tagOk.className = 'peta-tag peta-tag-ok';
+        tagOk.textContent = (dest.addresses || []).length > 1 ? 'OK · ' + dest.addresses.length + ' alamat' : 'OK';
+        tagrow.appendChild(tagOk);
+      }
+      if (infoParts.length) {
+        var tagNote = document.createElement('span');
+        tagNote.className = 'peta-tag';
+        tagNote.textContent = (info.vehicle && !info.note) ? 'Armada: ' + info.vehicle : 'Catatan';
+        tagrow.appendChild(tagNote);
+      }
+      if (contacts.length) {
+        var tagPic = document.createElement('span');
+        tagPic.className = 'peta-tag';
+        tagPic.textContent = 'PIC ' + contacts.length;
+        tagrow.appendChild(tagPic);
+      }
+      if (tagrow.childNodes.length) item.appendChild(tagrow);
+
+      /* ===== Detail (dibuka lewat chevron) ===== */
+      var detail = document.createElement('div');
+      detail.className = 'peta-item-detail';
+
+      var meta = document.createElement('div');
+      meta.className = 'peta-item-meta';
+      var dist = nearestDistance(dest);
+      meta.textContent = dest.readyOnly
+        ? 'Klop \u2022 belum ada di Customer Database'
+        : [dest.vehicle || '-', dest.operationalTime || '-', fmtDist(dist)].filter(Boolean).join(' \u2022 ');
+      detail.appendChild(meta);
+
+      if (rute) {
+        var ruteLine = document.createElement('div');
+        ruteLine.className = 'peta-item-meta';
+        ruteLine.innerHTML = '<b style="color:' + esc(rute.warna || '') + '">Trip ' + esc(String(rute.trip)) + '</b>' +
+          ' \u2022 stop ke-' + esc(String(rute.urutan)) +
+          (rute.eta ? ' \u2022 ETA <b>' + esc(rute.eta) + '</b>' : '') +
+          (rute.jarak ? ' \u2022 ' + esc(rute.jarak) : '') +
+          (rute.armada ? ' \u2022 ' + esc(rute.armada) : '');
+        detail.appendChild(ruteLine);
+      }
+
+      var sinPartai = document.createElement('div');
+      sinPartai.className = 'peta-item-meta';
+      sinPartai.textContent = 'SIN: ' + (dest.sinLabel || '-') + ' \u2022 Partai: ' + (dest.partaiLabel || '-');
+      detail.appendChild(sinPartai);
+
+      var addrDiv = document.createElement('div');
+      addrDiv.className = 'peta-item-addr';
+      addrDiv.textContent = addr ? addr.address : (dest.address || 'Alamat belum diisi.');
+      detail.appendChild(addrDiv);
+
       var noteLine = document.createElement('div');
       noteLine.className = 'peta-item-note' + (infoParts.length ? '' : ' peta-item-note-empty');
       var noteLabel = document.createElement('b');
       noteLabel.textContent = 'Catatan:';
       var noteText = document.createElement('span');
       noteText.textContent = infoParts.join(' \u2022 ') || 'belum ada catatan';
-      var noteBtn = document.createElement('button');
-      noteBtn.type = 'button';
-      noteBtn.className = 'peta-btn peta-btn-sm';
-      noteBtn.textContent = infoParts.length ? 'Ubah' : '+ Catatan';
-      noteBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        openNote(dest);
-      });
       noteLine.appendChild(noteLabel);
       noteLine.appendChild(noteText);
-      noteLine.appendChild(noteBtn);
-      item.appendChild(noteLine);
+      detail.appendChild(noteLine);
 
-      var contacts = contactsFor(dest);
       if (contacts.length) {
         var contactLine = document.createElement('div');
         contactLine.className = 'peta-item-meta';
         var names = contacts.slice(0, 2).map(function (c) { return c.name || c.phone; }).filter(Boolean).join(' / ');
         contactLine.textContent = 'PIC: ' + (names || '-') + (contacts.length > 2 ? ' +' + (contacts.length - 2) : '');
-        var cbtn = document.createElement('button');
-        cbtn.type = 'button';
-        cbtn.className = 'peta-btn peta-btn-sm';
-        cbtn.style.marginLeft = '6px';
-        cbtn.textContent = 'Kontak (' + contacts.length + ')';
-        cbtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          openContacts(dest);
-        });
-        contactLine.appendChild(cbtn);
-        item.appendChild(contactLine);
+        detail.appendChild(contactLine);
       }
 
-      if (!addr) {
-        var badge = document.createElement('span');
-        badge.className = 'peta-badge peta-badge-warn';
-        badge.textContent = 'Belum ada titik';
-        item.appendChild(badge);
-      } else if (dest.confirmedToday) {
-        var okBadge = document.createElement('span');
-        okBadge.className = 'peta-badge peta-badge-ok';
-        okBadge.textContent = (dest.addresses || []).length > 1 ? 'Terkonfirmasi • ' + dest.addresses.length + ' alamat' : 'Terkonfirmasi';
-        item.appendChild(okBadge);
+      /* Aksi cepat berbasis ikon */
+      var tools = document.createElement('div');
+      tools.className = 'peta-item-tools';
+      var btnAlamat = petaIcoBtn((dest.addresses || []).length ? 'Ganti alamat' : 'Tambah alamat', 'pin');
+      btnAlamat.addEventListener('click', function (e) { e.stopPropagation(); changeAddress(dest); });
+      tools.appendChild(btnAlamat);
+      var btnCatatan = petaIcoBtn(infoParts.length ? 'Ubah catatan' : 'Tambah catatan', 'note');
+      btnCatatan.addEventListener('click', function (e) { e.stopPropagation(); openNote(dest); });
+      tools.appendChild(btnCatatan);
+      if (contacts.length) {
+        var btnKontak = petaIcoBtn('Kontak / PIC (' + contacts.length + ')', 'phone');
+        btnKontak.addEventListener('click', function (e) { e.stopPropagation(); openContacts(dest); });
+        tools.appendChild(btnKontak);
       }
+      if (addr) {
+        var btnGmaps = document.createElement('a');
+        btnGmaps.className = 'peta-btn peta-btn-sm peta-btn-icon';
+        btnGmaps.title = 'Buka di Google Maps';
+        btnGmaps.setAttribute('aria-label', 'Buka di Google Maps');
+        btnGmaps.href = 'https://www.google.com/maps/search/?api=1&query=' + addr.lat + ',' + addr.lng;
+        btnGmaps.target = '_blank';
+        btnGmaps.rel = 'noopener';
+        btnGmaps.innerHTML = petaIcoSvg('gmaps');
+        btnGmaps.addEventListener('click', function (e) { e.stopPropagation(); });
+        tools.appendChild(btnGmaps);
+      }
+      detail.appendChild(tools);
+      item.appendChild(detail);
+
+      /* Chevron: bentangkan detail marking */
+      var toggle = petaIcoBtn('Detail marking', 'chevron', 'peta-item-toggle');
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = item.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      });
+      item.appendChild(toggle);
 
       item.addEventListener('click', function () {
         if (S.checkBusy[key]) return;
@@ -5354,8 +5729,8 @@
     body.innerHTML = '';
     var title = el.confirmTitle;
     if (title) title.textContent = change ? 'Pilih alamat kirim — ' + dest.marking : 'Alamat kirim untuk ' + dest.marking + ' masih sama?';
-    if (el.confirmYes) el.confirmYes.textContent = change ? 'Pakai alamat ini' : 'Ya, sama';
-    if (el.confirmNo) el.confirmNo.textContent = change ? 'Alamat baru' : 'Bukan, alamat lain';
+    if (el.confirmYes) setBtnLabel(el.confirmYes, change ? 'Pakai alamat ini' : 'Ya, sama');
+    if (el.confirmNo) setBtnLabel(el.confirmNo, change ? 'Alamat baru' : 'Bukan, alamat lain');
     if (el.confirmSkip) el.confirmSkip.textContent = change ? 'Tutup' : 'Lewati dulu';
     var wrap = document.createElement('div');
     wrap.className = 'peta-confirm-list';
@@ -5716,7 +6091,6 @@
     setModal('address');
     setTimeout(function () {
       if (el.previewMap && S.previewMap) S.previewMap.invalidateSize();
-      if (el.manualMap && S.manualMap) S.manualMap.invalidateSize();
       if (el.f_street) { try { el.f_street.focus(); } catch (e) {} }
     }, 80);
   }
@@ -6414,7 +6788,6 @@
     el.f_vehicle = $('peta-f-vehicle');
     el.f_note = $('peta-f-note');
     el.previewMap = $('peta-preview-map');
-    el.manualMap = $('peta-manual-map');
     el.quickTitle = $('peta-quick-title');
     el.quickAddr = $('peta-quick-addr');
     el.quickMsg = $('peta-quick-msg');
@@ -6450,6 +6823,8 @@
     el.routeToggle = $('peta-route-toggle');
     el.rencanaMapTabs = $('peta-rencana-map-tabs');
     el.rencanaMapFit = $('peta-rencana-map-fit');
+    el.rencanaTanpaGoogle = $('peta-rencana-tanpa-google');
+    el.rencanaTripBaru = $('peta-rencana-trip-baru');
 
     if (el.petaRoot && typeof MutationObserver !== 'undefined') {
       var aiFab = document.querySelector('.ai-fab-btn');
@@ -6482,7 +6857,7 @@
     if (el.routeToggle) el.routeToggle.addEventListener('click', function () {
       S.routeOn = !S.routeOn;
       el.routeToggle.classList.toggle('on', S.routeOn);
-      el.routeToggle.textContent = S.routeOn ? 'Rute: tampil' : 'Rute: sembunyi';
+      setBtnLabel(el.routeToggle, S.routeOn ? 'Rute: tampil' : 'Rute: sembunyi');
       if (!S.map || !S.routeLayer) return;
       if (S.routeOn) S.routeLayer.addTo(S.map);
       else S.map.removeLayer(S.routeLayer);
@@ -6496,16 +6871,26 @@
     if (el.rencanaSaranin) el.rencanaSaranin.addEventListener('click', function () { rencanaHitungDenganKonfirmasi(); });
     if (el.rencanaRingkas) el.rencanaRingkas.addEventListener('click', function () {
       S.rencana.compact = S.rencana.compact !== true;
-      el.rencanaRingkas.textContent = S.rencana.compact ? 'Detail' : 'Ringkas';
+      el.rencanaRingkas.classList.toggle('on', S.rencana.compact === true);
+      el.rencanaRingkas.title = S.rencana.compact ? 'Tampilkan detail lengkap' : 'Ringkas kartu trip';
       rencanaRender();
     });
     if (el.rencanaSettingsToggle) el.rencanaSettingsToggle.addEventListener('click', function () {
       S.rencana.settingsOpen = S.rencana.settingsOpen !== true;
       var ctrl = el.rencanaSettingsToggle.closest('.peta-rencana-ctrl');
       if (ctrl) ctrl.classList.toggle('advanced-open', S.rencana.settingsOpen);
-      el.rencanaSettingsToggle.textContent = S.rencana.settingsOpen ? 'Tutup Pengaturan' : 'Pengaturan';
+      el.rencanaSettingsToggle.classList.toggle('on', S.rencana.settingsOpen === true);
       el.rencanaSettingsToggle.setAttribute('aria-expanded', S.rencana.settingsOpen ? 'true' : 'false');
     });
+    if (el.rencanaTanpaGoogle) el.rencanaTanpaGoogle.addEventListener('click', function () {
+      S.rencana.tanpaGoogle = !S.rencana.tanpaGoogle;
+      el.rencanaTanpaGoogle.classList.toggle('on', S.rencana.tanpaGoogle);
+      el.rencanaTanpaGoogle.setAttribute('aria-pressed', S.rencana.tanpaGoogle ? 'true' : 'false');
+      toast(S.rencana.tanpaGoogle
+        ? 'Mode hemat kuota aktif: rute memakai perkiraan lokal + rute tersimpan.'
+        : 'Mode hemat kuota nonaktif: rute Google dipakai bila kuota tersedia.');
+    });
+    if (el.rencanaTripBaru) el.rencanaTripBaru.addEventListener('click', function () { rencanaTambahTripManual(); });
     if (el.rencanaSimpan) el.rencanaSimpan.addEventListener('click', function () { rencanaSimpan(); });
     if (el.rencanaHitungUlang) el.rencanaHitungUlang.addEventListener('click', function () { rencanaHitungDenganKonfirmasi(); });
     if (el.rencanaTanggal) el.rencanaTanggal.addEventListener('change', function () {
@@ -6653,6 +7038,19 @@
     if (el.confirmYes) el.confirmYes.addEventListener('click', confirmYes);
     if (el.confirmNo) el.confirmNo.addEventListener('click', confirmNo);
     if (el.confirmSkip) el.confirmSkip.addEventListener('click', skipCurrent);
+    /* Tombol tutup ✕ di header tiap modal peta */
+    var petaCloseMap = [
+      ['peta-confirm-close', skipCurrent],
+      ['peta-address-close', skipCurrent],
+      ['peta-quick-close', closeQuick],
+      ['peta-origin-close', closeOrigin],
+      ['peta-contacts-close', closeContacts],
+      ['peta-note-close', closeNote]
+    ];
+    petaCloseMap.forEach(function (pair) {
+      var btn = $(pair[0]);
+      if (btn) btn.addEventListener('click', pair[1]);
+    });
     if (el.find) el.find.addEventListener('click', findPoint);
     if (el.savePoint) el.savePoint.addEventListener('click', savePoint);
     if (el.manualSave) el.manualSave.addEventListener('click', saveManual);
@@ -8327,6 +8725,9 @@
     if (s === 'cache') {
       return { sumber: 'cache', badge: 'Google', tooltip: 'Jarak & waktu dari cache rute Google (disimpan 6 jam)' };
     }
+    if (s === 'tersimpan') {
+      return { sumber: 'cache', badge: 'Tersimpan', tooltip: 'Rute Google dari rencana tersimpan — tidak memakai kuota' };
+    }
     return { sumber: 'perkiraan', badge: 'Perkiraan', tooltip: 'Perkiraan lokal: jarak garis lurus x 1,3; 25 km/jam jam sibuk, 35 km/jam normal' };
   }
 
@@ -8888,8 +9289,9 @@
       html += '<div class="peta-stop' + etoCls + '" data-key="' + esc(key) + '">';
       html += '<div class="peta-stop-top"><span class="peta-drag-handle" data-peta-drag="1" title="Tarik untuk pindah trip / ubah urutan" aria-label="Seret stop">⠿</span><span class="peta-stop-num" style="background:' + color + '">' + esc(String(s.urutan || si + 1)) + '</span>';
       html += '<b>' + esc(s.marking || '') + '</b><span class="peta-stop-qty">' + esc(String(Number(s.qty) || 0)) + ' koli</span>' + rencanaStatusBadgeHtml(s.status);
-      html += '<span class="peta-stop-eta">ETA <b>' + esc(s.eta || s.tiba || '-') + '</b> ' + rencanaEtaBadgeHtml(s) + '</span></div>';
-      html += '<button type="button" class="peta-btn peta-btn-sm peta-stop-action" data-peta-act="stop-aksi" data-trip="' + esc(tripId) + '" data-key="' + esc(key) + '"' + (busy ? ' disabled' : '') + '>⋯ Aksi</button>';
+      html += '<span class="peta-stop-eta">ETA <b>' + esc(s.eta || s.tiba || '-') + '</b> ' + rencanaEtaBadgeHtml(s) + '</span>';
+      html += petaIconBtnHtml('more', 'Aksi stop: pindah trip / split qty', 'data-peta-act="stop-aksi" data-trip="' + esc(tripId) + '" data-key="' + esc(key) + '"' + (busy ? ' disabled' : ''), 'peta-stop-action');
+      html += '</div>';
       var meta = esc(String(Number(s.qty) || 0)) + ' koli • ' + esc(rencanaFormatRingkas(s.cbm, 2)) + ' CBM • ' + esc(rencanaFormatRingkas(s.kg, 0)) + ' kg';
       if (s.tanpaDimensi === true || s.dimensiEstimasi === true) meta += ' • ± estimasi';
       if (s.selesai) meta += ' • selesai ' + esc(s.selesai);
@@ -8920,12 +9322,12 @@
       html += '</div></div>';
     });
     html += '</div>';
-    html += '<button type="button" class="peta-btn peta-btn-sm peta-add-trip" data-peta-act="tambah" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + '>+ Tambah marking</button>';
+    html += '<button type="button" class="peta-btn peta-btn-sm peta-add-trip" data-peta-act="tambah" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + ' title="Tambah marking ke trip ini">' + petaIcoSvg('plus') + '<span class="peta-label">Tambah marking</span></button>';
     html += '<div class="peta-trip-actions">';
-    html += '<button type="button" class="peta-btn peta-btn-sm peta-btn-primary" data-peta-act="muat" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + ' title="Terapkan urutan trip ini ke antrean Muat">Terapkan ke Muat</button>';
-    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="rgoogle" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + ' title="Panggil Google rute hanya untuk trip ini (memakai kuota bila belum di cache)">' + (busy && String(S.rencana.busyTrip || '') === String(tripId) ? 'Memanggil Google...' : 'Segarkan rute Google') + '</button>';
-    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="gmaps" data-trip="' + esc(tripId) + '">Buka di Google Maps</button>';
-    html += '<button type="button" class="peta-btn peta-btn-sm" data-peta-act="wa" data-trip="' + esc(tripId) + '">Salin ringkasan WhatsApp</button>';
+    html += petaIconBtnHtml('muat', 'Terapkan ke Muat', 'data-peta-act="muat" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : ''), 'peta-btn-primary');
+    html += petaIconBtnHtml('refresh', 'Segarkan rute Google (pakai kuota bila belum di cache)', 'data-peta-act="rgoogle" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + (busy && String(S.rencana.busyTrip || '') === String(tripId) ? ' aria-busy="true"' : ''), 'peta-act-rgoogle' + (busy && String(S.rencana.busyTrip || '') === String(tripId) ? ' is-busy' : ''));
+    html += petaIconBtnHtml('gmaps', 'Buka di Google Maps', 'data-peta-act="gmaps" data-trip="' + esc(tripId) + '"');
+    html += petaIconBtnHtml('chat', 'Salin ringkasan WhatsApp', 'data-peta-act="wa" data-trip="' + esc(tripId) + '"');
     html += '</div></div>';
     return html;
   }
@@ -9024,7 +9426,7 @@
     el.rencanaDynamic.innerHTML = html;
     el.rencanaDynamic.scrollTop = scrollTop;
     el.rencanaDynamic.classList.toggle('peta-rencana-compact', S.rencana.compact !== false);
-    if (el.rencanaRingkas) el.rencanaRingkas.textContent = S.rencana.compact ? 'Detail' : 'Ringkas';
+    if (el.rencanaRingkas) el.rencanaRingkas.classList.toggle('on', S.rencana.compact === true);
     if (el.rencanaMapTabs) el.rencanaMapTabs.innerHTML = hasil ? rencanaTripTabsHtml(hasil.trips || []) : '';
     rencanaRenderMap();
   }
@@ -9267,10 +9669,19 @@
     return rencanaSiapkanKandidat(rencanaInputSiap(), rencanaConfigSettings());
   }
 
+  /* Label tombol menyimpan ikon: hanya teks di dalam .peta-label yang diubah. */
+  function setBtnLabel(btn, text) {
+    if (!btn) return;
+    var lab = btn.querySelector('.peta-label');
+    if (lab) { lab.textContent = text; return; }
+    btn.textContent = text;
+  }
+
   function rencanaSetBusyUi(busy) {
     if (el.rencanaSaranin) {
       el.rencanaSaranin.disabled = !!busy;
-      el.rencanaSaranin.textContent = busy ? 'Menghitung...' : 'Hitung Ulang';
+      el.rencanaSaranin.classList.toggle('is-busy', !!busy);
+      setBtnLabel(el.rencanaSaranin, busy ? 'Menghitung…' : 'Hitung Ulang');
     }
   }
 
@@ -9410,6 +9821,16 @@
     S.rencana.busy = true;
     S.rencana.busyTrip = '';
     rencanaSetBusyUi(true);
+    /* Mode hemat kuota: susun rute lokal saja, tanpa memanggil Google sama sekali. */
+    if (S.rencana.tanpaGoogle) {
+      S.rencana.hasil = hasilLokal;
+      S.rencana.busy = false;
+      S.rencana.busyTrip = '';
+      rencanaSetBusyUi(false);
+      rencanaPesan('info', 'Mode Tanpa Google: rute memakai perkiraan lokal (0 kuota).');
+      rencanaRender();
+      return;
+    }
     rencanaPesan('info', 'Menyusun rute lokal, lalu mengambil rute Google per trip (bila kuota tersedia)...');
     rencanaRender();
     rencanaAmbilRuteGoogle(hasilLokal, {
@@ -9608,9 +10029,105 @@
     S.rencana.planDirty = true; rencanaSegarkanRingkasan(hasil); rencanaRender();
   }
 
+  function rencanaSudahAdaTripArmada(nama) {
+    var hasil = S.rencana.hasil;
+    if (!hasil || !Array.isArray(hasil.trips)) return false;
+    var nm = String(nama || '').toLowerCase();
+    for (var i = 0; i < hasil.trips.length; i++) {
+      if (String(((hasil.trips[i] || {}).armada || {}).nama || '').toLowerCase() === nm) return true;
+    }
+    return false;
+  }
+
+  /* Trip manual: dibuat tanpa memanggil Google (ETA perkiraan lokal = 0 kuota). */
+  function rencanaTambahTripManual() {
+    if (S.rencana.busy) return;
+    if (!S.rencana.hasil) {
+      var originCek = rencanaTitikValid(anchorPoint());
+      if (!originCek) { toast('Titik gudang belum diatur.'); return; }
+      S.rencana.origin = originCek;
+      S.rencana.hasil = {
+        tanggal: S.rencana.tanggal || rencanaTanggalBesok(),
+        trips: [],
+        pool: [],
+        perluDilengkapi: [],
+        tidakTertampung: [],
+        peringatan: [],
+        armadaTerpakai: [],
+        ringkasan: { jumlahTrip: 0, jumlahStop: 0, jumlahPool: 0, jumlahTidakTertampung: 0, totalJarakMeter: 0 },
+        sumberRute: 'perkiraan',
+        modeUrutan: S.rencana.settings && S.rencana.settings.modeUrutan === 'searah' ? 'searah' : 'deadline',
+        dariSheet: false
+      };
+      S.rencana.pendingFit = true;
+    }
+    rencanaBukaSheet('trip-baru', {});
+  }
+
+  function rencanaBuatTripManual(armadaNama, jamTeks) {
+    var hasil = S.rencana.hasil;
+    if (!hasil) { toast('Belum ada rencana. Tekan "Hitung Ulang" atau tambah trip manual lagi.'); return ''; }
+    if (S.rencana.busy) return '';
+    var nm = String(armadaNama || '').trim();
+    if (!nm) { toast('Pilih armada dulu.'); return ''; }
+    if (rencanaSudahAdaTripArmada(nm)) { toast('Armada ' + nm + ' sudah dipakai trip lain.'); return ''; }
+    var armSrc = null;
+    rencanaArmadaMaster().forEach(function (a) {
+      if (!armSrc && String(a.nama).toLowerCase() === nm.toLowerCase()) armSrc = a;
+    });
+    if (!armSrc) { toast('Armada ' + nm + ' tidak ditemukan di master armada.'); return ''; }
+    var menit = rencanaKeMenit(jamTeks);
+    if (menit == null) menit = rencanaKeMenit(S.rencana.settings && S.rencana.settings.jamBerangkat);
+    if (menit == null) menit = 7 * 60;
+    var trip = {
+      id: 'T' + ((hasil.trips || []).length + 1),
+      tipe: 'manual',
+      armada: rencanaArmadaSalin(armSrc),
+      stops: [],
+      routePolyline: '',
+      berangkatMenit: menit,
+      sumberRute: 'perkiraan',
+      jarakTotalMeter: 0
+    };
+    hasil.trips = (hasil.trips || []).concat([trip]);
+    var idx = hasil.trips.length - 1;
+    hasil.trips[idx] = rencanaEtaLokalTrip(hasil.trips[idx], false);
+    S.rencana.planDirty = true;
+    rencanaSegarkanRingkasan(hasil);
+    rencanaRender();
+    toast('Trip ' + (idx + 1) + ' dibuat (' + nm + ', berangkat ' + rencanaFormatMenit(menit) + ').');
+    return String(hasil.trips[idx].id || ('T' + (idx + 1)));
+  }
+
   function rencanaBukaSheet(kind, ctx) {
     var host = el.petaSheet; if (!host) return;
     S.sheet = { open: true, kind: kind, ctx: ctx || {} };
+    if (kind === 'trip-baru') {
+      var armPilih = rencanaArmadaMaster();
+      if (!armPilih.length) { toast('Belum ada armada di master. Atur dulu di menu Armada.'); return; }
+      var dipakai = {};
+      (((S.rencana.hasil && S.rencana.hasil.trips) || [])).forEach(function (t) {
+        var nm = String((t.armada && t.armada.nama) || '').toLowerCase();
+        if (nm) dipakai[nm] = true;
+      });
+      var optsArm = armPilih.map(function (a) {
+        var pakai = !!dipakai[String(a.nama).toLowerCase()];
+        return '<option value="' + esc(a.nama) + '"' + (pakai ? ' data-dipakai="1"' : '') + '>' +
+          esc(a.nama + (a.plat ? ' (' + a.plat + ')' : '') + (pakai ? ' • sudah dipakai' : '')) + '</option>';
+      }).join('');
+      var jamAwal = String((S.rencana.settings && S.rencana.settings.jamBerangkat) || '07:00');
+      host.innerHTML = '<div class="peta-sheet-card" role="dialog" aria-modal="true" aria-label="Tambah trip manual">' +
+        '<button class="peta-btn peta-sheet-close" data-sheet="close">Tutup</button>' +
+        '<h3>Trip manual (tanpa Google)</h3>' +
+        '<label>Armada<select data-sheet="armada">' + optsArm + '</select></label>' +
+        '<label>Jam berangkat<input type="time" data-sheet="jam" value="' + esc(jamAwal) + '"></label>' +
+        '<div class="peta-preview-hint">ETA dihitung perkiraan lokal, jadi menyusun trip manual tidak memakai kuota Google.</div>' +
+        '<button class="peta-btn peta-btn-primary" data-sheet="trip-buat">Buat trip &amp; pilih marking</button>' +
+        '</div>';
+      host.hidden = false;
+      return;
+    }
+
     if (kind === 'stop-aksi') {
       var trip = rencanaCariTrip(S.rencana.hasil, ctx.tripId), stop = null;
       (trip && trip.stops || []).some(function (s) { if (String(s.key || markKey(s.marking)) === String(ctx.key)) { stop = s; return true; } });
@@ -9644,6 +10161,15 @@
     var b = e.target.closest('[data-sheet]'); if (!b) return;
     var kind = b.getAttribute('data-sheet'), ctx = S.sheet.ctx || {}, host = el.petaSheet;
     if (kind === 'close') { host.hidden = true; return; }
+    /* Trip manual: buat trip lalu langsung pilih marking untuk trip tersebut. */
+    if (S.sheet.kind === 'trip-baru' && kind === 'trip-buat') {
+      var armSel = host.querySelector('[data-sheet="armada"]');
+      var jamInp = host.querySelector('[data-sheet="jam"]');
+      var tripIdBaru = rencanaBuatTripManual(armSel ? armSel.value : '', jamInp ? jamInp.value : '');
+      host.hidden = true;
+      if (tripIdBaru) rencanaBukaSheet('tambah-marking', { tripId: tripIdBaru });
+      return;
+    }
     var q = Number(host.querySelector('[data-sheet="qty"]') && host.querySelector('[data-sheet="qty"]').value);
     if (S.sheet.kind === 'stop-aksi' && (kind === 'remove' || kind === 'all')) rencanaBuangDariTrip(ctx.tripId, ctx.key, kind === 'all' ? Number(host.querySelector('[data-sheet="qty"]').max) : q);
     if (S.sheet.kind === 'stop-aksi' && (kind === 'move' || kind === 'split')) {
@@ -10306,8 +10832,9 @@
       var sisaCbm = Math.max(0, (Number(arm.kapasitasCbm) || 0) - totalCbm);
       var sisaKg = Math.max(0, (Number(arm.kapasitasKg) || 0) - totalKg);
       var sisaStop = Math.max(0, maxStop - stops.length);
-      trips.push({
+      var tripOut = {
         id: String(t.id || ('T' + (i + 1))),
+        idAsli: String(t.id || ('T' + (i + 1))),
         tipe: 'jauh',
         armada: arm,
         stops: stops,
@@ -10330,7 +10857,28 @@
         badgeRute: badge.badge,
         badgeTooltip: badge.tooltip,
         peringatan: peringatanTrip
-      });
+      };
+      /* Pakai rute Google tersimpan (tanpa memanggil Google) bila tersedia. */
+      var legsTersimpan = Array.isArray(t.routeLegs) ? t.routeLegs : [];
+      var originR = rencanaTitikValid(S.rencana.origin || anchorPoint());
+      if (t.routeTersimpan === true && legsTersimpan.length && originR) {
+        var legsValid = rencanaLegValid(legsTersimpan, stops.length, 'cache');
+        if (legsValid) {
+          var bmR = Number(t.routeBerangkatMenit);
+          if (!isFinite(bmR)) bmR = rencanaKeMenit(S.rencana.settings && S.rencana.settings.jamBerangkat);
+          var etaTersimpan = rencanaHitungEta(originR, stops, rencanaConfigSettings(), {
+            berangkatMenit: bmR,
+            legs: legsValid,
+            sumberRute: 'cache'
+          });
+          tripOut = rencanaTerapkanEtaKeTrip(tripOut, etaTersimpan, 'cache', rencanaConfigSettings());
+          var badgeS = rencanaBadgeRute('tersimpan');
+          tripOut.badgeRute = badgeS.badge;
+          tripOut.badgeTooltip = badgeS.tooltip;
+          tripOut.ruteTersimpan = true;
+        }
+      }
+      trips.push(tripOut);
     });
     var pool = ((data && Array.isArray(data.pool)) ? data.pool : []).filter(function (p) {
       return p && String(p.marking || '').trim() !== '';
@@ -10405,11 +10953,11 @@
     var hasil = S.rencana.hasil;
     if (!hasil) { toast('Belum ada rencana untuk disimpan. Tekan "Hitung Ulang" dulu.'); return; }
     S.rencana.saving = true;
-    if (el.rencanaSimpan) { el.rencanaSimpan.disabled = true; el.rencanaSimpan.textContent = 'Menyimpan...'; }
+    if (el.rencanaSimpan) { el.rencanaSimpan.disabled = true; setBtnLabel(el.rencanaSimpan, 'Menyimpan…'); }
     rencanaRender();
     rencanaKirimPlanServer({ date: tanggal, trips: hasil.trips || [], pool: hasil.pool || [] }).then(function (res) {
       S.rencana.saving = false;
-      if (el.rencanaSimpan) { el.rencanaSimpan.disabled = false; el.rencanaSimpan.textContent = 'Simpan Rencana'; }
+      if (el.rencanaSimpan) { el.rencanaSimpan.disabled = false; setBtnLabel(el.rencanaSimpan, 'Simpan Rencana'); }
       if (String(S.rencana.tanggal || '') !== tanggal) { rencanaRender(); return; }
       var resData = res || {};
       var jmlTrip = Number(resData.trips != null ? resData.trips : (hasil.trips || []).length) || 0;
@@ -10424,7 +10972,7 @@
       toast('Rencana kirim tersimpan.');
     }, function (err) {
       S.rencana.saving = false;
-      if (el.rencanaSimpan) { el.rencanaSimpan.disabled = false; el.rencanaSimpan.textContent = 'Simpan Rencana'; }
+      if (el.rencanaSimpan) { el.rencanaSimpan.disabled = false; setBtnLabel(el.rencanaSimpan, 'Simpan Rencana'); }
       var msg = err && err.message ? err.message : String(err);
       rencanaPesan('err', 'Gagal menyimpan rencana: ' + msg);
       toast('Gagal menyimpan rencana: ' + msg);
