@@ -93,6 +93,10 @@
 
   <title>Cargo Tally &amp; Warehouse OS</title>
 
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+
   <style>
 
     :root {
@@ -202,6 +206,12 @@
       --z-save: 10000;
 
       --z-auth: 20000;
+      --font-peta: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --peta-fs-xs: 10px;
+      --peta-fs-sm: 11px;
+      --peta-fs-md: 12px;
+      --peta-ctl-h: 32px;
+      --peta-ctl-h-sm: 28px;
 
     }
 
@@ -2711,54 +2721,113 @@
   .cargo-client-mode .bottom-nav .nav-btn[onclick*="peta"] { display: none !important; }
 
   #view-peta { padding-bottom: 96px; }
-  #peta-root { display: flex; flex-direction: column; gap: 10px; }
+  #peta-root {
+    display: flex; flex-direction: column; gap: 8px;
+    font-family: var(--font-peta);
+    -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  }
   #peta-root [hidden] { display: none !important; }
   #peta-root * { box-sizing: border-box; }
+  #peta-root b, #peta-root strong { font-weight: 800; letter-spacing: -0.005em; }
 
   #peta-root .peta-card {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
-    padding: 10px 12px;
+    padding: 9px 10px;
+    box-shadow: var(--shadow-1);
   }
-  #peta-root .peta-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-  #peta-root .peta-title { font-size: 15px; font-weight: 800; }
-  #peta-root .peta-sub { font-size: 11.5px; color: var(--muted, #6b7280); margin-top: 2px; }
-  #peta-root .peta-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  #peta-root .peta-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+  #peta-root .peta-title {
+    font-size: 14px; font-weight: 800; letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 6px;
+  }
+  #peta-root .peta-title::before {
+    content: ''; width: 7px; height: 16px; border-radius: 3px;
+    background: linear-gradient(180deg, var(--accent), var(--ok));
+    flex: 0 0 auto;
+  }
+  #peta-root .peta-sub { font-size: 10.5px; color: var(--muted, #6b7280); margin-top: 2px; line-height: 1.35; }
+  #peta-root .peta-sub .peta-sub-more { display: none; }
+  #peta-root .peta-sub:not(.peta-sub-open) {
+    display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  #peta-root .peta-sub-toggle {
+    appearance: none; border: 0; background: transparent; color: var(--accent);
+    font: inherit; font-size: 10.5px; font-weight: 800; padding: 0 2px; cursor: pointer;
+  }
+  #peta-root .peta-head-actions,
+  #peta-root .peta-filters {
+    display: flex; flex-wrap: nowrap; align-items: center; gap: 5px;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    padding-bottom: 1px;
+  }
+  #peta-root .peta-head-actions::-webkit-scrollbar,
+  #peta-root .peta-filters::-webkit-scrollbar { display: none; }
+  #peta-root .peta-head-actions > *, #peta-root .peta-filters > * { flex: 0 0 auto; }
   #peta-root .peta-chip {
     display: inline-flex; align-items: center; gap: 4px;
-    font-size: 11px; font-weight: 700; color: var(--muted);
+    font-size: var(--peta-fs-xs); font-weight: 700; color: var(--muted);
     background: var(--surface-2); border: 1px solid var(--line);
-    border-radius: 999px; padding: 4px 9px;
+    border-radius: 999px; padding: 3px 8px; white-space: nowrap;
   }
   #peta-root .peta-chip-osm { color: var(--warn-text); background: var(--warn-bg); border-color: var(--warn); }
   #peta-root .peta-badge-rute {
     display: inline-flex; align-items: center; gap: 4px;
-    font-size: 10.5px; font-weight: 700; color: var(--idle-text);
+    font-size: var(--peta-fs-xs); font-weight: 700; color: var(--idle-text);
     background: var(--idle-bg); border: 1px solid var(--line);
-    border-radius: 999px; padding: 2px 8px; white-space: nowrap;
+    border-radius: 999px; padding: 2px 7px; white-space: nowrap;
   }
 
+  /* ===== Tombol: berbasis ikon + label opsional ===== */
   #peta-root .peta-btn {
     appearance: none; border: 1px solid var(--line); background: var(--surface);
-    color: var(--text); border-radius: var(--radius-md); padding: 7px 11px;
-    min-height: var(--control-h); font-size: 12px; font-weight: 700; cursor: pointer; line-height: 1.2;
+    color: var(--text); border-radius: 10px; padding: 0 10px;
+    min-height: var(--peta-ctl-h); font-size: var(--peta-fs-md); font-weight: 700;
+    font-family: inherit; cursor: pointer; line-height: 1.15; letter-spacing: -0.01em;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap; transition: background .12s ease, border-color .12s ease, transform .12s ease;
   }
-  #peta-root .peta-btn:disabled { opacity: .55; cursor: not-allowed; }
-  #peta-root .peta-btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  #peta-root .peta-btn:active { transform: scale(.97); }
+  #peta-root .peta-btn:disabled { opacity: .5; cursor: not-allowed; }
+  #peta-root .peta-btn-primary {
+    background: var(--primary); border-color: var(--primary); color: var(--on-primary);
+    box-shadow: 0 1px 2px rgba(15,23,42,.18);
+  }
   #peta-root .peta-btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
-  #peta-root .peta-btn-sm { padding: 5px 8px; font-size: 11px; border-radius: var(--radius-sm); }
+  #peta-root .peta-btn-sm {
+    padding: 0 8px; font-size: var(--peta-fs-sm); border-radius: 8px;
+    min-height: var(--peta-ctl-h-sm);
+  }
+  #peta-root .peta-ico {
+    width: 15px; height: 15px; flex: 0 0 auto; display: block;
+    fill: none; stroke: currentColor; stroke-width: 2;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  #peta-root .peta-btn-sm .peta-ico { width: 13px; height: 13px; }
 
-  #peta-root .peta-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  /* Tombol ikon murni: kotak presisi untuk hemat ruang di HP */
+  #peta-root .peta-btn-icon {
+    padding: 0; width: var(--peta-ctl-h); min-width: var(--peta-ctl-h);
+    min-height: var(--peta-ctl-h); border-radius: 10px;
+  }
+  #peta-root .peta-btn-icon.peta-btn-sm { width: var(--peta-ctl-h-sm); min-width: var(--peta-ctl-h-sm); }
+  #peta-root .peta-btn-icon .peta-ico { width: 16px; height: 16px; }
+
+  /* Label tombol disembunyikan di layar kecil (ikon + title/aria-label tetap terbaca) */
+  #peta-root .peta-label { display: inline; }
+
+  #peta-root .peta-filters { margin-top: 7px; }
   #peta-root .peta-filters input,
   #peta-root .peta-filters select {
-    min-height: 32px; height: 32px; font-size: 12px; padding: 4px 8px; border-radius: 8px;
-    border: 1px solid var(--line, #e5e7eb); background: #fff; color: var(--text, #111827);
+    min-height: var(--peta-ctl-h); height: var(--peta-ctl-h); font-family: inherit;
+    font-size: var(--peta-fs-md); padding: 0 8px; border-radius: 8px;
+    border: 1px solid var(--line, #e5e7eb); background: var(--surface); color: var(--text, #111827);
   }
-  #peta-root #peta-search { flex: 1 1 170px; min-width: 140px; }
-  #peta-root .peta-filters select { flex: 0 1 150px; }
+  #peta-root #peta-search { flex: 1 1 150px; min-width: 120px; }
+  #peta-root .peta-filters select { flex: 0 1 132px; }
 
-  #peta-root .peta-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 10px; align-items: start; }
+  #peta-root .peta-body { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 8px; align-items: start; }
   #peta-root .peta-map-wrap { position: relative; height: min(72vh, 720px); min-height: 420px; }
   #peta-root #peta-map { width: 100%; height: 100%; border-radius: 12px; background: var(--surface-2); z-index: 1; }
   #peta-root .peta-origin-label {
@@ -2842,56 +2911,64 @@
 
   #peta-root .peta-sidebar {
     background: var(--surface); border: 1px solid var(--line);
-    border-radius: 12px; padding: 8px; display: flex; flex-direction: column; gap: 8px;
+    border-radius: 12px; padding: 7px; display: flex; flex-direction: column; gap: 6px;
     max-height: min(72vh, 720px); overflow: auto;
   }
-  #peta-root .peta-legend { display: flex; flex-wrap: wrap; gap: 5px; }
+  #peta-root .peta-legend { display: flex; flex-wrap: wrap; gap: 4px; }
   #peta-root .peta-legend-chip {
-    display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 4px; font-size: var(--peta-fs-xs); font-weight: 700;
     color: var(--text); background: var(--surface-2);
-    border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 999px; padding: 2px 7px; cursor: pointer;
+    font-family: inherit; line-height: 1.3;
   }
-  #peta-root .peta-legend-chip.off { opacity: .4; }
+  #peta-root .peta-legend-chip.off { opacity: .38; }
   #peta-root .peta-dot {
-    width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto;
-    box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--line);
+    width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto;
+    box-shadow: 0 0 0 1.5px var(--surface), 0 0 0 2.5px var(--line);
     background-image: radial-gradient(circle at 34% 30%, rgba(255,255,255,.7), rgba(255,255,255,0) 50%);
   }
-  #peta-root .peta-legend-empty { font-size: 11px; color: var(--muted, #6b7280); }
+  #peta-root .peta-legend-empty { font-size: var(--peta-fs-sm); color: var(--muted, #6b7280); }
 
-  #peta-root .peta-list { display: flex; flex-direction: column; gap: 6px; }
+  #peta-root .peta-list { display: flex; flex-direction: column; gap: 5px; }
   #peta-root .peta-item {
-    border: 1px solid var(--line); border-radius: 10px; padding: 7px 8px;
+    position: relative;
+    border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px;
     background: var(--surface); cursor: pointer;
+    transition: background .12s ease, border-color .12s ease;
   }
   #peta-root .peta-item:hover { background: var(--surface-2); }
-  #peta-root .peta-item-top { display: flex; align-items: center; gap: 6px; }
-  #peta-root .peta-item-top b { font-size: 12px; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #peta-root .peta-item-top input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--primary); cursor: pointer; }
-  #peta-root .peta-item-meta { font-size: 10.5px; color: var(--muted, #6b7280); margin-top: 3px; }
-  #peta-root .peta-item-addr { font-size: 11px; margin-top: 3px; line-height: 1.35; }
-  #peta-root .peta-item-note {
-    display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; padding: 4px 6px;
-    border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2);
-    font-size: 10.5px; color: var(--text); line-height: 1.35;
+  #peta-root .peta-item-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  #peta-root .peta-item-top b {
+    font-size: var(--peta-fs-md); flex: 1 1 auto; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -0.01em;
   }
-  #peta-root .peta-item-note b { flex: 0 0 auto; color: #475569; font-weight: 700; }
+  #peta-root .peta-item-top input[type="checkbox"] { width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--primary); cursor: pointer; margin: 0; }
+  #peta-root .peta-item-meta { font-size: var(--peta-fs-xs); color: var(--muted, #6b7280); margin-top: 2px; line-height: 1.35; }
+  #peta-root .peta-item-addr { font-size: var(--peta-fs-sm); margin-top: 2px; line-height: 1.3; color: var(--text); }
+  #peta-root .peta-item-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+  #peta-root .peta-item-note {
+    display: flex; align-items: center; gap: 5px; margin-top: 4px; padding: 3px 6px;
+    border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2);
+    font-size: var(--peta-fs-xs); color: var(--text); line-height: 1.3;
+  }
+  #peta-root .peta-item-note b { flex: 0 0 auto; color: var(--muted); font-weight: 800; }
   #peta-root .peta-item-note span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   #peta-root .peta-item-note .peta-btn { flex: 0 0 auto; margin-left: auto; }
   #peta-root .peta-item-note-empty { background: transparent; border-style: dashed; color: var(--muted, #6b7280); }
   #peta-root .peta-badge {
-    display: inline-block; font-size: 10px; font-weight: 800; border-radius: 999px;
-    padding: 2px 7px; margin-top: 4px;
+    display: inline-block; font-size: var(--peta-fs-xs); font-weight: 800; border-radius: 999px;
+    padding: 1px 7px; margin-top: 4px;
   }
   #peta-root .peta-badge-warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn); }
   #peta-root .peta-badge-ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok); }
-  #peta-root .peta-empty { font-size: 11.5px; color: var(--muted, #6b7280); text-align: center; padding: 12px 4px; }
+  #peta-root .peta-empty { font-size: var(--peta-fs-sm); color: var(--muted, #6b7280); text-align: center; padding: 12px 4px; line-height: 1.4; }
 
   #peta-root .peta-item-top .peta-dispatch {
     display: inline-flex; align-items: center; justify-content: center;
-    min-width: 62px; font-size: 9.5px; font-weight: 800; white-space: nowrap;
-    border-radius: 999px; padding: 2px 7px; border: 1px solid var(--line, #e5e7eb);
+    min-width: 0; font-size: 9.5px; font-weight: 800; white-space: nowrap;
+    border-radius: 999px; padding: 1px 6px; border: 1px solid var(--line, #e5e7eb);
     background: var(--surface-2, #f9fafb); color: var(--muted, #6b7280);
+    letter-spacing: 0.01em;
   }
   #peta-root .peta-dispatch-ready { background: var(--ok); color: var(--on-primary); border-color: var(--ok); }
   #peta-root .peta-dispatch-urgent { background: var(--over); color: var(--on-primary); border-color: var(--over); }
@@ -3196,7 +3273,8 @@
     #peta-root .peta-map-wrap { height: 46vh; min-height: 300px; }
     #peta-root .peta-sidebar { max-height: none; overflow: visible; }
     #peta-root .peta-grid { grid-template-columns: 1fr; }
-    #peta-root .peta-grid label:first-child { grid-column: auto; }\n    #peta-root .peta-rencana-ctrl {
+    #peta-root .peta-grid label:first-child { grid-column: auto; }
+    #peta-root .peta-rencana-ctrl {
       position: relative;
       top: auto;
       z-index: 4;
