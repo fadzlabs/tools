@@ -17743,9 +17743,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (!box) return;
     const fClient = document.getElementById('repFilterClient');
     const aktif = String((fClient && fClient.value) || '').trim().toUpperCase();
-    /* laporan mode batch tidak memuat kolom client -> pakai daftar client dari data */
-    const sumberClient = REPORT_CLIENT_LIST.length ? REPORT_CLIENT_LIST : reportClientList();
-    const list = [''].concat(sumberClient);
+    const list = [''].concat(REPORT_CLIENT_LIST);
     box.innerHTML = list.map(function (c) {
       const isAktif = String(c || '').toUpperCase() === aktif;
       var aksi = c ? 'salinLaporanClient(this.dataset.c)' : 'pilihClientLaporan(\'\')';
@@ -17756,8 +17754,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function pilihClientLaporan(nama) {
     const fClient = document.getElementById('repFilterClient');
     if (fClient) fClient.value = nama || '';
-    if (QUICK_REPORT_SCOPE !== 'LATEST') setReportScope('LATEST');
-    else renderQuickReportText();
+    /* tetap di mode yang sedang dipakai (Update/Sesi maupun Filter & Rekap) */
+    renderQuickReportText();
     renderReportClientChips();
   }
 
@@ -17956,11 +17954,19 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function formatGroupedReport(headerTitle, subHeader, entries, modeLabel) {
 
     /* F79-20261222-266: simpan client yang benar-benar ada di laporan ini */
-    const _fClientAktif = String((document.getElementById('repFilterClient') || {}).value || '').trim();
+    var _semuaEntries = entries || [];
 
-    if (!_fClientAktif) REPORT_CLIENT_LIST = Array.from(new Set(((entries || []).map(e => String((e && e.client) || '').trim())).filter(c => c && c !== '-')));
+    var _fClientAktif = String((document.getElementById('repFilterClient') || {}).value || '').trim().toUpperCase();
+
+    /* daftar client = client yang benar-benar ada di data laporan ini; jangan dihitung ulang saat laporan sudah difilter 1 client */
+    if (!_fClientAktif) REPORT_CLIENT_LIST = Array.from(new Set((_semuaEntries.map(e => String((e && e.client) || '').trim())).filter(c => c && c !== '-')));
 
     if (typeof renderReportClientChips === 'function') renderReportClientChips();
+
+    if (_fClientAktif) {
+      entries = _semuaEntries.filter(e => String((e && e.client) || '').trim().toUpperCase() === _fClientAktif);
+      if (String(subHeader || '').indexOf('Client:') === -1) subHeader = String(subHeader || '') + ' | Client: ' + _fClientAktif;
+    }
 
     if (!entries || entries.length === 0) {
 
