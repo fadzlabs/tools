@@ -3863,7 +3863,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         <option value="default">Urutan default</option>
         <option value="near">Terdekat</option>
       </select>
-      <button type="button" class="peta-chip peta-chip-toggle on" id="peta-route-toggle" title="Tampilkan/sembunyikan garis rute trip di peta" aria-label="Garis rute"><svg class="peta-ico" style="width:12px;height:12px"><use href="#peta-i-route"/></svg><span class="peta-label">Rute: tampil</span></button>
+      <button type="button" class="peta-chip peta-chip-toggle on" id="peta-route-toggle" title="Tampilkan/sembunyikan garis rute trip di peta" aria-label="Garis rute"><svg class="peta-ico" style="width:12px;height:12px"><use href="#peta-i-route"/></svg><span class="peta-label">Rute tampil</span></button>
       <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-route" title="Rute otomatis untuk marking Siap Kirim (klop)" aria-label="Rute otomatis"><svg class="peta-ico"><use href="#peta-i-route"/></svg><span class="peta-label">Rute otomatis</span></button>
     </div>
   </div>
@@ -5542,6 +5542,28 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         S.markerByMarking[markKey(item.dest.marking)] = marker;
       });
     });
+    autoFitJikaPerlu(daftar);
+  }
+
+  /* F79-20261222-279: kalau ada titik tujuan di luar layar, peta menyesuaikan sendiri
+     supaya pin langsung terlihat (dulu peta hanya menampilkan titik gudang). */
+  var _autoFitSig = '';
+  function autoFitJikaPerlu(daftar) {
+    try {
+      if (!S.map || !daftar || !daftar.length) return;
+      var kontainer = S.map.getContainer ? S.map.getContainer() : null;
+      if (!kontainer || kontainer.clientWidth < 60 || kontainer.clientHeight < 60) return;
+      var pts = [];
+      daftar.forEach(function (d) { var a = pointFor(d); if (a && isFinite(a.lat) && isFinite(a.lng)) pts.push([a.lat, a.lng]); });
+      if (!pts.length) return;
+      var sig = pts.map(function (p) { return p[0].toFixed(4) + ',' + p[1].toFixed(4); }).join(';');
+      if (sig === _autoFitSig) return;
+      _autoFitSig = sig;
+      var batas = S.map.getBounds();
+      var adaDiLuar = pts.some(function (p) { return !batas.contains(p); });
+      if (!adaDiLuar) return;
+      fitAll(true);
+    } catch (e) {}
   }
 
   // Sorot item daftar yang sesuai marking (dipakai saat marker peta diklik).
@@ -7320,7 +7342,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (el.routeToggle) el.routeToggle.addEventListener('click', function () {
       S.routeOn = !S.routeOn;
       el.routeToggle.classList.toggle('on', S.routeOn);
-      setBtnLabel(el.routeToggle, S.routeOn ? 'Rute: tampil' : 'Rute: sembunyi');
+      setBtnLabel(el.routeToggle, S.routeOn ? 'Rute tampil' : 'Rute sembunyi');
       renderRouteUtama();
       if (!S.mapR || !S.routeLayerR) return;
       if (S.routeOn) S.routeLayerR.addTo(S.mapR);
@@ -25056,6 +25078,69 @@ const KAS_PER_PAGE = 20;
   #peta-root .peta-item-toggle { width: 36px !important; height: 36px !important; }
   #peta-root .peta-trip-add { min-width: 36px !important; width: 36px !important; min-height: 36px !important; height: 36px !important; }
   #peta-root select { min-height: 36px !important; height: 36px !important; font-size: 12px !important; }
+}
+/* F79-20261222-280: kotak centang kartu peta jadi bulat rapi (sebelumnya kotak bawaan browser, terlihat rusak di HP) */
+#peta-root .peta-item-top input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none;
+  flex: 0 0 auto; width: 24px; height: 24px;
+  border: 2px solid var(--line); border-radius: 50%;
+  background: var(--surface); position: relative; margin: 0 2px; padding: 0; cursor: pointer;
+}
+#peta-root .peta-item-top input[type="checkbox"]:checked { border-color: currentColor; background: currentColor; }
+#peta-root .peta-item-top input[type="checkbox"]:checked::after {
+  content: ''; position: absolute; left: 50%; top: 46%;
+  width: 5px; height: 10px;
+  border-right: 2.5px solid var(--surface); border-bottom: 2.5px solid var(--surface);
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+#peta-root .peta-item-top input[type="checkbox"]:disabled { opacity: .4; cursor: default; }
+
+/* F79-20261222-279: Peta di HP — kontrol dirapikan jadi 3 kolom penuh, peta memakai sisa layar
+   (sebelumnya peta cuma 26vh sehingga separuh layar kosong dan baris tombol berlubang). */
+@media (max-width: 600px) {
+  /* baris judul: sisakan hanya yang penting; sisa tombol ada di menu ⋯ */
+  #peta-root .peta-sub { display: none !important; }
+  #peta-root #peta-geo-counter,
+  #peta-root #peta-route-counter,
+  #peta-root #peta-origin-chip { display: none !important; }
+  #peta-root .peta-head { gap: 6px; align-items: center; }
+  #peta-root .peta-title { font-size: 15px; }
+  #peta-root .peta-head-actions { flex-wrap: nowrap; overflow: visible; width: auto; flex: 0 0 auto; }
+  /* filter: 3 kolom rata, tanpa tombol yatim di baris kedua */
+  #peta-root .peta-filters { display: grid !important; grid-template-columns: 1fr 1fr 1fr; gap: 5px; margin-top: 6px; }
+  #peta-root .peta-filters > * { width: 100% !important; min-width: 0 !important; max-width: none !important; flex: none !important; }
+  #peta-root #peta-filter-ready { grid-column: 1; grid-row: 1; }
+  #peta-root #peta-search { grid-column: 2 / -1; grid-row: 1; }
+  #peta-root #peta-filter-time { grid-column: 1; grid-row: 2; }
+  #peta-root #peta-sort { grid-column: 2; grid-row: 2; }
+  #peta-root #peta-route-toggle { grid-column: 3; grid-row: 2; }
+  #peta-root .peta-filters select { text-overflow: ellipsis; }
+  /* peta mengisi sisa tinggi layar, daftar & legenda di bawahnya */
+  #view-peta { display: flex; flex-direction: column; min-height: calc(100vh - 152px); }
+  #view-peta > #peta-root, #peta-root { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 6px; }
+  #peta-root .peta-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 6px; align-items: stretch; }
+  #peta-root .peta-map-wrap { flex: 1 1 auto; height: auto !important; min-height: 250px; }
+  /* peta di dalam kotak flex harus dipatok absolut, kalau tidak tingginya jadi 0 (peta kosong) */
+  #peta-root .peta-map-wrap > #peta-map { position: absolute; inset: 0; height: 100% !important;}
+  #peta-root .peta-sidebar { flex: 0 0 auto; max-height: none; }
+  #peta-root .peta-list { max-height: 26vh !important; }
+  /* keterangan "Ketuk peta untuk menggeser" tetap di tengah-atas supaya tidak kepotong kiri */
+  #peta-root .peta-map-hint { top: 8px; bottom: auto; left: 50%; transform: translateX(-50%); max-width: calc(100% - 20px); }
+  /* chevron kartu (›) tadinya menumpuk di atas kotak centang — sisakan ruang di kanan */
+  #peta-root .peta-item-top { padding-right: 30px; }
+  #peta-root .peta-item-top input[type="checkbox"] { width: 24px !important; height: 24px !important; }
+}
+/* HP sempit (<= 400px): legenda jadi 2 x 2 rata, pilihan tidak terpotong ellipsis */
+@media (max-width: 400px) {
+  #peta-root .peta-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  #peta-root .peta-legend-chip { width: 100%; justify-content: flex-start; }
+  #peta-root .peta-filters select { font-size: 10.5px !important; padding: 0 4px !important; }
+}
+/* HP: chip garis rute pakai label supaya ikonnya tidak jadi teka-teki */
+@media (max-width: 600px) {
+  #peta-root #peta-route-toggle .peta-label { display: inline !important; }
+  #peta-root #peta-route-toggle { justify-content: center; gap: 4px; }
+  #peta-root .leaflet-control-attribution { font-size: 8px !important; padding: 0 3px !important; }
 }
 </style>
 
