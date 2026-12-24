@@ -24460,8 +24460,19 @@ const KAS_PER_PAGE = 20;
   function openAiPanel() {
     document.getElementById('aiFullPanel').classList.add('open');
     renderAiChatMessages();
-    startAiVoice();
+    autoStartAiVoiceIfAllowed();
     setTimeout(() => { const el = document.getElementById('aiChatInput'); if (el) el.focus(); }, 60);
+  }
+
+  /* F79-20261222-260: suara hanya mulai otomatis kalau izin mikrofon SUDAH diberikan.
+     Kalau belum, jangan minta izin mendadak — user tekan tombol "Bicara" sendiri. */
+  function autoStartAiVoiceIfAllowed() {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) return;
+      navigator.permissions.query({ name: 'microphone' }).then(function (st) {
+        if (st && st.state === 'granted') startAiVoice();
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   function closeAiPanel() {
