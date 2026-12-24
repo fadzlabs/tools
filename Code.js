@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261221-191-POD_PHONE_ALIGNMENT';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261222-255-UI_UX_RAPI';
 
 
 
@@ -10038,6 +10038,65 @@ function peta_writeDispatch_(map) {
   peta_storeWrite_('DISPATCH', map || {}, PETA_DISPATCH_PROP_);
 }
 
+// F79-192: Himpunan marking "Siap Kirim" (klop) = masterMarkDetails.isReadyToShip === true
+// (inQty == manifestQty dan balanceQty > 0). Hasil di-cache CacheService 60 detik agar
+// validasi dispatch tidak membaca ulang sheet Master Data & Activity Entri setiap kali.
+// Validasi setDispatch gagal bila data master tidak dapat dibaca.
+function peta_klopMarkSet_(ss) {
+  var cacheKey = 'PETA_KLOP_SET_V1';
+  try {
+    var cached = CacheService.getScriptCache().get(cacheKey);
+    if (cached) {
+      var parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {}
+  var set = {};
+  try {
+    var masterList = getMasterSummary_(ss);
+    var activities = getActivitiesData_(ss);
+    var activityIndex = buildActivityIndex_(activities);
+    var details = buildMasterMarkDetails_(masterList, activities, activityIndex);
+    (details || []).forEach(function (d) {
+      if (!d || !d.mark) return;
+      if (d.isReadyToShip === true) {
+        var k = String(d.mark).trim().toUpperCase().replace(/[^A-Z0-9]+/g, '');
+        if (k) set[k] = true;
+      }
+    });
+  } catch (e2) {
+    throw new Error('Validasi klop gagal membaca Master Data/Activity Entri: ' + (e2 && e2.message ? e2.message : e2));
+  }
+  try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(set), 60); } catch (e3) {}
+  return set;
+}
+
+// F79-192: Membuang dispatch kadaluarsa secara otomatis:
+// (i) marking sudah tidak klop (bukan Siap Kirim), atau
+// (ii) status 'urgent' dengan tanggal "at" sudah lewat hari ini (WIB, CARGO_TZ).
+// Mengembalikan { map, changed } — pemanggil menyimpan perubahan lewat peta_writeDispatch_.
+function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
+  var today = peta_dateKey_();
+  var klopSet = null;
+  try { klopSet = peta_klopMarkSet_(ss); } catch (e) { klopSet = null; }
+  var out = {};
+  var changed = false;
+  Object.keys(dispatchData || {}).forEach(function (k) {
+    var rec = dispatchData[k];
+    if (!rec || typeof rec !== 'object') { changed = true; return; }
+    var norm = String(k).toUpperCase().replace(/[^A-Z0-9]+/g, '');
+    var buang = false;
+    if (rec.status === 'urgent' && klopSet && !klopSet[norm]) buang = true;
+    if (!buang && rec.status === 'urgent') {
+      var atDate = String(rec.at || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(atDate) || atDate < today) buang = true;
+    }
+    if (buang) changed = true;
+    else out[k] = { status: rec.status === 'urgent' ? 'urgent' : 'ready', at: String(rec.at || '') };
+  });
+  return { map: out, changed: changed };
+}
+
 function peta_contactsKey_(marking) {
   return String(marking || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
 }
@@ -10075,17 +10134,15 @@ function peta_readNotes_(optRows) {
     var v = raw[k];
     var note = '';
     var vehicle = '';
-    var closed = false;
     if (v && typeof v === 'object') {
       note = String(v.note == null ? '' : v.note);
       vehicle = String(v.vehicle == null ? '' : v.vehicle);
-      closed = v.closed === true;
     } else {
       note = String(v == null ? '' : v);
     }
     note = note.replace(/\s+/g, ' ').trim().slice(0, 200);
     vehicle = vehicle.replace(/\s+/g, ' ').trim().slice(0, 40);
-    if (key && (note || vehicle || closed)) out[key] = { note: note, vehicle: vehicle, closed: closed };
+    if (key && (note || vehicle)) out[key] = { note: note, vehicle: vehicle };
   });
   return out;
 }
@@ -10101,17 +10158,15 @@ function peta_buildNotesMap_(destinations, base) {
     var rec = src[k];
     var note = String((rec && rec.note) || '').replace(/\s+/g, ' ').trim().slice(0, 200);
     var vehicle = String((rec && rec.vehicle) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-    var closed = !!(rec && rec.closed === true);
-    if (k && (note || vehicle || closed)) out[k] = { note: note, vehicle: vehicle, closed: closed };
+    if (k && (note || vehicle)) out[k] = { note: note, vehicle: vehicle };
   });
   (destinations || []).forEach(function (d) {
     var key = peta_contactsKey_(d && d.marking);
     if (!key) return;
-    var cur = out[key] || { note: '', vehicle: '', closed: false };
+    var cur = out[key] || { note: '', vehicle: '' };
     var note = d && d.note ? String(d.note).replace(/\s+/g, ' ').trim().slice(0, 200) : cur.note;
     var vehicle = d && d.vehicle ? String(d.vehicle).replace(/\s+/g, ' ').trim().slice(0, 40) : cur.vehicle;
-    var closed = cur.closed === true;
-    if (note || vehicle || closed) out[key] = { note: note, vehicle: vehicle, closed: closed };
+    if (note || vehicle) out[key] = { note: note, vehicle: vehicle };
     else delete out[key];
   });
   return out;
@@ -10304,6 +10359,13 @@ function peta_getTujuan(token) {
     var confirmData = peta_readConfirmMap_();
     var storeRows = peta_readStoreRows_();
     var dispatchData = peta_readDispatch_(storeRows);
+    // F79-192: Buang otomatis dispatch kadaluarsa (marking tidak lagi klop / 'urgent'
+    // lewat tanggalnya), lalu bersihkan hasil buang di sheet Peta_Data agar tidak menumpuk.
+    var dispSaring = peta_saringDispatchKadaluarsa_(dispatchData, ss);
+    dispatchData = dispSaring.map;
+    if (dispSaring.changed) {
+      try { peta_writeDispatch_(dispatchData); } catch (eDisp) {}
+    }
     var contactsData = peta_readContacts_(storeRows);
     var notesData = peta_readNotes_(storeRows);
 
@@ -10939,6 +11001,17 @@ function peta_setDispatch(payload, token) {
     if (status !== 'none' && status !== 'ready' && status !== 'urgent') throw new Error('Status tidak valid.');
 
     var key = marking.toUpperCase();
+
+    // F79-192: Siap/Urgent hanya untuk marking klop (isReadyToShip: inQty == manifestQty
+    // dan balanceQty > 0). Marking belum klop ditolak dengan pesan yang jelas.
+    if (status === 'ready' || status === 'urgent') {
+      var klopSet = peta_klopMarkSet_(SpreadsheetApp.getActiveSpreadsheet());
+      var normKey = key.replace(/[^A-Z0-9]+/g, '');
+      if (!klopSet[normKey]) {
+        throw new Error('Marking "' + marking + '" belum klop (qty masuk belum sama dengan manifest, atau balanceQty 0). Status Siap/Urgent hanya untuk marking Siap Kirim (klop).');
+      }
+    }
+
     var lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
@@ -11028,8 +11101,6 @@ function peta_saveNote(payload, token) {
     if (!marking) throw new Error('MARKING wajib diisi.');
     var note = String((payload && payload.note) == null ? '' : payload.note).replace(/\s+/g, ' ').trim().slice(0, 200);
     var vehicle = String((payload && payload.vehicle) == null ? '' : payload.vehicle).replace(/\s+/g, ' ').trim().slice(0, 40);
-    var closedRaw = payload ? payload.closed : false;
-    var closed = closedRaw === true || closedRaw === 1 || String(closedRaw == null ? '' : closedRaw).toLowerCase() === 'true';
     var address = String((payload && payload.address) == null ? '' : payload.address).replace(/\s+/g, ' ').trim().slice(0, 300);
 
     var key = peta_contactsKey_(marking);
@@ -11037,7 +11108,7 @@ function peta_saveNote(payload, token) {
     lock.waitLock(15000);
     try {
       var map = peta_readNotes_();
-      if (note || vehicle || closed) map[key] = { note: note, vehicle: vehicle, closed: closed };
+      if (note || vehicle) map[key] = { note: note, vehicle: vehicle };
       else delete map[key];
       peta_writeNotes_(map);
 
@@ -11069,7 +11140,6 @@ function peta_saveNote(payload, token) {
         marking: marking,
         note: note,
         vehicle: vehicle,
-        closed: closed,
         updatedRow: updatedRow,
         sheetStatus: sheetStatus
       });
@@ -11287,6 +11357,60 @@ function peta_ensurePlanSheet_(ss) {
   return sheet;
 }
 
+function peta_routeLegRingkas_(leg) {
+  if (!leg || typeof leg !== 'object') return null;
+  var jm = Number(leg.jarakMeter);
+  var dd = Number(leg.durasiDetik);
+  if (!isFinite(jm) || jm < 0 || !isFinite(dd) || dd < 0) return null;
+  return { jarakMeter: Math.round(jm), durasiDetik: Math.round(dd) };
+}
+
+/**
+ * Rekam rute trip untuk disimpan bersama rencana (store ROUTE_PLAN).
+ * Berisi polyline + legs + jam berangkat agar rute Google bisa dipakai ulang
+ * tanpa memanggil Google lagi (hemat kuota), termasuk dari perangkat lain.
+ */
+function peta_routeRecForPlan_(trip, routePolyline, sumber) {
+  var src = String(sumber || '').toLowerCase();
+  var poly = String(routePolyline || (trip && trip.routePolyline) || '').trim();
+  var legs = [];
+  var legKembali = null;
+  if (trip && Array.isArray(trip.leg)) {
+    trip.leg.forEach(function (lg) {
+      var r = peta_routeLegRingkas_(lg);
+      if (r) legs.push(r);
+    });
+  }
+  if (trip) legKembali = peta_routeLegRingkas_(trip.legKembali);
+  var dariGoogle = (src === 'google' || src === 'cache');
+  if (!dariGoogle && !legs.length) {
+    if (!poly) return null;
+    return {
+      polyline: poly,
+      legs: [],
+      legKembali: null,
+      sumberRute: src || 'perkiraan',
+      berangkatMenit: null,
+      jarakTotalMeter: 0,
+      durasiTotalMenit: 0,
+      tersimpan: false
+    };
+  }
+  if (!poly && !legs.length && !legKembali) return null;
+  var bm = Number(trip && trip.berangkatMenit);
+  if (!isFinite(bm)) bm = null;
+  return {
+    polyline: poly,
+    legs: legs,
+    legKembali: legKembali,
+    sumberRute: dariGoogle ? 'cache' : 'perkiraan',
+    berangkatMenit: bm,
+    jarakTotalMeter: Number(trip && trip.jarakTotalMeter) || 0,
+    durasiTotalMenit: Number(trip && trip.durasiTotalMenit) || 0,
+    tersimpan: true
+  };
+}
+
 function peta_getPlan(payload, token) {
   return peta_run_(function () {
     requireAuth_(token, 'peta_getPlan');
@@ -11336,7 +11460,22 @@ function peta_getPlan(payload, token) {
         continue;
       }
       if (!tripMap[tripKey]) {
-        tripMap[tripKey] = { id: tripKey, armada: row.armada, sumberRute: row.sumberRute || 'perkiraan', routePolyline: String(routeForDate[tripKey] || ''), stops: [] };
+        var routeRec = routeForDate[tripKey];
+        if (typeof routeRec === 'string') routeRec = { polyline: routeRec, legs: [], legKembali: null, sumberRute: '', tersimpan: false };
+        if (!routeRec || typeof routeRec !== 'object') routeRec = { polyline: '', legs: [], legKembali: null, sumberRute: '', tersimpan: false };
+        var legArr = Array.isArray(routeRec.legs) ? routeRec.legs : [];
+        var bmRec = Number(routeRec.berangkatMenit);
+        tripMap[tripKey] = {
+          id: tripKey,
+          armada: row.armada,
+          sumberRute: row.sumberRute || 'perkiraan',
+          routePolyline: String(routeRec.polyline || ''),
+          routeLegs: legArr,
+          routeLegKembali: routeRec.legKembali || null,
+          routeBerangkatMenit: isFinite(bmRec) ? bmRec : null,
+          routeTersimpan: routeRec.tersimpan === true && (legArr.length > 0 || !!routeRec.polyline),
+          stops: []
+        };
         tripOrder.push(tripKey);
       }
       tripMap[tripKey].stops.push({ urutan: row.urutan, marking: row.marking, qty: row.qty, cbm: row.cbm, kg: row.kg, eta: row.eta, status: row.status || 'tepat waktu' });
@@ -11376,7 +11515,10 @@ function peta_savePlan(payload, token) {
       var tripId = String(t.id || ('T' + (ti + 1))).trim() || ('T' + (ti + 1));
       var sumber = String(t.sumberRute || 'perkiraan').trim() || 'perkiraan';
       var routePolyline = String(t.routePolyline || '').trim();
-      if (routePolyline) routeForDate[tripId] = routePolyline;
+      // Simpan rute Google LENGKAP (legs/jarak/durasi/jam) agar bisa dipakai ulang
+      // tanpa memanggil Google lagi (hemat kuota), termasuk dari perangkat lain.
+      var routeRec = peta_routeRecForPlan_(t, routePolyline, sumber);
+      if (routeRec) routeForDate[tripId] = routeRec;
       var ada = false;
       stops.forEach(function (s, si) {
         if (!s) return;
