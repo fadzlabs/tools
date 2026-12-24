@@ -2226,17 +2226,6 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         </div>
 
-        <div class="chips" id="outFilterChips" style="margin-bottom:0;">
-
-          <div class="chip active" onclick="setOutFilter('ALL', this)">Stok</div>
-
-          <div class="chip" onclick="setOutFilter('KLOP', this)">Siap Kirim</div>
-
-          <div class="chip" onclick="setOutFilter('QUEUED', this)">Antrean</div>
-
-          <div class="chip" id="chipOutRedel" onclick="setOutFilter('REDEL', this)">Re-Del</div>
-
-        </div>
 
       </div>
 
@@ -2325,6 +2314,18 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
             <input type="text" id="outSearch" placeholder="Cari mark / TN..." oninput="renderOutCardList()">
 
           </div>
+
+                <div class="chips" id="outFilterChips" style="grid-column: 1 / -1; margin-bottom:0;">
+
+          <div class="chip active" onclick="setOutFilter('ALL', this)">Stok</div>
+
+          <div class="chip" onclick="setOutFilter('KLOP', this)">Siap Kirim</div>
+
+          <div class="chip" onclick="setOutFilter('QUEUED', this)">Antrean</div>
+
+          <div class="chip" id="chipOutRedel" onclick="setOutFilter('REDEL', this)">Re-Del</div>
+
+        </div>
 
         </div>
       <div id="outCardList"></div>
@@ -28260,6 +28261,37 @@ const KAS_PER_PAGE = 20;
 })();
 </script>
 
+<script>
+/* F79-20261222-271: saat mengetik di kolom cari, daftar digulir ke atas supaya hasil tidak tertutup baris sticky */
+(function () {
+  function gulirKeDaftar(el) {
+    if (!el) return;
+    if (window.scrollY < 80) return;
+    var sticky = el.parentNode ? el.parentNode.querySelector(".tally-sticky-filters, .muat-sticky-filters") : null;
+    if (!sticky) sticky = document.querySelector(".tally-sticky-filters, .muat-sticky-filters");
+    var tinggi = 0, atas = 0;
+    if (sticky) {
+      var cs = getComputedStyle(sticky);
+      tinggi = sticky.getBoundingClientRect().height;
+      atas = parseFloat(cs.top || "0") || 0;
+    }
+    var y = window.scrollY + el.getBoundingClientRect().top - (atas + tinggi + 4);
+    if (y < 0) y = 0;
+    window.scrollTo(0, y);
+  }
+  function pasang(idKolom, idDaftar) {
+    var inp = document.getElementById(idKolom);
+    if (!inp || inp.__gulirCari) return;
+    inp.__gulirCari = true;
+    inp.addEventListener("input", function () {
+      setTimeout(function () { gulirKeDaftar(document.getElementById(idDaftar)); }, 30);
+    });
+  }
+  function boot() { pasang("tallySearch", "tallyList"); pasang("outSearch", "outCardList"); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
+  setInterval(boot, 800);
+})();
+</script>
 </body>
 
 </html>
