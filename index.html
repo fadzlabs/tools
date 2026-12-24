@@ -545,6 +545,11 @@
       .grid-2 { grid-template-columns: 1fr; }
 
       .grid-3 { grid-template-columns: 1fr; }
+
+      /* F79-20261222-267: form pendek tetap 1 baris di HP supaya tidak buang ruang */
+      #view-bongkar .grid-2 { grid-template-columns: 1fr 1fr; }
+      #view-muat .grid-2 { grid-template-columns: 1fr 1fr; }
+      #modalQuickReport .grid-3 { grid-template-columns: 1.2fr 1fr 0.85fr; }
       .armada-form-grid { grid-template-columns: 1fr; }
 
       .mode-switch.summary-subtabs { grid-template-columns: repeat(2, 1fr); }
