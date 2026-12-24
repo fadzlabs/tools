@@ -7283,7 +7283,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     });
     if (el.rencanaMapFit) el.rencanaMapFit.addEventListener('click', function () { S.rencana.pendingFit = true; rencanaRenderMap(); });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && el.petaSheet && !el.petaSheet.hidden) el.petaSheet.hidden = true;
+      if (e.key !== 'Escape') return;
+      if (el.petaSheet && !el.petaSheet.hidden) { el.petaSheet.hidden = true; return; }
+      if (S.modal === 'rencana') closeRencana();
+    });
+    if (el.modalRencana) el.modalRencana.addEventListener('click', function (e) {
+      if (e.target === el.modalRencana) closeRencana();
     });
     if (el.rencanaOpen) el.rencanaOpen.addEventListener('click', openRencana);
     if (el.rencanaClose) el.rencanaClose.addEventListener('click', closeRencana);
