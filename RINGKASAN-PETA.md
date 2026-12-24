@@ -162,6 +162,40 @@ Dokumen uji: `UJI-PETA-HP.md` (10 bagian).
 
 ## 9. Riwayat versi
 
+### F79-20261222-256-MODE_PADAT (v256) — mode padat HP (1 layar tanpa scroll jauh)
+Arah dibalik dari rencana v256 lama: teks & jarak justru dirampingkan, bukan dibesarkan.
+Semua aturan dikunci di `@media (max-width: 600px)` di akhir stylesheet — desktop & tablet tidak tersentuh.
+
+| Tab (390x844) | Sebelum | Sesudah |
+|---|---|---|
+| Bongkar | 1.29x layar (lebih 246px) | 1.03x (lebih 27px) |
+| Denah | 1.18x (lebih 148px) | 1.00x — pas 1 layar |
+| Peta | 1.54x (lebih 458px) | 1.01x (lebih 9px) |
+| Muat, Summary, Dashboard | 1.00-1.08x | 1.00x |
+
+Yang dikecilkan (fungsi tetap, warna tidak diubah):
+- `--control-h` 44px -> 36px (semua input/tombol ikut lebih pendek).
+- `.card` padding 14 -> 8, `.card-title` 14px -> 13px, `label` 10.5px, `.grid-2/.grid-3` gap 10 -> 6.
+- `body` font 14 -> 13px, `.container` padding 12/14 -> 8/10, `.topbar` lebih ringkas (61 -> 51px).
+- `.chip` min-height 30px; baris filter lengket menempel di bawah topbar (`top: 51px`).
+- Bar melayang & bar status lebih tipis; sisa ruang bawah `body` 132 -> 96px (118px saat bar tampil).
+- **Peta**: peta 34vh -> 19vh (150-180px), kartu/daftar lebih tipis, `.peta-list` `max-height: 26vh`
+  dengan scroll internal supaya seluruh tab muat satu layar.
+- **Denah**: cari + pilih SIN berdampingan (grid 2 kolom), `padding-bottom` view dihapus.
+- **Bongkar**: label tanpa margin bawah, panel SIN/TN, banner batch, dan kartu lebih rapat.
+
+Penyetelan proporsional (putaran akhir):
+- **Denah**: kolom cari : pilih SIN = 1.7fr : 1fr supaya placeholder "Cari Mark / SIN / TN..." tidak terpotong.
+- **Peta**: peta 21vh (160-190px) & daftar 21vh — seimbang, tetap 1 layar; kotak cari 26 -> 36px dan
+  centang item 16 -> 22px di layar sentuh (v255 belum menjangkau keduanya); baris item jadi lebih tinggi
+  tetapi tetap di dalam daftar yang bisa di-scroll sehingga tinggi tab tidak bertambah.
+- **FAB chat**: saat bar melayang tampil, turun ke `bottom: 112px` — tadinya 172px mendarat di atas baris
+  chip "Sembunyi (0)" pada tata letak padat ini. Ukur: FAB 684-732, bar 741-788, baris chip 635-673 (tidak tumpang).
+- Sisa: hanya Bongkar +27px (x1.03) — sengaja dibiarkan agar chip tetap 36px (nyaman disentuh).
+
+Verifikasi (DOM terukur): 390 light+dark, 360, 320, tablet 768, desktop 1280 — tidak ada overflow
+horizontal; desktop tetap memakai ukuran lama. Uji JS `[Rencana] 44 lulus, 0 gagal`; `node --check Code.js` OK.
+
 ### F79-20261222-255-UI_UX_RAPI (v255) — UI/UX (Peta, Denah, dark mode)
 Hasil audit UI/UX lengkap (DOM terukur) — 4 perbaikan; fungsi & warna tidak diubah:
 - **D1 dark mode** — latar strip sub-tab Summary yang hardcode #f3f4f6 diganti var(--surface-2);

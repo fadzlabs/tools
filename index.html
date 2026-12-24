@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CARGO_BUILD_F79_20261222_255_UI_UX_RAPI -->
+<!-- CARGO_BUILD_F79_20261222_256_MODE_PADAT -->
 
 <html lang="id">
 
@@ -9,7 +9,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261222-255-UI_UX_RAPI';
+  window.CARGO_BUILD_VERSION = 'F79-20261222-256-MODE_PADAT';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1667,8 +1667,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       <span>Cargo Tally</span>
 
-      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v255 · API belum dicek</span>
-      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v255?</span>
+      <span class="brand-build brand-build-full" id="buildVersion" title="Versi UI dan backend">v256 · API belum dicek</span>
+      <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v256?</span>
 
     </div>
 
@@ -24976,6 +24976,70 @@ const KAS_PER_PAGE = 20;
     }
 
     .tally-item.muat-flash { animation: muatAllFlash .45s ease-out; }
+/* F79-20261222-256: MODE PADAT HP — teks & jarak diramping supaya muat 1 layar (desktop tidak tersentuh) */
+@media (max-width: 600px) {
+  /* F79-20261222-256: FAB turun tepat di atas bar melayang (sebelumnya 172px → menimpa baris chip) */
+  body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(112px + env(safe-area-inset-bottom)) !important; }
+  body { font-size: 13px; }
+  .container { padding: 8px 10px; }
+  .card { padding: 10px; margin-bottom: 8px; border-radius: 12px; }
+  .card-title { font-size: 13px; margin-bottom: 7px; }
+  .grid-2, .grid-3 { gap: 6px; }
+  .kpi-card { padding: 9px 10px; }
+  .topbar { padding: calc(6px + env(safe-area-inset-top)) 10px 6px; }
+  /* kontrol 44px -> 38px (masih nyaman disentuh, tetap >= 36px) */
+  button, input, select, textarea, .btn, .mode-btn, .filter-multi-btn { min-height: 38px !important; }
+  .view, #view-peta, #view-denah, #view-bongkar, #view-muat, #view-summary, #view-dashboard { padding-bottom: 10px !important; }
+  /* kontrol utama ikut turun: --control-h 44px -> 38px (semua input/tombol) */
+  :root { --control-h: 36px; }
+  /* sisa ruang bawah: cukup untuk nav, dan untuk bar melayang saat tampil */
+  body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body:has(.floating-save-bar.visible) { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+  .chip { min-height: 30px !important; }
+  /* Peta (pakai prefiks #peta-root supaya menang spesifisitas) */
+  #peta-root .peta-map-wrap { height: 21vh; min-height: 160px; max-height: 190px; }
+  #peta-root .peta-card { padding: 4px 6px; }
+  #peta-root .peta-head, #peta-root .peta-filters { gap: 4px; }
+  #peta-root .peta-item { padding: 2px 6px; }
+  #peta-root .peta-list { max-height: 21vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  /* kartu & panel lebih tipis */
+  .card { padding: 8px; }
+  .multi-sin-panel { padding: 6px 8px; margin-bottom: 6px; }
+  #missingTnBox { padding: 5px 8px; }
+  .chips { margin-bottom: 4px !important; }
+  body:has(.floating-save-bar.visible) { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }
+  .batch-banner { padding: 6px 10px; }
+  .card-title { margin-bottom: 5px; }
+  .hold-hint { font-size: 10px; }
+  .canvas-nav-bar { margin-bottom: 4px; }
+  /* label & jarak form lebih rapat */
+  label, .field-label, .form-label { margin-bottom: 0 !important; font-size: 10.5px !important; }
+  #view-bongkar .grid-2 { gap: 4px !important; }
+  #view-bongkar { padding-bottom: 0 !important; }
+  #missingTnBox { padding: 4px 8px !important; }
+  .multi-sin-panel { padding: 4px 8px !important; }
+  .batch-banner { padding: 4px 10px !important; }
+  /* bar melayang & bar status lebih tipis */
+  .floating-save-inner { padding: 6px 10px; border-radius: 12px; }
+  .floating-save-bar { bottom: calc(56px + env(safe-area-inset-bottom)); }
+  #dataStatusBar { padding: 4px 10px !important; font-size: 11px !important; }
+  body:has(.floating-save-bar.visible) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  /* baris filter lengket menempel pas di bawah topbar ringkas */
+  .tally-sticky-filters { top: 51px; padding: 3px 0 0; }
+  /* Denah: cari + pilih SIN berdampingan, sisa bawah dihapus */
+  #view-denah { padding-bottom: 0 !important; }
+  #view-denah .grid-2 { grid-template-columns: 1.7fr 1fr; gap: 6px; }
+  .tally-sticky-filters { padding: 4px 0 0; }
+  .batch-banner { padding: 8px 10px; margin-bottom: 8px; }
+  #missingTnBox { padding: 7px 9px; margin-top: 6px; }
+}
+/* F79-20261222-256: Peta — kotak cari & centang ikut ukuran sentuh (sebelumnya 26px & 16px) */
+@media (pointer: coarse) {
+  #peta-root #peta-search { min-height: 36px !important; font-size: 12px !important; }
+  #peta-root .peta-item-top input[type="checkbox"] {
+    width: 22px !important; height: 22px !important; margin: 0 2px !important;
+  }
+}
 /* F79-20261222-255: target sentuh Peta di layar sentuh — 26px → 36px (fungsi tetap) */
 @media (pointer: coarse) {
   #peta-root .peta-chip-btn,
