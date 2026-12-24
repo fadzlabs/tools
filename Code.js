@@ -601,9 +601,12 @@ function getInitialData(token, expectedRevision) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     ensureExtensionSheets_(ss);
 
+    /* Revisi data diambil dari tanggal ubah file di Drive.
+       Catatan: Spreadsheet tidak punya getLastUpdated() (dulu selalu gagal & kosong,
+       sehingga klien tidak pernah bisa memakai jalur "tidak berubah"). */
     let dataRevision = '';
     try {
-      dataRevision = String(ss.getLastUpdated().getTime());
+      dataRevision = String(DriveApp.getFileById(ss.getId()).getLastUpdated().getTime());
     } catch (e) {
       dataRevision = '';
     }
