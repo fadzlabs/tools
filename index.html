@@ -1478,6 +1478,7 @@
 #modalAiSettings { z-index: var(--z-modal-top); }
 .ai-fab-btn { position:fixed; right:14px; bottom:calc(124px + env(safe-area-inset-bottom)); z-index:var(--z-fab); width:48px; height:48px; border-radius:999px; background:var(--accent); color:var(--on-accent); border:none; box-shadow:var(--shadow-2); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; transition:transform .12s ease; }
 .ai-fab-btn:active { transform:scale(.95); }
+.ai-fab-btn.ai-fab-hidden { transform:translateY(96px); opacity:0; pointer-events:none; transition:transform .18s ease, opacity .18s ease; }
 /* F79-20261222-255: FAB chat naik saat bar melayang (Antrean/Simpan) tampil agar tidak menimpa tombol */
 body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe-area-inset-bottom)); }
 .ai-full-panel { position:fixed; inset:0; z-index:var(--z-ai-panel); background:var(--bg); display:none; flex-direction:column; }
@@ -25008,6 +25009,9 @@ const KAS_PER_PAGE = 20;
   .topbar { padding: calc(6px + env(safe-area-inset-top)) 10px 6px; }
   /* kontrol 44px -> 38px (masih nyaman disentuh, tetap >= 36px) */
   button, input, select, textarea, .btn, .mode-btn, .filter-multi-btn { min-height: 38px !important; }
+  /* F79-20261222-258: tombol ikon topbar 36x38 -> 44x44 (target sentuh nyaman).
+     Di layar < 340px tetap 36px supaya nama brand tidak pecah 2 baris. */
+  .topbar-actions .btn { min-height: 44px !important; }
   .view, #view-peta, #view-denah, #view-bongkar, #view-muat, #view-summary, #view-dashboard { padding-bottom: 10px !important; }
   /* kontrol utama ikut turun: --control-h 44px -> 38px (semua input/tombol) */
   :root { --control-h: 36px; }
@@ -25015,6 +25019,8 @@ const KAS_PER_PAGE = 20;
   body { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   body:has(.floating-save-bar.visible) { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
   .chip { min-height: 30px !important; }
+  /* F79-20261222-258: tombol ikon topbar 44x44 hanya pada HP >= 340px */
+  @media (min-width: 340px) { .topbar-actions .btn { min-width: 44px !important; } }
   /* Peta (pakai prefiks #peta-root supaya menang spesifisitas) */
   #peta-root .peta-map-wrap { height: 21vh; min-height: 160px; max-height: 190px; }
   #peta-root .peta-card { padding: 4px 6px; }
@@ -28208,6 +28214,28 @@ const KAS_PER_PAGE = 20;
     document.addEventListener('pointercancel', finishClientTap, true);
   };
   window.__cargoStartClientMode();
+</script>
+
+<script>
+/* F79-20261222-258: FAB Bantuan sembunyi saat halaman digulir ke bawah dan muncul lagi
+   saat pengguna menggulir ke atas / kembali ke atas — supaya tidak menimpa teks kartu. */
+(function () {
+  var fab = document.getElementById('aiFabBtn');
+  if (!fab) return;
+  var last = 0, ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    window.requestAnimationFrame(function () {
+      ticking = false;
+      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+      if (y > last + 10 && y > 120) fab.classList.add('ai-fab-hidden');
+      else if (y < last - 10 || y < 60) fab.classList.remove('ai-fab-hidden');
+      last = y;
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+})();
 </script>
 
 </body>
