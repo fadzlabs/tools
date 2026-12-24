@@ -1401,6 +1401,15 @@
     #modalPodDetail .pod-detail-scroll thead th, #modalSessionDetail .pod-detail-scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); box-shadow: inset 0 -1px 0 var(--line); }
 
     /* F79-20261222-255: latar ikut tema (sebelumnya #f3f4f6 hardcode → putih di dark mode) */
+    /* F79-20261222-265: pilihan client di modal Laporan */
+    .rep-client-chips { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 8px; scrollbar-width: none; -ms-overflow-style: none; }
+    .rep-client-chips::-webkit-scrollbar { display: none; }
+    .rep-client-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .rep-client-chip.aktif { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+    .rep-client-chip.aktif::before { content: '✓'; font-size: 11px; }
+    .rep-client-chip.aktif .rep-jumlah { opacity: .85; }
+    .rep-jumlah { font-weight: 600; opacity: .6; font-size: 11px; }
+
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; background: var(--surface-2); padding: 3px; border-radius: 10px; }
 
     .mode-btn { border: none; background: none; padding: 7px; border-radius: 8px; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--muted); }
@@ -12013,6 +12022,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       </div>
 
+      <div class="rep-client-chips" id="repClientChips" aria-label="Pilih client untuk laporan"></div>
+
       <div class="mode-switch" style="margin-bottom:8px;">
 
         <button type="button" class="mode-btn active" id="btnRepScopeBatch" onclick="setReportScope('BATCH')">Update / Sesi</button>
@@ -12037,7 +12048,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
             <label>Client</label>
 
-            <select id="repFilterClient" onchange="renderQuickReportText()"></select>
+            <select id="repFilterClient" onchange="renderQuickReportText(); renderReportClientChips()"></select>
 
           </div>
 
@@ -17713,6 +17724,46 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   /* ==================== LAPORAN CEPAT ==================== */
 
+  /* F79-20261222-265: pilihan client di modal Laporan. Chip aktif = client yang dipakai laporan. */
+  let REPORT_CLIENT_LIST = [];
+
+  function reportClientList() {
+    var details = (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.masterMarkDetails) || [];
+    var master = (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.master) || [];
+    return Array.from(new Set(details.map(function (d) { return d.client; }).concat(master.map(function (m) { return m.client; })).filter(Boolean))).sort();
+  }
+
+  function renderReportClientChips() {
+    const box = document.getElementById('repClientChips');
+    if (!box) return;
+    const fClient = document.getElementById('repFilterClient');
+    const aktif = String((fClient && fClient.value) || '').trim().toUpperCase();
+    /* laporan mode batch tidak memuat kolom client -> pakai daftar client dari data */
+    const sumberClient = REPORT_CLIENT_LIST.length ? REPORT_CLIENT_LIST : reportClientList();
+    const list = [''].concat(sumberClient);
+    box.innerHTML = list.map(function (c) {
+      const isAktif = String(c || '').toUpperCase() === aktif;
+      var aksi = c ? 'salinLaporanClient(this.dataset.c)' : 'pilihClientLaporan(\'\')';
+      return '<button type="button" class="rep-client-chip' + (isAktif ? ' aktif' : '') + '" data-c="' + escapeHtml(c) + '" onclick="' + aksi + '">' + (c ? escapeHtml(c) : 'Semua Client') + '</button>';
+    }).join('');
+  }
+
+  function pilihClientLaporan(nama) {
+    const fClient = document.getElementById('repFilterClient');
+    if (fClient) fClient.value = nama || '';
+    if (QUICK_REPORT_SCOPE !== 'LATEST') setReportScope('LATEST');
+    else renderQuickReportText();
+    renderReportClientChips();
+  }
+
+  /* F79-20261222-266: sekali klik chip client = laporan client itu langsung tersalin */
+  function salinLaporanClient(nama) {
+    const target = String(nama || '').trim();
+    if (!target) { pilihClientLaporan(''); return; }
+    pilihClientLaporan(target);
+    copyQuickReportText();
+  }
+
   function openQuickReport(kind) {
 
     QUICK_REPORT_KIND = kind;
@@ -17736,6 +17787,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     document.getElementById('repFilterStatus').value = 'ALL';
 
     populateReportSelectors(kind);
+
+    var gc = (typeof getGlobalClientFilter === 'function') ? getGlobalClientFilter() : '';
+
+    if (gc) { document.getElementById('repFilterClient').value = gc; }
+
+    renderReportClientChips();
 
     renderQuickReportText();
 
@@ -17892,6 +17949,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   // Header grup: "*SIN 12 • P. 15 • CLIENT*"
 
   function formatGroupedReport(headerTitle, subHeader, entries, modeLabel) {
+
+    /* F79-20261222-266: simpan client yang benar-benar ada di laporan ini */
+    const _fClientAktif = String((document.getElementById('repFilterClient') || {}).value || '').trim();
+
+    if (!_fClientAktif) REPORT_CLIENT_LIST = Array.from(new Set(((entries || []).map(e => String((e && e.client) || '').trim())).filter(c => c && c !== '-')));
+
+    if (typeof renderReportClientChips === 'function') renderReportClientChips();
 
     if (!entries || entries.length === 0) {
 
