@@ -913,6 +913,10 @@
 
     }
 
+    /* F79-20261222-272: chip melebar proporsional mengisi baris; kalau terlalu banyak tetap bisa digeser */
+    .chips .chip { flex: 1 0 auto; justify-content: center; }
+    .rep-client-chips .rep-client-chip { flex: 1 0 auto; justify-content: center; }
+
     .chip.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
 
     .chip.hide-klop-chip.active { background: var(--ok); border-color: var(--ok); color: var(--on-primary); }
