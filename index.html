@@ -516,7 +516,8 @@
 
     @media (max-width: 640px) {
 
-      html, body { max-width: 100%; overflow-x: hidden; }
+      /* F79-20261222-269: clip (bukan hidden) supaya sticky pencarian tetap jalan; browser lama tetap pakai hidden */
+      html, body { max-width: 100%; overflow-x: hidden; overflow-x: clip; }
 
       .topbar { padding: calc(8px + env(safe-area-inset-top)) 10px 8px; gap: 6px; }
       .brand { min-width: 0; gap: 6px; }
@@ -852,6 +853,17 @@
 
     }
 
+
+    /* F79-20261222-269: baris Filter SIN + Cari di tab Muat ikut menempel */
+    .muat-sticky-filters {
+
+      position: sticky; top: 61px; z-index: var(--z-sticky);
+
+      background: var(--bg); padding: 6px 0 2px;
+
+      box-shadow: 0 6px 12px -10px rgba(15,23,42,0.35);
+
+    }
 
     .tally-sticky-filters {
 
@@ -1449,7 +1461,8 @@
 
       padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 
-      font-size: 12px; white-space: pre-wrap; max-height: 320px; overflow-y: auto;
+      font-size: 12px; white-space: pre-wrap;
+      /* F79-20261222-270: tanpa kotak gulir sendiri - modal yang menggulir */
 
     }
 
@@ -2205,25 +2218,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         </div>
 
-        <div class="grid-2" style="margin-bottom:8px;">
 
-          <div>
-
-            <label>Filter SIN</label>
-
-            <select id="outSin" onchange="renderOutCardList()"></select>
-
-          </div>
-
-          <div>
-
-            <label>Cari Mark / TN</label>
-
-            <input type="text" id="outSearch" placeholder="Cari mark / TN..." oninput="renderOutCardList()">
-
-          </div>
-
-        </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
 
@@ -2313,6 +2308,25 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       </div>
 
+        <div class="grid-2 muat-sticky-filters" style="margin-bottom:8px;">
+
+          <div>
+
+            <label>Filter SIN</label>
+
+            <select id="outSin" onchange="renderOutCardList()"></select>
+
+          </div>
+
+          <div>
+
+            <label>Cari Mark / TN</label>
+
+            <input type="text" id="outSearch" placeholder="Cari mark / TN..." oninput="renderOutCardList()">
+
+          </div>
+
+        </div>
       <div id="outCardList"></div>
 
     </div>
@@ -17925,13 +17939,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     ])).sort();
 
-    const sins = Array.from(new Set([
-
-      ...details.map(d => d.sin).filter(Boolean),
-
-      ...master.map(m => m.sinCode).filter(Boolean)
-
-    ])).sort((a, b) => b.localeCompare(a));
+    /* F79-20261222-270: pilihan SIN hanya yang datanya sudah ada (sudah bongkar / sudah dikirim) */
+    const detailsAda = details.filter(d => kind === 'BONGKAR' ? (Number(d.inQty) || 0) > 0 : (Number(d.outQty) || 0) > 0);
+    const sins = Array.from(new Set(detailsAda.map(d => d.sin).filter(Boolean))).sort((a, b) => b.localeCompare(a));
 
     const fClient = document.getElementById('repFilterClient');
 
@@ -18454,7 +18464,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const today = todayStr();
 
-    let rows = (APP_DATA.masterMarkDetails || []).filter(d => d.outQty > 0 || d.balanceQty > 0);
+    /* F79-20261222-270: hanya yang sudah benar-benar dikirim (punya OUT) */
+    let rows = (APP_DATA.masterMarkDetails || []).filter(d => d.outQty > 0);
 
     if (fClient) rows = rows.filter(d => String(d.client || '').toUpperCase() === fClient);
 
@@ -18480,7 +18491,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       manifest: 0,
 
-      extra: ` (Sisa ${r.balanceQty} Koli)`
+      extra: r.balanceQty > 0 ? ` (Sisa ${r.balanceQty} Koli)` : ''
 
     }));
 
@@ -25020,6 +25031,7 @@ const KAS_PER_PAGE = 20;
   body:has(.floating-save-bar.visible) { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
   /* baris filter lengket menempel pas di bawah topbar ringkas */
   .tally-sticky-filters { top: 51px; padding: 3px 0 0; }
+  .muat-sticky-filters { top: 51px; padding: 3px 0 0; }
   /* Denah: cari + pilih SIN berdampingan, sisa bawah dihapus */
   #view-denah { padding-bottom: 0 !important; }
   #view-denah .grid-2 { grid-template-columns: 1.7fr 1fr; gap: 6px; }
