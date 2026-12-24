@@ -387,6 +387,12 @@
 
     .btn-sm { padding: 6px 10px; font-size: 12px; min-height: var(--control-h); border-radius: var(--radius-sm); }
 
+    /* F79-20261222-263: semua input tanggal tampil dd/mm/yyyy (format bawaan browser disembunyikan) */
+    .tgl-id-wrap { position: relative; display: block; }
+    .tgl-id-wrap input[type="date"] { color: transparent; }
+    .tgl-id-wrap input[type="date"]::-webkit-datetime-edit { color: transparent; }
+    .tgl-id-label { position: absolute; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text); font-weight: 700; white-space: nowrap; }
+    .tgl-id-label.kosong { color: var(--muted); font-weight: 500; }
     .btn-icon { padding: 7px; min-width: var(--control-h); min-height: var(--control-h); }
 
     .container { max-width: 960px; margin: 0 auto; padding: 12px 14px; }
@@ -738,7 +744,13 @@
 
       min-height: 36px;
 
+      /* F79-20261222-262: scrollbar disembunyikan supaya tidak menutupi chip SIN */
+
+      scrollbar-width: none; -ms-overflow-style: none;
+
     }
+
+    .multi-sin-grid::-webkit-scrollbar { display: none; height: 0; }
 
     .sin-pill-check {
 
@@ -9583,7 +9595,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function rencanaTanggalTampil(iso) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
-    return m ? (m[3] + '-' + m[2] + '-' + m[1]) : String(iso || '');
+    return m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(iso || '');
   }
 
   function rencanaWarnaTrip(i) {
@@ -12732,7 +12744,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     window.__cargoClientMode = isClient;
     window.__cargoClientLabel = isClient ? String(s.client || '') : '';
     if (!isClient) return;
-    var blocked = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1'];
+    var blocked = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1'];
     blocked.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
     try {
       var origSetItem = Storage.prototype.setItem;
@@ -12936,6 +12948,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     try {
 
+      const savedTnOverride = localStorage.getItem('CARGO_SIN_TN_OVERRIDE_V1');
+
+      if (savedTnOverride) SIN_TN_OVERRIDE = JSON.parse(savedTnOverride) || {};
+
+    } catch(e) {}
+
+    try {
+
       const savedTab = localStorage.getItem(STORAGE_KEY_ACTIVE_TAB);
 
       if (savedTab && MAIN_TABS.indexOf(savedTab) !== -1) ACTIVE_TAB = savedTab;
@@ -13021,6 +13041,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     return out;
 
+  }
+
+  function persistSinTnOverride() {
+    try { localStorage.setItem('CARGO_SIN_TN_OVERRIDE_V1', JSON.stringify(SIN_TN_OVERRIDE || {})); } catch (e) {}
   }
 
   function persistDraft() {
@@ -13405,7 +13429,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (infoEl) {
 
-      infoEl.textContent = `Sesi Kirim Hari Ini (${dateVal || '-'}): #${activeSesi} (Berikutnya otomatis: #${nextAuto})`;
+      infoEl.textContent = `Sesi Kirim Hari Ini (${fmtDateFull(dateVal) || '-'}): #${activeSesi} (Berikutnya otomatis: #${nextAuto})`;
 
     }
 
@@ -14105,7 +14129,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         const statusBar = document.getElementById('dataStatusBar');
 
         if (statusBar) statusBar.textContent = changed
-          ? 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-')
+          ? 'Terakhir sinkron: ' + fmtTsShort(res.lastSyncedAt || '-')
           : 'Data sudah terbaru';
 
       })
@@ -14225,7 +14249,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         reconcilePodPendingAfterLoad();
 
         if (statusBar) statusBar.textContent = changed
-          ? 'Terakhir sinkron: ' + fmtServerTsToDevice(res.lastSyncedAt || '-')
+          ? 'Terakhir sinkron: ' + fmtTsShort(res.lastSyncedAt || '-')
           : 'Data sudah terbaru';
 
         showToast(changed ? 'Tersinkronisasi' : 'Data sudah terbaru');
@@ -15162,6 +15186,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       SIN_TN_OVERRIDE[TARGET_MISSING_TN_SIN] = val;
 
     }
+
+    persistSinTnOverride();
 
     updateTallyMetricsOnly();
 
@@ -18594,7 +18620,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const key = sinNum + '||' + item.mark;
 
-      if (tnVal) SIN_TN_OVERRIDE[sinNum] = tnVal;
+      if (tnVal) { SIN_TN_OVERRIDE[sinNum] = tnVal; persistSinTnOverride(); }
 
       appendDraftStep(key, 1, false);
 
@@ -20221,6 +20247,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           CUSTOM_MARKS = CUSTOM_MARKS.filter(c => c.sinNum !== s);
 
         });
+
+        persistSinTnOverride();
 
         populateSinControls();
 
@@ -23790,7 +23818,7 @@ const KAS_PER_PAGE = 20;
   function fmtTsShort(v) {
     const s = fmtServerTsToDevice(v);
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
-    return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) + ' ' + m[4] + ':' + m[5] : s;
+    return m ? m[3] + '/' + m[2] + '/' + m[1] + ' ' + m[4] + ':' + m[5] : s;
   }
 
   function renderCashTable() {
@@ -23990,7 +24018,8 @@ const KAS_PER_PAGE = 20;
     const s = String(v == null ? '' : v).trim();
     if (!s || s === '-') return s || '-';
     const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : s;
+    /* F79-20261222-264: tahun 4 digit supaya seragam dd/mm/yyyy di semua tempat */
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
   }
 
   function cargoDateText(v) {
@@ -27829,7 +27858,7 @@ const KAS_PER_PAGE = 20;
       try { handleAuthFailure(errText(err)); } catch (e) {}
     };
 
-    var CLIENT_BLOCKED_KEYS = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1'];
+    var CLIENT_BLOCKED_KEYS = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1'];
 
     function finishLogin(res) {
       var isClient = String(res.role || '').toLowerCase() === 'client';
@@ -27975,7 +28004,7 @@ const KAS_PER_PAGE = 20;
           }
           localStorage.removeItem('CARGO_AI_CHAT_V1');
           if (session && String(session.role || '').toLowerCase() === 'client') {
-            ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1'].forEach(function (k) { localStorage.removeItem(k); });
+            ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1'].forEach(function (k) { localStorage.removeItem(k); });
           }
         } catch (e) {}
         finishLogout();
@@ -28100,6 +28129,47 @@ const KAS_PER_PAGE = 20;
     });
   }
   window.addEventListener('scroll', onScroll, { passive: true });
+})();
+</script>
+
+<script>
+/* F79-20261222-263: semua input tanggal menampilkan dd/mm/yyyy, bukan format bawaan browser. */
+(function () {
+  function fmt(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '')); return m ? (m[3] + '/' + m[2] + '/' + m[1]) : ''; }
+  function pasang() {
+    var list = document.querySelectorAll('input[type="date"]');
+    Array.prototype.forEach.call(list, function (inp) {
+      if (inp.__tglId || !inp.parentNode) return;
+      inp.__tglId = true;
+      var wrap = document.createElement('span');
+      wrap.className = 'tgl-id-wrap';
+      inp.parentNode.insertBefore(wrap, inp);
+      wrap.appendChild(inp);
+      var lbl = document.createElement('span');
+      lbl.className = 'tgl-id-label';
+      lbl.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(lbl);
+      try { lbl.style.left = getComputedStyle(inp).paddingLeft || '12px'; } catch (e) {}
+    });
+    sync();
+  }
+  function sync() {
+    var list = document.querySelectorAll('input[type="date"]');
+    Array.prototype.forEach.call(list, function (inp) {
+      var wrap = inp.parentNode;
+      if (!wrap || !wrap.classList || !wrap.classList.contains('tgl-id-wrap')) return;
+      var lbl = wrap.querySelector('.tgl-id-label');
+      if (!lbl) return;
+      var txt = fmt(inp.value);
+      lbl.classList.toggle('kosong', !txt);
+      txt = txt || 'dd/mm/yyyy';
+      if (lbl.textContent !== txt) lbl.textContent = txt;
+    });
+  }
+  function boot() { pasang(); setInterval(function () { pasang(); sync(); }, 400); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+  document.addEventListener('change', sync, true);
+  document.addEventListener('input', sync, true);
 })();
 </script>
 
