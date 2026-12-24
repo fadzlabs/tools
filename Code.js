@@ -592,6 +592,62 @@ function doGet(e) {
 
 
 
+/* F79-20261222-260: cache payload getInitialData.
+   Nilai CacheService dibatasi 100 KB per kunci, jadi JSON payload (±860 KB)
+   dipecah menjadi beberapa potong. Semua kegagalan cache diabaikan (null/false)
+   supaya aplikasi selalu bisa jatuh ke perhitungan biasa. */
+const INITIAL_DATA_CACHE_CHUNK = 60000;
+const INITIAL_DATA_CACHE_MAX = 24;
+const INITIAL_DATA_CACHE_TTL = 21600;
+
+function buildInitialDataCacheKey_(dataRevision, session) {
+  const rev = String(dataRevision || '').replace(/[^0-9]/g, '').slice(0, 20);
+  if (!rev) return '';
+  let tag = 'A';
+  if (session && session.role === 'client') {
+    const nama = normalizeAuthText_(session.client).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+    tag = 'C' + nama;
+  }
+  return 'ini_' + rev + '_' + tag;
+}
+
+function cacheGetChunks_(key) {
+  try {
+    const cache = CacheService.getScriptCache();
+    const n = Number(cache.get(key + ':n') || 0);
+    if (!n || n < 1 || n > INITIAL_DATA_CACHE_MAX) return null;
+    const keys = [];
+    for (let i = 0; i < n; i++) keys.push(key + ':' + i);
+    const parts = cache.getAll(keys);
+    let str = '';
+    for (let i = 0; i < n; i++) {
+      const part = parts[key + ':' + i];
+      if (part === undefined || part === null) return null;
+      str += part;
+    }
+    return str;
+  } catch (e) {
+    return null;
+  }
+}
+
+function cacheSetChunks_(key, json) {
+  try {
+    if (!key || typeof json !== 'string' || !json) return false;
+    const n = Math.ceil(json.length / INITIAL_DATA_CACHE_CHUNK);
+    if (n < 1 || n > INITIAL_DATA_CACHE_MAX) return false;
+    const obj = {};
+    for (let i = 0; i < n; i++) {
+      obj[key + ':' + i] = json.slice(i * INITIAL_DATA_CACHE_CHUNK, (i + 1) * INITIAL_DATA_CACHE_CHUNK);
+    }
+    obj[key + ':n'] = String(n);
+    CacheService.getScriptCache().putAll(obj, INITIAL_DATA_CACHE_TTL);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 function getInitialData(token, expectedRevision) {
 
   const session = requireAuth_(token, 'getInitialData');
@@ -617,6 +673,19 @@ function getInitialData(token, expectedRevision) {
         backendBuildVersion: CARGO_BACKEND_BUILD_VERSION,
         lastSyncedAt: Utilities.formatDate(new Date(), CARGO_TZ, 'yyyy-MM-dd HH:mm')
       };
+    }
+
+    /* F79-20261222-260: seluruh payload disimpan di cache per revisi data,
+       supaya permintaan berikutnya dengan revisi yang sama tidak perlu membaca
+       sheet lagi (baca Master + Activities saja ±2,5 dtk). */
+    const cacheKey = (dataRevision ? buildInitialDataCacheKey_(dataRevision, session) : '');
+    if (cacheKey) {
+      const cachedJson = cacheGetChunks_(cacheKey);
+      if (cachedJson) {
+        try {
+          return JSON.parse(cachedJson);
+        } catch (e) { /* cache rusak — lanjut hitung biasa */ }
+      }
     }
 
     const masterDataCache = {};
@@ -699,7 +768,9 @@ function getInitialData(token, expectedRevision) {
 
 
     if (scope) {
-      return buildClientPayload_(payload, scope, session, payloadActivities);
+      const clientPayload = buildClientPayload_(payload, scope, session, payloadActivities);
+      if (cacheKey) cacheSetChunks_(cacheKey, JSON.stringify(clientPayload));
+      return clientPayload;
     }
 
     payload.summary = getSummaryData_(ss);
@@ -708,6 +779,8 @@ function getInitialData(token, expectedRevision) {
     payload.stockCheck = buildStockDiscrepancyCheck_(masterMarkDetails, tracking);
     payload.aiStatus = getAiSettingsStatus_();
     payload.armadaList = getArmadaMasterList_(ss);
+
+    if (cacheKey) cacheSetChunks_(cacheKey, JSON.stringify(payload));
 
     return payload;
 
