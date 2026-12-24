@@ -24879,6 +24879,12 @@ const KAS_PER_PAGE = 20;
     .bottom-nav { padding-left: 1px; padding-right: 1px; }
   }
   /* Peta (pakai prefiks #peta-root supaya menang spesifisitas) */
+  /* F79-20261222-261: chip alamat gudang dipendekkan + angka kuota jadi ikon saja
+     supaya baris aksi Peta muat 1 baris (header 117px -> 77px). Angka kuota tetap
+     ada di title tooltip dan muncul lagi di layar > 600px. */
+  #peta-root #peta-origin-chip { max-width: 96px !important; }
+  #peta-root #peta-geo-counter .peta-counter-num,
+  #peta-root #peta-route-counter .peta-counter-num { display: none !important; }
   /* F79-20261222-259: tinggi peta ikut tinggi layar (proporsional antar HP),
      batas lama 190px membuat peta kecil di HP tinggi dan besar di HP pendek. */
   #peta-root .peta-map-wrap { height: clamp(160px, 26vh, 300px); min-height: 160px; max-height: none; }
