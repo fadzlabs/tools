@@ -1640,6 +1640,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       .pod-chips { width: 100%; min-width: 0; }
       .pod-chip { flex: 1 1 0; min-width: 0; padding: 7px 4px; font-size: 11px; }
       .pod-scroll { overflow-x: hidden; overflow-y: auto; }
+      .pod-scroll { scrollbar-width: none; -ms-overflow-style: none; padding-right: 2px; }
+      .pod-scroll::-webkit-scrollbar { width: 0; height: 0; display: none; }
       /* F79-20261222-276: checklist POD di HP jadi kartu 3 baris yang padat */
       .pod-table { width: 100%; min-width: 0; table-layout: auto; }
       .pod-table thead { display: none; }
