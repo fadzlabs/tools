@@ -18752,40 +18752,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
-  function quickOutFromMap(idx) {
-
-    const item = APP_DATA.floorplan[idx];
-
-    if (!item) return;
-
-    const sinNum = lclKey(item.sin || '');
-
-    const meta = findAutoMetaForMark(sinNum, item.mark);
-
-    const totalStock = Number(item.qty) || 0;
-
-    const avail = Math.max(0, totalStock - getQueuedOutQty(sinNum, item.mark));
-
-    let queuedOk = false;
-
-    if (avail > 0) {
-
-      queuedOk = enqueueOutItem({
-
-        sinNum, sinCode: item.sin, mark: item.mark, qty: avail, maxStock: totalStock,
-
-        partai: meta.partai || item.partai || '', tn: item.tn || meta.tn || '', returnProof: false, remark: ''
-
-      }, true);
-
-    }
-
-    switchTab('muat');
-
-    if (queuedOk) showToast(`${item.mark} masuk Pengiriman`);
-
-  }
-
+  /* F79-20261222-277: quickOutFromMap versi lama (tanpa draftQty) dihapus — versi aktif ada di blok denah pintar */
     function doDeleteSpotBox(idx) {
       const item = APP_DATA.floorplan[idx];
       if (!item) return;
