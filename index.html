@@ -11462,13 +11462,25 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return hasil;
   }
 
+  /* F79-20261222-257: cache memori rencana tersimpan per tanggal (60 detik)
+     supaya pindah ke tab Peta tidak memanggil peta_getPlan lagi. */
+  var RENCANA_CACHE = { tanggal: '', at: 0, data: null };
+  var RENCANA_CACHE_MS = 60000;
+  function rencanaCacheLupakan() {
+    RENCANA_CACHE.tanggal = '';
+    RENCANA_CACHE.at = 0;
+    RENCANA_CACHE.data = null;
+  }
+
   function rencanaMuatTersimpan(autoCompute) {
     var tanggal = String(S.rencana.tanggal || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) return;
     if (S.rencana.busy) return;
     var seq = (Number(S.rencana.loadSeq) || 0) + 1;
     S.rencana.loadSeq = seq;
-    rencanaAmbilPlanServer({ date: tanggal }).then(function (data) {
+    var pakaiCache = !!(RENCANA_CACHE.data && RENCANA_CACHE.tanggal === tanggal && (Date.now() - RENCANA_CACHE.at) < RENCANA_CACHE_MS);
+    (pakaiCache ? Promise.resolve(RENCANA_CACHE.data) : rencanaAmbilPlanServer({ date: tanggal })).then(function (data) {
+      if (!pakaiCache) { RENCANA_CACHE.tanggal = tanggal; RENCANA_CACHE.at = Date.now(); RENCANA_CACHE.data = data; }
       if (seq !== S.rencana.loadSeq) return;
       if (S.rencana.busy) return;
       if (String(S.rencana.tanggal || '') !== tanggal) return;
@@ -11529,6 +11541,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var waktu = String(resData.updatedAt || '');
       S.rencana.dariSheet = false;
       S.rencana.planDirty = false;
+      rencanaCacheLupakan();
       S.rencana.savedInfo = 'Rencana tersimpan ' + rencanaTanggalTampil(tanggal) + ' (' + jmlTrip + ' trip, ' + jmlStop + ' stop)' + ((oleh || waktu) ? ' — ' + [oleh, waktu].filter(function (x) { return !!x; }).join(' • ') : '');
       rencanaPesan('ok', 'Rencana kirim ' + rencanaTanggalTampil(tanggal) + ' tersimpan (' + jmlTrip + ' trip, ' + jmlStop + ' stop).');
       rencanaRender();
