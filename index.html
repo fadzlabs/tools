@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-423';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-424';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -5041,10 +5041,17 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return S.readyCache[key] || null;
   }
 
+  /* F79-20261225-424: indeks kontak dibangun SEKALI per objek contacts (A2).
+     Dulu dibangun ulang di setiap kartu -> O(n x kontak) setiap render. */
+  var _idxContactsSrc = null;
+  var _idxContactsOut = null;
   function contactsIndex() {
     var src = (S.data && S.data.contacts) || {};
+    if (src === _idxContactsSrc && _idxContactsOut) return _idxContactsOut;
     var out = {};
     Object.keys(src).forEach(function (k) { out[markKey(k)] = src[k]; });
+    _idxContactsSrc = src;
+    _idxContactsOut = out;
     return out;
   }
 
@@ -6015,12 +6022,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     _autoFitSig = '';
   }
 
-  function renderMarkers() {
+  function renderMarkers(daftarIn) {
     if (!S.map || !S.layer) return;
     S.layer.clearLayers();
     S.markerByMarking = {};
     renderRouteUtama();
-    var daftar = visibleDests();
+    /* F79-20261225-424 (A5): kalau pemanggil sudah menghitung daftar,
+       pakai itu — dulu filter dijalankan dua kali (marker + list). */
+    var daftar = daftarIn || visibleDests();
     sinkronStatusPeta();
     nearbyGroups(daftar).forEach(function (group) {
       var items = group.items;
@@ -6042,7 +6051,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       });
     });
     var btnMapAll = document.getElementById('peta-map-all');
-    if (btnMapAll) btnMapAll.textContent = 'Semua titik (' + S.layer.getLayers().length + ')';
+    /* F79-20261225-424: dulu menghitung layer (cluster), bukan jumlah marking (B2). */
+    if (btnMapAll) btnMapAll.textContent = 'Semua titik (' + daftar.length + ')';
     autoFitJikaPerlu(daftar);
   }
 
@@ -6179,8 +6189,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         S.filter.ready = !S.filter.status.belumklop;
         if (el.filterReady) el.filterReady.classList.toggle('on', S.filter.ready);
         renderLegend();
-        renderMarkers();
-        renderList();
+        var _dft = visibleDests();
+        renderMarkers(_dft);
+        renderList(_dft);
       });
       el.legend.appendChild(chip);
     });
@@ -6202,8 +6213,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         STATUS_ORDER.forEach(function (x) { S.filter.status[x] = true; });
       }
       renderLegend();
-      renderMarkers();
-      renderList();
+      var _dft = visibleDests();
+      renderMarkers(_dft);
+      renderList(_dft);
     };
     chipSemua.addEventListener('click', toggleSemua);
     el.legend.appendChild(chipSemua);
@@ -6214,10 +6226,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (mapAll) mapAll.onclick = zoomSemuaTitik;
   }
 
-  function renderList() {
+  function renderList(daftarIn) {
     if (!el.list) return;
     el.list.innerHTML = '';
-    var list = visibleDests();
+    var list = daftarIn || visibleDests();
     var readySet = readyMarkSet();
     var doneSet = doneMarkSet();
     if (!list.length) {
@@ -6487,6 +6499,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     /* F79-20261225-358: klik beruntun (1× Siap, 2× Urgent, 3× batal) tidak ada yang
        hilang — permintaan terakhir yang menang dan dikirim berurutan di latar. */
     dest._minta = status;
+    /* F79-20261225-424 (B1): simpan status LAMA supaya bisa dikembalikan
+       kalau penyimpanan ke sheet gagal. */
+    if (dest._rollback === undefined) dest._rollback = dest.dispatch ? { status: dest.dispatch.status, at: dest.dispatch.at } : null;
     /* tampilan langsung berubah (optimistis) walau simpan ke sheet masih jalan —
        jadi klik berikutnya menghitung siklus dari status terbaru. */
     dest.dispatch = status === 'none' ? null : { status: status, at: '' };
@@ -6514,16 +6529,23 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         }
       }
       saveCache();
+      dest._rollback = undefined;
       toast(status === 'ready' ? 'Ditandai Siap.' : status === 'urgent' ? 'Ditandai Urgent.' : 'Tanda dikembalikan.');
     }).catch(function (err) {
+      /* F79-20261225-424 (B1): gagal simpan -> kembalikan status lama supaya
+         kartu tidak menampilkan status yang tidak tersimpan di sheet. */
+      dest.dispatch = dest._rollback === undefined ? null : dest._rollback;
+      dest._rollback = undefined;
+      dest._minta = undefined;
       toast('Gagal menyimpan tanda: ' + (err && err.message ? err.message : String(err)));
     }).then(function () {
       delete S.checkBusy[key];
       if (dest._minta && dest._minta !== status) { kirimDispatch(dest); return; }
       delete dest.dispatchPending;
       renderLegend();
-      renderMarkers();
-      renderList();
+      var _dft = visibleDests();
+      renderMarkers(_dft);
+      renderList(_dft);
     });
   }
 
@@ -6566,8 +6588,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     renderLegend();
     renderOriginMarker();
     renderMeMarker();
-    renderMarkers();
-    renderList();
+    var _dft = visibleDests();
+    renderMarkers(_dft);
+    renderList(_dft);
     renderRouteUtama();
     if (S.rencana.hasil) rencanaRenderMap();
   }
@@ -8306,25 +8329,34 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       S.filter.ready = !S.filter.ready;
       el.filterReady.classList.toggle('on', S.filter.ready);
       renderLegend();
-      renderMarkers();
-      renderList();
+      var _dft = visibleDests();
+      renderMarkers(_dft);
+      renderList(_dft);
     });
     if (el.search) el.search.addEventListener('input', function () {
-      S.filter.q = el.search.value || '';
-      renderLegend();
-      renderMarkers();
-      renderList();
+      /* F79-20261225-424: debounce 180ms — dulu tiap ketikan membangun ulang
+         seluruh kartu + semua marker Leaflet (A1). */
+      if (el.search._tCari) clearTimeout(el.search._tCari);
+      el.search._tCari = setTimeout(function () {
+        S.filter.q = el.search.value || '';
+        renderLegend();
+        var _dft = visibleDests();
+        renderMarkers(_dft);
+        renderList(_dft);
+      }, 180);
     });
     if (el.filterTime) el.filterTime.addEventListener('change', function () {
       S.filter.time = el.filterTime.value || '';
       renderLegend();
-      renderMarkers();
-      renderList();
+      var _dft = visibleDests();
+      renderMarkers(_dft);
+      renderList(_dft);
     });
     if (el.sort) el.sort.addEventListener('change', function () {
       S.filter.sort = el.sort.value || 'default';
-      renderMarkers();
-      renderList();
+      var _dft = visibleDests();
+      renderMarkers(_dft);
+      renderList(_dft);
     });
     if (el.confirmYes) el.confirmYes.addEventListener('click', confirmYes);
     if (el.confirmNo) el.confirmNo.addEventListener('click', confirmNo);
@@ -30590,7 +30622,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
 #peta-root .out-session-info, .out-session-info {
   font-size: 11px; color: #475569; margin: 2px 0 4px; line-height: 1.3;
 }
-/* F79-20261225-423: keterangan "Sesi Kirim Hari Ini ... Berikutnya otomatis"
+/* F79-20261225-424: keterangan "Sesi Kirim Hari Ini ... Berikutnya otomatis"
 disembunyikan di HP (hemat ruang), tetap tampil di layar lebar. */
 @media (max-width: 899px) {
   #peta-root .out-session-info, .out-session-info { display: none !important; }
