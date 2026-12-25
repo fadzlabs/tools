@@ -2212,6 +2212,21 @@ function syncAndGetAutoFloorplan_(ss, masterList, tracking, activities) {
 
 
 
+/* F79-20261225-422 (B-9): Request_Log ditulis PENDING sebelum data diubah,
+   lalu ditandai DONE di akhir. Kalau proses mati di tengah, id sudah tercatat
+   sehingga retry tidak menulis dobel. */
+function reqLogMulai_(reqSheet, reqId, tag, jumlah) {
+  if (!reqId) return 0;
+  var now = Utilities.formatDate(new Date(), CARGO_TZ, 'yyyy-MM-dd HH:mm:ss');
+  reqSheet.appendRow([reqId, now, 'PENDING_' + tag, jumlah]);
+  return reqSheet.getLastRow();
+}
+function reqLogSelesai_(reqSheet, rowLog, reqId, tag, jumlah) {
+  if (!rowLog) return;
+  var now = Utilities.formatDate(new Date(), CARGO_TZ, 'yyyy-MM-dd HH:mm:ss');
+  reqSheet.getRange(rowLog, 1, 1, 4).setValues([[reqId, now, tag, jumlah]]);
+}
+
 function ensureRequestLogSheet_(ss) {
 
   let sheet = ss.getSheetByName(SHEET_NAMES.REQUEST_LOG);
@@ -3524,7 +3539,7 @@ function resolveOutboundSourceTn_(cleanSin, mark, activityIndex, floorplanItems,
 
 
 
-/* F79-20261225-421: cari sheet aktivitas berdasarkan header (kolom B = SIN),
+/* F79-20261225-422: cari sheet aktivitas berdasarkan header (kolom B = SIN),
    bukan nama tetap. Di spreadsheet nyata namanya "Recapitulation Cargo Delivery". */
 function getActivitySheet_(ss) {
   var nama = SHEET_NAMES.ACTIVITY;
@@ -3624,6 +3639,9 @@ function saveActivityBatch(payload, token) {
       }
 
     }
+
+    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
+    const rowLogB9_ = reqLogMulai_(reqSheet, requestId, 'SAVE', (payload.items || []).length);
 
 
 
@@ -4050,7 +4068,7 @@ function saveActivityBatch(payload, token) {
 
       const tsNow = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
 
-      reqSheet.appendRow([requestId, tsNow, 'SAVE_' + actType, leftCols.length]);
+      reqLogSelesai_(reqSheet, rowLogB9_, requestId, 'SAVE_' + actType, leftCols.length);
 
     }
 
@@ -4104,7 +4122,7 @@ function saveActivityBatch(payload, token) {
 
 
 
-/* F79-20261225-421 (B-8): satu bentuk respons untuk semua cabang.
+/* F79-20261225-422 (B-8): satu bentuk respons untuk semua cabang.
    Dulu cabang 'duplicate' mengirim payload pendek (tanpa masterMarkDetails,
    floorplan, summary, tracking, stockCheck) sehingga klien bisa mengosongkan
    denah/ringkasan saat retry. */
@@ -4129,7 +4147,7 @@ function buildSyncPayload_(ss, activities, duplicate) {
 
 function verifyActivityExpected_(targetRow, expected) {
 
-  /* F79-20261225-421 (B-6/B-7): identitas baris WAJIB. Tanpa expected (atau
+  /* F79-20261225-422 (B-6/B-7): identitas baris WAJIB. Tanpa expected (atau
      tanpa sin+mark+activity) verifikasi dianggap gagal supaya rowNumber yang
      bergeser tidak menulis ke baris orang lain. */
   if (!expected || typeof expected !== 'object') return false;
@@ -4204,6 +4222,9 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
       }
 
     }
+
+    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
+    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'EDIT', 1);
 
 
 
@@ -4334,7 +4355,7 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
     if (reqId) {
 
-      reqSheet.appendRow([reqId, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), 'EDIT', 1]);
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'EDIT', 1);
 
     }
 
@@ -4461,6 +4482,9 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
       }
 
     }
+
+    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
+    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'VOID', 1);
 
 
 
@@ -4610,7 +4634,7 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
     if (reqId) {
 
-      reqSheet.appendRow([reqId, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), 'VOID', 1]);
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'VOID', 1);
 
     }
 
@@ -4784,6 +4808,9 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
     }
 
+    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
+    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'GAGAL', 1);
+
     const rNum = Number(rowNumber);
 
     if (!Number.isInteger(rNum) || rNum < 2 || rNum > sheet.getLastRow()) {
@@ -4880,7 +4907,7 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
     if (reqId) {
 
-      reqSheet.appendRow([reqId, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), 'GAGAL', 1]);
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'GAGAL', 1);
 
     }
 
@@ -4988,6 +5015,9 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
     }
 
+    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
+    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'BATALGAGAL', 1);
+
     const rNum = Number(rowNumber);
 
     if (!Number.isInteger(rNum) || rNum < 2 || rNum > sheet.getLastRow()) {
@@ -5058,7 +5088,7 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
     if (reqId) {
 
-      reqSheet.appendRow([reqId, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), 'BATALGAGAL', 1]);
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'BATALGAGAL', 1);
 
     }
 
@@ -5784,6 +5814,9 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
       }
     }
 
+    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
+    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'HILANG', 1);
+
     const rNum = Number(rowNumber);
     if (!Number.isInteger(rNum) || rNum < 2 || rNum > sheet.getLastRow()) {
       throw new Error('Nomor baris aktivitas tidak valid.');
@@ -5815,7 +5848,7 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
     SpreadsheetApp.flush();
 
     if (reqId) {
-      reqSheet.appendRow([reqId, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), 'HILANG', 1]);
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'HILANG', 1);
     }
 
     appendAuditRow_(ss, tz, {
@@ -5876,6 +5909,9 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
         }
       }
     }
+
+    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
+    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'KLAIM-HILANG', 1);
 
     const cleanSin = normalizeSinNum_(sinNum);
     const markRaw = safeStr_(mark);
@@ -5969,7 +6005,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     SpreadsheetApp.flush();
 
     if (reqId) {
-      reqSheet.appendRow([reqId, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), 'KLAIM-HILANG', 1]);
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'KLAIM-HILANG', 1);
     }
 
     appendAuditRow_(ss, tz, {
@@ -10415,7 +10451,7 @@ function peta_storeWrite_(type, map, legacyProp) {
   Object.keys(src).forEach(function (k) {
     var json = JSON.stringify(src[k]);
     if (json.length > 48000) {
-      /* F79-20261225-421 (C-8): rencana/rute panjang jangan sampai menggagalkan
+      /* F79-20261225-422 (C-8): rencana/rute panjang jangan sampai menggagalkan
          seluruh penyimpanan — lewati record yang kegedean saja. */
       if (type === 'ROUTE_PLAN' || type === 'RENCANA') {
         try { Logger.log('[peta] lewati ' + type + ' ' + k + ' (' + json.length + ' karakter)'); } catch (eLog) {}
@@ -10503,7 +10539,7 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
     return r && typeof r === 'object' && r.status === 'urgent';
   });
   var klopSet = null;
-  /* F79-20261225-421 (C-11): set klop dihitung juga saat hanya ada status ready,
+  /* F79-20261225-422 (C-11): set klop dihitung juga saat hanya ada status ready,
      supaya status 'ready' yang sudah tidak klop ikut dibersihkan. */
   try { klopSet = peta_klopMarkSet_(ss); } catch (e) { klopSet = null; }
   var out = {};
@@ -10525,7 +10561,7 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
 }
 
 function peta_contactsKey_(marking) {
-  /* F79-20261225-421: tanda hubung & underscore dipertahankan supaya marking
+  /* F79-20261225-422: tanda hubung & underscore dipertahankan supaya marking
      'AB-12' dan 'AB12' tidak berbagi kontak/catatan. */
   return String(marking || '').toUpperCase().replace(/[^A-Z0-9_-]+/g, '');
 }
@@ -10741,7 +10777,7 @@ function peta_googleGeocode_(address, variasi) {
     }
     var res;
     try {
-      /* F79-20261225-421: bias area Jakarta/Tangerang. Tanpa ini alamat panjang
+      /* F79-20261225-422: bias area Jakarta/Tangerang. Tanpa ini alamat panjang
          seperti "Tubagus Angke 190c" / "Pasar Pagi Mangga Dua" bisa dipetakan
          ke Balaraja/Cikupa (luar kota). */
       var geo = Maps.newGeocoder().setRegion('id');
@@ -10836,7 +10872,7 @@ function peta_osmGeocode_(address) {
 /* F79-20261225-323: bantuan AI (Gemini) menebak kecamatan/kota/provinsi bila
    Google maupun OSM tidak memberikannya. Hanya jalan bila API key AI tersimpan;
    semua kegagalan diabaikan (return null) dan tidak memakai kuota peta. */
-/* F79-20261225-421: saran penggabungan trip dari Gemini.
+/* F79-20261225-422: saran penggabungan trip dari Gemini.
    payload: { trips: [{id, armada, cbm, cbmSisa, kg, kgSisa, stop:[{marking,cbm,arah}]}], gudang: '...' }
    Balas teks singkat berisi usulan gabung. Tidak pernah melempar error. */
 function ai_saranRute(payload, token) {
