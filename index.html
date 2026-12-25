@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-422';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-423';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -30589,6 +30589,11 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   #peta-root .peta-rencana-map-wrap .leaflet-control-attribution { background: rgba(255,255,255,0.86); color: #333; font-size: 9px; padding: 1px 5px; border-radius: 4px 0 0 0; }
 #peta-root .out-session-info, .out-session-info {
   font-size: 11px; color: #475569; margin: 2px 0 4px; line-height: 1.3;
+}
+/* F79-20261225-423: keterangan "Sesi Kirim Hari Ini ... Berikutnya otomatis"
+disembunyikan di HP (hemat ruang), tetap tampil di layar lebar. */
+@media (max-width: 899px) {
+  #peta-root .out-session-info, .out-session-info { display: none !important; }
 }
 #peta-root .peta-saran-ai {
   display: flex; flex-direction: column; gap: 2px; margin: 4px 0; padding: 6px 9px;
