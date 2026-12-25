@@ -25116,8 +25116,14 @@ const KAS_PER_PAGE = 20;
   #peta-root #peta-route-toggle { grid-column: 3; grid-row: 2; }
   #peta-root .peta-filters select { text-overflow: ellipsis; }
   /* peta mengisi sisa tinggi layar, daftar & legenda di bawahnya */
-  #view-peta { display: flex; flex-direction: column; min-height: calc(100vh - 152px); }
-  #view-peta > #peta-root, #peta-root { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 6px; }
+  /* F79-20261222-272: WAJIB pakai .active — tanpa itu tab Peta ikut tampil di bawah
+     tab lain (dashboard dsb) dan FAB ikut tersembunyi terus. */
+  /* F79-20261222-273: ruang kosong di bawah daftar supaya kartu terakhir bisa
+digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
+  #tallyList, #outCardList { padding-bottom: 58px; }
+  .ai-fab-btn { width: 44px; height: 44px; right: 12px; bottom: calc(104px + env(safe-area-inset-bottom)); }
+  #view-peta.active { display: flex; flex-direction: column; min-height: calc(100vh - 152px); }
+  #view-peta.active > #peta-root, #peta-root { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 6px; }
   #peta-root .peta-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: 6px; align-items: stretch; }
   #peta-root .peta-map-wrap { flex: 1 1 auto; height: auto !important; min-height: 250px; }
   /* peta di dalam kotak flex harus dipatok absolut, kalau tidak tingginya jadi 0 (peta kosong) */
