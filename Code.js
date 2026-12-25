@@ -600,15 +600,70 @@ const INITIAL_DATA_CACHE_CHUNK = 60000;
 const INITIAL_DATA_CACHE_MAX = 24;
 const INITIAL_DATA_CACHE_TTL = 21600;
 
-function buildInitialDataCacheKey_(dataRevision, session) {
+function buildInitialDataCacheTag_(dataRevision, session) {
   const rev = String(dataRevision || '').replace(/[^0-9]/g, '').slice(0, 20);
-  if (!rev) return '';
+  if (!rev) return null;
   let tag = 'A';
   if (session && session.role === 'client') {
     const nama = normalizeAuthText_(session.client).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
     tag = 'C' + nama;
   }
-  return 'ini_' + rev + '_' + tag;
+  return { tag: tag, key: 'ini_' + rev + '_' + tag };
+}
+
+function buildInitialDataCacheKey_(dataRevision, session) {
+  const t = buildInitialDataCacheTag_(dataRevision, session);
+  return t ? t.key : '';
+}
+
+/* F79-20261222-261: salinan payload di Drive.
+   CacheService paling lama 6 jam; setelah itu satu permintaan pertama harus
+   membaca ulang semua sheet (±3,8 dtk). Salinan Drive membuat permintaan itu
+   cukup membaca 1 file (±1 dtk). Satu file per peran (admin / tiap client),
+   file lama dipindah ke sampah saat ada revisi baru. */
+function driveCacheReadInitial_(key) {
+  try {
+    const it = DriveApp.getFilesByName(key);
+    while (it.hasNext()) {
+      const file = it.next();
+      if (file.isTrashed()) continue;
+      return file.getBlob().getDataAsString();
+    }
+    return null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function driveCacheStoreInitial_(key, tag, json) {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    let map = {};
+    try {
+      map = JSON.parse(props.getProperty('INIT_CACHE_KEYS') || '{}') || {};
+    } catch (e) {
+      map = {};
+    }
+    const prev = map[tag];
+    if (prev === key) return true;
+    DriveApp.createFile(key, json, MimeType.PLAIN_TEXT);
+    map[tag] = key;
+    props.setProperty('INIT_CACHE_KEYS', JSON.stringify(map));
+    if (prev && prev !== key) {
+      try {
+        const it = DriveApp.getFilesByName(prev);
+        while (it.hasNext()) {
+          const lama = it.next();
+          if (!lama.isTrashed()) {
+            try { lama.setTrashed(true); } catch (e2) {}
+          }
+        }
+      } catch (e3) {}
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
 }
 
 function cacheGetChunks_(key) {
@@ -678,13 +733,22 @@ function getInitialData(token, expectedRevision) {
     /* F79-20261222-260: seluruh payload disimpan di cache per revisi data,
        supaya permintaan berikutnya dengan revisi yang sama tidak perlu membaca
        sheet lagi (baca Master + Activities saja ±2,5 dtk). */
-    const cacheKey = (dataRevision ? buildInitialDataCacheKey_(dataRevision, session) : '');
+    const cacheTag = buildInitialDataCacheTag_(dataRevision, session);
+    const cacheKey = cacheTag ? cacheTag.key : '';
     if (cacheKey) {
       const cachedJson = cacheGetChunks_(cacheKey);
       if (cachedJson) {
         try {
           return JSON.parse(cachedJson);
         } catch (e) { /* cache rusak — lanjut hitung biasa */ }
+      }
+      const driveJson = driveCacheReadInitial_(cacheKey);
+      if (driveJson) {
+        try {
+          const parsed = JSON.parse(driveJson);
+          cacheSetChunks_(cacheKey, driveJson);
+          return parsed;
+        } catch (e2) { /* salinan Drive rusak — lanjut hitung biasa */ }
       }
     }
 
@@ -769,7 +833,11 @@ function getInitialData(token, expectedRevision) {
 
     if (scope) {
       const clientPayload = buildClientPayload_(payload, scope, session, payloadActivities);
-      if (cacheKey) cacheSetChunks_(cacheKey, JSON.stringify(clientPayload));
+      if (cacheKey) {
+        const clientJson = JSON.stringify(clientPayload);
+        cacheSetChunks_(cacheKey, clientJson);
+        driveCacheStoreInitial_(cacheKey, cacheTag.tag, clientJson);
+      }
       return clientPayload;
     }
 
@@ -780,7 +848,11 @@ function getInitialData(token, expectedRevision) {
     payload.aiStatus = getAiSettingsStatus_();
     payload.armadaList = getArmadaMasterList_(ss);
 
-    if (cacheKey) cacheSetChunks_(cacheKey, JSON.stringify(payload));
+    if (cacheKey) {
+      const payloadJson = JSON.stringify(payload);
+      cacheSetChunks_(cacheKey, payloadJson);
+      driveCacheStoreInitial_(cacheKey, cacheTag.tag, payloadJson);
+    }
 
     return payload;
 
