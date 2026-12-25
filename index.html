@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-426';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-427';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -2939,7 +2939,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   #peta-root .peta-rencana-map-wrap.lipat .peta-rencana-map-legend { display: none; }
   #peta-root .peta-rencana-map-overlay-top { position: absolute; z-index: 500; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
   #peta-root .peta-rencana-map-overlay-top > * { pointer-events: auto; }
-  #peta-root .peta-rencana-map-legend { position: absolute; z-index: 500; left: 8px; bottom: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--surface); font-size: 11px; }
+  /* F79-20261225-427: digeser ke kanan 52px supaya tidak menumpuk kontrol zoom. */
+  #peta-root .peta-rencana-map-legend { position: absolute; z-index: 500; left: 56px; bottom: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--surface); font-size: 11px; }
   #peta-root .peta-sheet { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.45); }
   #peta-root .peta-sheet[hidden] { display: none; }
   #peta-root .peta-sheet-card { width: min(460px, 100%); max-height: 85dvh; overflow: auto; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); display: flex; flex-direction: column; gap: 10px; }
@@ -4637,7 +4638,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, at: Date.now(), day: localDayKey(), data: S.data }));
       _cacheGagalDiinfokan = false;
     } catch (e) {
-      /* F79-20261225-426 (A9): dulu gagal simpan cache ditelan diam-diam. */
+      /* F79-20261225-427 (A9): dulu gagal simpan cache ditelan diam-diam. */
       if (!_cacheGagalDiinfokan && typeof toast === 'function') {
         _cacheGagalDiinfokan = true;
         toast('Penyimpanan lokal penuh — data tidak tersimpan di perangkat.');
@@ -5041,14 +5042,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
   function findDest(marking) {
-    /* F79-20261225-426 (A11): pakai indeks destinasi, bukan pindai linier. */
+    /* F79-20261225-427 (A11): pakai indeks destinasi, bukan pindai linier. */
     var key = markKey(marking);
     var idx = (typeof destIndex === 'function') ? destIndex() : null;
     if (idx && idx[key]) return idx[key];
     return S.readyCache[key] || null;
   }
 
-  /* F79-20261225-426: indeks kontak dibangun SEKALI per objek contacts (A2).
+  /* F79-20261225-427: indeks kontak dibangun SEKALI per objek contacts (A2).
      Dulu dibangun ulang di setiap kartu -> O(n x kontak) setiap render. */
   var _idxContactsSrc = null;
   var _idxContactsOut = null;
@@ -5584,7 +5585,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     dest.partaiLabel = inf ? inf.partai : '';
   }
 
-  /* F79-20261225-426 (A4): cache per array markDetails (objeknya diganti tiap refresh data). */
+  /* F79-20261225-427 (A4): cache per array markDetails (objeknya diganti tiap refresh data). */
   var _rmsSrc = null, _rmsOut = null;
   function readyMarkSet() {
     var details = markDetails();
@@ -5771,7 +5772,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       return true;
     });
     if (S.filter.sort === 'near' && anchorPoint()) {
-      /* F79-20261225-426 (A6): jarak dihitung SEKALI per item, bukan di dalam
+      /* F79-20261225-427 (A6): jarak dihitung SEKALI per item, bukan di dalam
          komparator sortir (dulu haversine diulang tiap perbandingan). */
       var berJarak = list.map(function (d) { return { d: d, j: nearestDistance(d) }; });
       berJarak.sort(function (a, b) {
@@ -5937,7 +5938,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return 'belumklop';
   }
 
-  /* F79-20261225-426 (A7): kelompokkan titik berdekatan (<=45 m) memakai
+  /* F79-20261225-427 (A7): kelompokkan titik berdekatan (<=45 m) memakai
      grid bucket ~50 m, bukan membandingkan tiap titik dengan semua grup (O(n^2)). */
   function nearbyGroups(list) {
     var groups = [];
@@ -6057,7 +6058,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     S.layer.clearLayers();
     S.markerByMarking = {};
     renderRouteUtama();
-    /* F79-20261225-426 (A5): kalau pemanggil sudah menghitung daftar,
+    /* F79-20261225-427 (A5): kalau pemanggil sudah menghitung daftar,
        pakai itu — dulu filter dijalankan dua kali (marker + list). */
     var daftar = daftarIn || visibleDests();
     sinkronStatusPeta();
@@ -6073,7 +6074,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         keyboard: false
       });
       marker.bindTooltip(count > 1 ? count + ' marking berdekatan' : String(first.dest.marking || ''), { direction: 'top', offset: [0, -14] });
-      /* F79-20261225-426 (A8): isi popup dibuat saat dibuka (fungsi), bukan
+      /* F79-20261225-427 (A8): isi popup dibuat saat dibuka (fungsi), bukan
          saat marker dibuat — hemat kerja untuk marker yang tak pernah diklik. */
       marker.bindPopup(function () {
         return count > 1 ? clusterPopupHtml(group) : popupHtml(first.dest, first.addr);
@@ -6085,7 +6086,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       });
     });
     var btnMapAll = document.getElementById('peta-map-all');
-    /* F79-20261225-426: dulu menghitung layer (cluster), bukan jumlah marking (B2). */
+    /* F79-20261225-427: dulu menghitung layer (cluster), bukan jumlah marking (B2). */
     if (btnMapAll) btnMapAll.textContent = 'Semua titik (' + daftar.length + ')';
     autoFitJikaPerlu(daftar);
   }
@@ -6101,7 +6102,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var pts = [];
       daftar.forEach(function (d) { var a = pointFor(d); if (a && isFinite(a.lat) && isFinite(a.lng)) pts.push([a.lat, a.lng]); });
       if (!pts.length) return;
-      /* F79-20261225-426 (B4): keterangan tanda fit ikut menyimpan jumlah+
+      /* F79-20261225-427 (B4): keterangan tanda fit ikut menyimpan jumlah+
          status filter, supaya filter baru tetap memicu fit walau titiknya sama. */
       var sig = pts.length + '|' + String(S.filter.ready) + '|' + JSON.stringify(S.filter.status || {}) + '|' + (S.filter.q || '') + '|' + pts.map(function (p) { return p[0].toFixed(4) + ',' + p[1].toFixed(4); }).join(';');
       if (sig === _autoFitSig) return;
@@ -6122,7 +6123,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var cocok = b && markKey(b.textContent) === markKey(marking);
       items[i].classList.toggle('peta-item-active', cocok);
       if (cocok) {
-        /* F79-20261225-426 (B5): berhenti di kartu pertama yang cocok — dulu
+        /* F79-20261225-427 (B5): berhenti di kartu pertama yang cocok — dulu
            semua kartu ikut menggulir (patah-patah) bila marking muncul >1 kali. */
         if (items[i].scrollIntoView) items[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         break;
@@ -6132,7 +6133,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   /* Info rute ringkas untuk satu marking: trip ke-, urutan stop, ETA, jarak leg.
      Dipakai di kartu daftar & popup peta agar detail rute tetap terlihat tanpa memakan ruang. */
-  /* F79-20261225-426 (A3): peta balik marking -> info rute, dibangun sekali
+  /* F79-20261225-427 (A3): peta balik marking -> info rute, dibangun sekali
      per objek hasil (dulu tiap kartu memindai semua trip x stop). */
   var _ruteIdxSrc = null, _ruteIdx = null;
   function ruteIndex() {
@@ -6241,7 +6242,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         S.filter.status[st] = !S.filter.status[st];
         /* belum klop butuh daftar penuh dari Customer Database (bukan cuma yang klop),
            jadi chip "Siap Kirim" dilepas saat belum klop ikut tampil. */
-        /* F79-20261225-426 (B3): dulu chip status APA PUN mengubah filter
+        /* F79-20261225-427 (B3): dulu chip status APA PUN mengubah filter
            Siap Kirim diam-diam. Sekarang hanya chip "Belum klop" yang menyentuhnya. */
         if (st === 'belumklop') {
           S.filter.ready = !S.filter.status.belumklop;
@@ -6559,7 +6560,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     /* F79-20261225-358: klik beruntun (1× Siap, 2× Urgent, 3× batal) tidak ada yang
        hilang — permintaan terakhir yang menang dan dikirim berurutan di latar. */
     dest._minta = status;
-    /* F79-20261225-426 (B1): simpan status LAMA supaya bisa dikembalikan
+    /* F79-20261225-427 (B1): simpan status LAMA supaya bisa dikembalikan
        kalau penyimpanan ke sheet gagal. */
     if (dest._rollback === undefined) dest._rollback = dest.dispatch ? { status: dest.dispatch.status, at: dest.dispatch.at } : null;
     /* tampilan langsung berubah (optimistis) walau simpan ke sheet masih jalan —
@@ -6592,7 +6593,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       dest._rollback = undefined;
       toast(status === 'ready' ? 'Ditandai Siap.' : status === 'urgent' ? 'Ditandai Urgent.' : 'Tanda dikembalikan.');
     }).catch(function (err) {
-      /* F79-20261225-426 (B1): gagal simpan -> kembalikan status lama supaya
+      /* F79-20261225-427 (B1): gagal simpan -> kembalikan status lama supaya
          kartu tidak menampilkan status yang tidak tersimpan di sheet. */
       dest.dispatch = dest._rollback === undefined ? null : dest._rollback;
       dest._rollback = undefined;
@@ -8394,7 +8395,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       renderList(_dft);
     });
     if (el.search) el.search.addEventListener('input', function () {
-      /* F79-20261225-426: debounce 180ms — dulu tiap ketikan membangun ulang
+      /* F79-20261225-427: debounce 180ms — dulu tiap ketikan membangun ulang
          seluruh kartu + semua marker Leaflet (A1). */
       if (el.search._tCari) clearTimeout(el.search._tCari);
       el.search._tCari = setTimeout(function () {
@@ -30316,7 +30317,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   margin-top: 0 !important; flex-wrap: nowrap !important;
 }
 #peta-root .peta-item-tagrow .peta-tag { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
-/* F79-20261225-426 (C4): di HP cukup 2 tag penting per kartu supaya tidak terpotong. */
+/* F79-20261225-427 (C4): di HP cukup 2 tag penting per kartu supaya tidak terpotong. */
 @media (max-width: 899px) {
   #peta-root .peta-item-tagrow .peta-tag:nth-child(n+3) { display: none; }
 }
@@ -30456,7 +30457,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
               border-color .16s ease, box-shadow .16s ease;
 }
 #peta-root .peta-item-top .peta-cycle-ic { display: block; line-height: 1; }
-/* F79-20261225-426 (C1): tombol siklus tetap kecil (24px) tapi area sentuhnya
+/* F79-20261225-427 (C1): tombol siklus tetap kecil (24px) tapi area sentuhnya
    diperbesar ke ~42px lewat lapisan tak terlihat, supaya tidak salah ketuk di HP. */
 #peta-root .peta-item-top .peta-cycle { position: relative; }
 #peta-root .peta-item-top .peta-cycle::after {
@@ -30673,6 +30674,10 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   @media (min-width: 1100px) {
     #peta-root .peta-rencana-stickybar { justify-content: flex-start; padding: 10px 0 12px; max-width: 560px; background: transparent; }
     #peta-root .peta-rencana-stickybar .peta-btn { min-height: 36px; font-size: 12px; }
+    /* F79-20261225-427: dulu tombol stickybar tetap 44px (kelas peta-btn-icon)
+       padahal labelnya tampil di laptop -> teks meluber keluar tombol. */
+    #peta-root .peta-rencana-stickybar .peta-btn { width: auto !important; min-width: 0 !important; padding: 0 12px !important; gap: 6px; }
+    #peta-root .peta-rencana-stickybar .peta-btn .peta-label { display: inline; white-space: nowrap; }
   }
 
     #peta-root #peta-rencana-dynamic { padding-right: 6px; }
@@ -30693,7 +30698,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
 #peta-root .out-session-info, .out-session-info {
   font-size: 11px; color: #475569; margin: 2px 0 4px; line-height: 1.3;
 }
-/* F79-20261225-426: keterangan "Sesi Kirim Hari Ini ... Berikutnya otomatis"
+/* F79-20261225-427: keterangan "Sesi Kirim Hari Ini ... Berikutnya otomatis"
 disembunyikan di HP (hemat ruang), tetap tampil di layar lebar. */
 @media (max-width: 899px) {
   #peta-root .out-session-info, .out-session-info { display: none !important; }
