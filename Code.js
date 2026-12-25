@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261222-256-MODE_PADAT';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-375-PESAN-GAGAL';
 
 
 
@@ -151,6 +151,7 @@ var CARGO_AUTH_POLICY_ = {
   peta_savePlan: ['admin'],
   peta_geocode: ['admin'],
   peta_saveAddress: ['admin'],
+  peta_backfillWilayah: ['admin'],
   peta_confirmToday: ['admin'],
   peta_setDispatch: ['admin'],
   peta_clearDispatches: ['admin'],
@@ -605,8 +606,17 @@ function buildInitialDataCacheTag_(dataRevision, session) {
   if (!rev) return null;
   let tag = 'A';
   if (session && session.role === 'client') {
-    const nama = normalizeAuthText_(session.client).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
-    tag = 'C' + nama;
+    /* F79-20261225-276: tag client di-hash. Dulu 20 karakter awal nama client,
+       sehingga dua nama panjang yang mirip ("PT SUMBER MAKMUR SEJAHTERA ABADI"
+       dan "... JAYA") bertabrakan dan payload client lain ikut terkirim. */
+    let sid = '';
+    try {
+      sid = hmacHex_(normalizeClientName_(session.client), getAuthSecret_()).slice(0, 16);
+    } catch (e) {
+      sid = '';
+    }
+    if (!sid) sid = normalizeAuthText_(session.client).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+    tag = 'C' + sid;
   }
   return { tag: tag, key: 'ini_' + rev + '_' + tag };
 }
@@ -644,8 +654,27 @@ function driveCacheReadInitial_(key) {
   }
 }
 
-function driveCacheStoreInitial_(key, tag, json) {
+/* F79-20261225-283: penjaga agar salinan Drive benar-benar ada.
+   Dulu `if (prev === key) return true;` membuat file yang sudah di-trash oleh
+   sweep 24 jam tidak pernah dibuat ulang untuk revisi yang sama. */
+function driveCacheHasLiveFile_(key) {
   try {
+    const it = DriveApp.getFilesByName(key);
+    while (it.hasNext()) {
+      const f = it.next();
+      if (!f.isTrashed()) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
+function driveCacheStoreInitial_(key, tag, json) {
+  /* F79-20261225-284: baca-ubah-tulis INIT_CACHE_KEYS dibungkus lock supaya dua
+     eksekusi paralel (admin + client) tidak saling menimpa daftar tag. */
+  const lock = LockService.getScriptLock();
+  let locked = false;
+  try {
+    try { lock.waitLock(10000); locked = true; } catch (eLock) { locked = false; }
     const props = PropertiesService.getScriptProperties();
     let map = {};
     try {
@@ -654,7 +683,7 @@ function driveCacheStoreInitial_(key, tag, json) {
       map = {};
     }
     const prev = map[tag];
-    if (prev === key) return true;
+    if (prev === key && driveCacheHasLiveFile_(key)) return true;
     DriveApp.createFile(key, json, MimeType.PLAIN_TEXT);
     map[tag] = key;
     props.setProperty('INIT_CACHE_KEYS', JSON.stringify(map));
@@ -688,6 +717,8 @@ function driveCacheStoreInitial_(key, tag, json) {
     return true;
   } catch (e) {
     return false;
+  } finally {
+    if (locked) { try { lock.releaseLock(); } catch (e7) {} }
   }
 }
 
@@ -715,7 +746,12 @@ function cacheSetChunks_(key, json) {
   try {
     if (!key || typeof json !== 'string' || !json) return false;
     const n = Math.ceil(json.length / INITIAL_DATA_CACHE_CHUNK);
-    if (n < 1 || n > INITIAL_DATA_CACHE_MAX) return false;
+    if (n < 1 || n > INITIAL_DATA_CACHE_MAX) {
+      /* F79-20261225-308: dulu gagal tanpa jejak. CacheService dibatasi ±500 KB
+         per script; payload yang kebesaran bikin cache diam-diam mati. */
+      try { console.warn('cacheSetChunks_: payload ' + json.length + ' char -> ' + n + ' potong, di luar batas.'); } catch (eW) {}
+      return false;
+    }
     const obj = {};
     for (let i = 0; i < n; i++) {
       obj[key + ':' + i] = json.slice(i * INITIAL_DATA_CACHE_CHUNK, (i + 1) * INITIAL_DATA_CACHE_CHUNK);
@@ -963,6 +999,12 @@ function buildActivityIndex_(activities) {
 
     const key = cleanSin + '||' + markUp;
 
+    /* F79-20261225-291: baris yang sudah di-VOID tidak boleh ikut dihitung.
+       Dulu hanya penyeimbang/retur yang dilewati, sehingga baris IN ber-remark
+       "[VOID] ..." tetap menambah inQty — marking jadi "Lebih +N" dan tidak
+       pernah masuk "Siap Kirim (Klop)". */
+    if (isVoidedRemark_(safeStr_(a.remark))) return;
+
     const pbOf = parsePenyeimbangOfTag_(safeStr_(a.remark));
 
     if (pbOf > 0 || isReturRowRemark_(a.remark)) return;
@@ -1207,6 +1249,9 @@ function buildActivityAggregates_(activities) {
     const sinKey = normalizeSinNum_(a.sin);
 
     if (!sinKey) return;
+
+    /* F79-20261225-292: idem — agregat juga tidak boleh menghitung baris VOID. */
+    if (isVoidedRemark_(safeStr_(a.remark))) return;
 
     const pbOf = parsePenyeimbangOfTag_(safeStr_(a.remark));
 
@@ -2079,23 +2124,23 @@ function buildMergedFloorplanReadOnly_(ss, masterList, tracking, activities, act
 
 function writeFloorplanRowsInternal_(sheet, items, nowStr) {
 
+  /* F79-20261225-302: tulis data baru DULU, baru bersihkan sisa baris lama.
+     Dulu clearContent() jalan lebih dulu, jadi kalau setValues gagal seluruh
+     denah sudah terhapus. Item tanpa id juga dibuang (dulu barisnya kosong
+     sehingga kotak denah hilang permanen). */
+  const list = (items || []).filter(it => it && safeStr_(it.id));
+
   const lastRow = sheet.getLastRow();
 
-  if (lastRow > 1) {
+  const oldCount = Math.max(0, lastRow - 1);
 
-    sheet.getRange(2, 1, lastRow - 1, 10).clearContent();
+  let rows = [];
 
-  }
+  if (list.length > 0) {
 
-
-
-  if (items && items.length > 0) {
-
-    const rows = items.map(it => {
+    rows = list.map(it => {
 
       const rawTn = safeStr_(it.tn);
-
-      const formattedTn = (rawTn.length > 1 && rawTn.startsWith('0')) ? "'" + rawTn : rawTn;
 
       return [
 
@@ -2107,7 +2152,7 @@ function writeFloorplanRowsInternal_(sheet, items, nowStr) {
 
         safeStr_(it.partai),
 
-        formattedTn,
+        rawTn,
 
         safeNum_(it.qty, 0),
 
@@ -2123,7 +2168,17 @@ function writeFloorplanRowsInternal_(sheet, items, nowStr) {
 
     });
 
+    /* kolom TN diperlakukan sebagai teks supaya "00123" tidak jadi angka 123 */
+
+    try { sheet.getRange(2, 5, Math.max(rows.length, oldCount), 1).setNumberFormat('@'); } catch (eFmt) {}
+
     sheet.getRange(2, 1, rows.length, 10).setValues(rows);
+
+  }
+
+  if (oldCount > rows.length) {
+
+    sheet.getRange(2 + rows.length, 1, oldCount - rows.length, 10).clearContent();
 
   }
 
@@ -2884,7 +2939,7 @@ function getMasterSummary_(ss, dataCache) {
 
 function getActivitiesData_(ss) {
 
-  const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+  const sheet = getActivitySheet_(ss);
 
   if (!sheet) return [];
 
@@ -2908,7 +2963,7 @@ function getActivitiesData_(ss) {
 
   for (let i = 0; i < Math.min(data.length, 35); i++) {
 
-    if (safeStr_(data[i][0]) === 'Date' && safeStr_(data[i][1]) === 'SIN') {
+    if (safeStr_(data[i][1]) === 'SIN') {
 
       headerRowIdx = i;
 
@@ -3469,6 +3524,27 @@ function resolveOutboundSourceTn_(cleanSin, mark, activityIndex, floorplanItems,
 
 
 
+/* F79-20261225-421: cari sheet aktivitas berdasarkan header (kolom B = SIN),
+   bukan nama tetap. Di spreadsheet nyata namanya "Recapitulation Cargo Delivery". */
+function getActivitySheet_(ss) {
+  var nama = SHEET_NAMES.ACTIVITY;
+  var s1 = ss.getSheetByName(nama);
+  if (s1 && safeStr_(s1.getRange(1, 2, 1, 1).getValue()) === 'SIN') return s1;
+  var semua = ss.getSheets();
+  for (var i = 0; i < semua.length; i++) {
+    var sh = semua[i];
+    try {
+      var lr = sh.getLastRow();
+      if (lr < 1) continue;
+      var cek = sh.getRange(1, 1, Math.min(lr, 35), 2).getValues();
+      for (var r = 0; r < cek.length; r++) {
+        if (safeStr_(cek[r][1]) === 'SIN' && safeStr_(cek[r][0]) !== '') return sh;
+      }
+    } catch (e) {}
+  }
+  return s1 || null;
+}
+
 function saveActivityBatch(payload, token) {
 
   requireAuth_(token, 'saveActivityBatch');
@@ -3483,7 +3559,7 @@ function saveActivityBatch(payload, token) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
 
     if (!sheet) throw new Error('Sheet "Activity Entri" tidak ditemukan.');
 
@@ -3577,9 +3653,12 @@ function saveActivityBatch(payload, token) {
 
         }
 
-        if (actType === 'IN' && n < 0) {
+        /* F79-20261225-278: qty negatif ditolak untuk IN maupun OUT.
+           Dulu hanya IN yang dicek, sehingga OUT ber-qty negatif lolos dan
+           membuat stok mark naik palsu. */
+        if (n < 0) {
 
-          throw new Error(`Qty IN tidak boleh negatif untuk mark ${safeStr_(item.mark)} (${n}).`);
+          throw new Error(`Qty ${actType} tidak boleh negatif untuk mark ${safeStr_(item.mark)} (${n}).`);
 
         }
 
@@ -3707,7 +3786,7 @@ function saveActivityBatch(payload, token) {
 
     for (let i = 0; i < Math.min(data.length, 35); i++) {
 
-      if (safeStr_(data[i][0]) === 'Date' && safeStr_(data[i][1]) === 'SIN') {
+      if (safeStr_(data[i][1]) === 'SIN') {
 
         headerRowIdx = i;
 
@@ -3774,6 +3853,8 @@ function saveActivityBatch(payload, token) {
     (payload.items || []).forEach((item, itemIdx) => {
 
       const qty = safeNum_(item.actualQty, 0);
+
+      if (qty < 0) return;
 
       if (qty <= 0 && !item.remark) return;
 
@@ -4023,9 +4104,36 @@ function saveActivityBatch(payload, token) {
 
 
 
+/* F79-20261225-421 (B-8): satu bentuk respons untuk semua cabang.
+   Dulu cabang 'duplicate' mengirim payload pendek (tanpa masterMarkDetails,
+   floorplan, summary, tracking, stockCheck) sehingga klien bisa mengosongkan
+   denah/ringkasan saat retry. */
+function buildSyncPayload_(ss, activities, duplicate) {
+  var acts = activities || getActivitiesData_(ss);
+  var master = getMasterSummary_(ss, {});
+  var tracking = getMarkTrackingData_(ss, acts);
+  var masterMarkDetails = buildMasterMarkDetails_(master, acts);
+  var floorplan = syncAndGetAutoFloorplan_(ss, master, tracking, acts);
+  return {
+    success: true,
+    duplicate: duplicate === true,
+    masterMarkDetails: masterMarkDetails,
+    floorplan: floorplan,
+    activities: trimActivitiesForClient_(acts),
+    activityAggregates: buildActivityAggregates_(acts),
+    summary: getSummaryData_(ss),
+    tracking: tracking,
+    stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
+  };
+}
+
 function verifyActivityExpected_(targetRow, expected) {
 
-  if (!expected || typeof expected !== 'object') return true;
+  /* F79-20261225-421 (B-6/B-7): identitas baris WAJIB. Tanpa expected (atau
+     tanpa sin+mark+activity) verifikasi dianggap gagal supaya rowNumber yang
+     bergeser tidak menulis ke baris orang lain. */
+  if (!expected || typeof expected !== 'object') return false;
+  if (!expected.sin || !expected.mark || !expected.activity) return false;
 
   const expSin = normalizeSinNum_(expected.sin);
 
@@ -4061,7 +4169,7 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
 
     if (!sheet) throw new Error('Sheet "Activity Entri" tidak ditemukan.');
 
@@ -4089,7 +4197,7 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
           const dupActivities = getActivitiesData_(ss);
 
-          return JSON.parse(JSON.stringify({ success: true, duplicate: true, activities: trimActivitiesForClient_(dupActivities), activityAggregates: buildActivityAggregates_(dupActivities) }));
+          return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
 
         }
 
@@ -4312,7 +4420,7 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
 
     if (!sheet) throw new Error('Sheet "Activity Entri" tidak ditemukan.');
 
@@ -4346,7 +4454,7 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
           const dupActivities = getActivitiesData_(ss);
 
-          return JSON.parse(JSON.stringify({ success: true, duplicate: true, activities: trimActivitiesForClient_(dupActivities), activityAggregates: buildActivityAggregates_(dupActivities) }));
+          return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
 
         }
 
@@ -4588,7 +4696,7 @@ function appendNewActivityRowServer_(sheet, o) {
 
   for (let i = 0; i < Math.min(data.length, 35); i++) {
 
-    if (safeStr_(data[i][0]) === 'Date' && safeStr_(data[i][1]) === 'SIN') {
+    if (safeStr_(data[i][1]) === 'SIN') {
 
       headerRowIdx = i;
 
@@ -4638,7 +4746,7 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
 
     if (!sheet) throw new Error('Sheet "Activity Entri" tidak ditemukan.');
 
@@ -4668,7 +4776,7 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
           const dupActivities = getActivitiesData_(ss);
 
-          return JSON.parse(JSON.stringify({ success: true, duplicate: true, activities: trimActivitiesForClient_(dupActivities), activityAggregates: buildActivityAggregates_(dupActivities) }));
+          return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
 
         }
 
@@ -4848,7 +4956,7 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
 
     if (!sheet) throw new Error('Sheet "Activity Entri" tidak ditemukan.');
 
@@ -4872,7 +4980,7 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
           const dupActivities = getActivitiesData_(ss);
 
-          return JSON.parse(JSON.stringify({ success: true, duplicate: true, activities: trimActivitiesForClient_(dupActivities), activityAggregates: buildActivityAggregates_(dupActivities) }));
+          return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
 
         }
 
@@ -5106,7 +5214,7 @@ function toggleDoStatus_(rowNumber, newStatus, deviceInfo) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
 
     if (!sheet) throw new Error('Sheet Activity Entri tidak ditemukan');
 
@@ -5195,7 +5303,7 @@ function setPodStatusBatch(updates, token) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
 
     if (!sheet) throw new Error('Sheet Activity Entri tidak ditemukan');
 
@@ -5491,7 +5599,7 @@ function uploadPodPhoto(payload, token) {
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    const act = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const act = getActivitySheet_(ss);
 
     if (!act) throw new Error('Sheet Activity Entri tidak ditemukan.');
 
@@ -5504,6 +5612,33 @@ function uploadPodPhoto(payload, token) {
     const markVal = safeStr_(act.getRange(rowNumber, 5).getValue());
 
     const photoSheet = ensurePodPhotoSheet_(ss);
+
+    /* F79-20261225-301: idempotensi unggah foto. Dulu requestId hanya dicatat,
+       tidak pernah dicek — retry/klik ganda membuat file Drive + baris POD_Foto
+       dobel dan bisa mentok jatah 5 foto. */
+    const reqFoto = safeStr_(p.requestId);
+
+    if (reqFoto) {
+
+      const barisFoto = photoSheet.getLastRow();
+
+      if (barisFoto > 1) {
+
+        const idsFoto = photoSheet.getRange(2, 12, barisFoto - 1, 1).getValues().flat().map(v => safeStr_(v));
+
+        const idxFoto = idsFoto.indexOf(reqFoto);
+
+        if (idxFoto !== -1) {
+
+          const lama = photoSheet.getRange(idxFoto + 2, 1, 1, 8).getValues()[0];
+
+          return { success: true, duplicate: true, url: safeStr_(lama[7]), fileId: safeStr_(lama[6]), shared: true };
+
+        }
+
+      }
+
+    }
 
     if (countActivePodPhotos_(photoSheet, rowNumber) >= POD_PHOTO_MAX) throw new Error('Maksimal ' + POD_PHOTO_MAX + ' foto per baris POD.');
 
@@ -5630,7 +5765,7 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
 
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
     if (!sheet) throw new Error('Sheet "Activity Entri" tidak ditemukan.');
 
     const tz = CARGO_TZ;
@@ -5644,7 +5779,7 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
         const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
         if (ids.indexOf(reqId) !== -1) {
           const dupActivities = getActivitiesData_(ss);
-          return JSON.parse(JSON.stringify({ success: true, duplicate: true, activities: trimActivitiesForClient_(dupActivities), activityAggregates: buildActivityAggregates_(dupActivities) }));
+          return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
         }
       }
     }
@@ -5723,7 +5858,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
 
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = ss.getSheetByName(SHEET_NAMES.ACTIVITY);
+    const sheet = getActivitySheet_(ss);
     if (!sheet) throw new Error('Sheet "Activity Entri" tidak ditemukan.');
 
     const tz = CARGO_TZ;
@@ -5737,7 +5872,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
         const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
         if (ids.indexOf(reqId) !== -1) {
           const dupActivities = getActivitiesData_(ss);
-          return JSON.parse(JSON.stringify({ success: true, duplicate: true, activities: trimActivitiesForClient_(dupActivities), activityAggregates: buildActivityAggregates_(dupActivities) }));
+          return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
         }
       }
     }
@@ -5779,15 +5914,18 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     const priorClaim = claimRows.reduce((s, a) => s + parseLostInQtyTag_(a.remark), 0);
     const target = claimRows[0] || null;
 
-    claimRows.forEach(r => {
-      if (safeStr_(r.activity).toUpperCase() !== 'KLAIM') sheet.getRange(r.rowNumber, 6).setValue('KLAIM');
-    });
-
     const noChange = qtyBaru === priorClaim && (qtyBaru === 0 ? claimRows.length === 0 : claimRows.length === 1);
     if (noChange) {
       const sameActivities = getActivitiesData_(ss);
-      return JSON.parse(JSON.stringify({ success: true, duplicate: true, activities: trimActivitiesForClient_(sameActivities), activityAggregates: buildActivityAggregates_(sameActivities) }));
+      return JSON.parse(JSON.stringify(buildSyncPayload_(ss, sameActivities, true)));
     }
+
+    /* F79-20261225-298: kolom Activity diubah jadi KLAIM setelah lolos cek noChange,
+       bukan sebelumnya. Dulu baris IN berubah jadi KLAIM walau fungsi lalu
+       mengembalikan duplicate:true — perubahan tanpa audit. */
+    claimRows.forEach(r => {
+      if (safeStr_(r.activity).toUpperCase() !== 'KLAIM') sheet.getRange(r.rowNumber, 6).setValue('KLAIM');
+    });
 
     if (qtyBaru > 0) {
       if (target) {
@@ -5799,7 +5937,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
         const scan = sheet.getRange(1, 1, lastRowScan, 6).getValues();
         let headerRowIdx = -1;
         for (let i = 0; i < Math.min(scan.length, 35); i++) {
-          if (safeStr_(scan[i][0]) === 'Date' && safeStr_(scan[i][1]) === 'SIN') { headerRowIdx = i; break; }
+          if (safeStr_(scan[i][1]) === 'SIN') { headerRowIdx = i; break; }
         }
         if (headerRowIdx === -1) throw new Error('Header Date/SIN di Activity Entri tidak ditemukan.');
         ensureActivityTrailArmadaColumns_(sheet, headerRowIdx);
@@ -6014,6 +6152,45 @@ function savePettyCash(entry, token) {
 
     const newOut = safeNum_(payload.outAmt, 0);
 
+    /* F79-20261225-299: jalur tambah kas sekarang punya idempotensi + validasi
+       yang sama dengan jalur edit. Dulu retry jaringan / klik ganda bisa
+       mencatat nominal yang sama dua kali, dan baris tanpa tanggal lolos. */
+    if (!safeStr_(payload.date)) throw new Error('Tanggal kas wajib diisi.');
+
+    if (newIn <= 0 && newOut <= 0) throw new Error('Isi nominal lebih dari 0');
+
+    const reqSheetKas = ensureRequestLogSheet_(ss);
+
+    cleanupOldRequestLogs_(reqSheetKas);
+
+    const reqIdKas = safeStr_(payload.requestId);
+
+    if (reqIdKas) {
+
+      const reqLastKas = reqSheetKas.getLastRow();
+
+      if (reqLastKas > 1) {
+
+        const idsKas = reqSheetKas.getRange(2, 1, reqLastKas - 1, 1).getValues().flat().map(v => safeStr_(v));
+
+        if (idsKas.indexOf(reqIdKas) !== -1) {
+
+          return JSON.parse(JSON.stringify({
+
+            success: true,
+
+            duplicate: true,
+
+            pettyCash: getPettyCashData_(ss)
+
+          }));
+
+        }
+
+      }
+
+    }
+
     sheet.getRange(targetRow, 1, 1, 4).setValues([[
 
       payload.date,
@@ -6041,6 +6218,8 @@ function savePettyCash(entry, token) {
       catatan: 'Kas ' + safeStr_(payload.date) + ': ' + (safeStr_(payload.remark) || '-')
 
     });
+
+    if (reqIdKas) reqSheetKas.appendRow([reqIdKas, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), newIn > 0 ? 'KAS_IN' : 'KAS_OUT', 1]);
 
     return JSON.parse(JSON.stringify({
 
@@ -6076,10 +6255,6 @@ function getAuditLog(payload, token) {
 
   const maxRows = 300;
 
-  const startRow = Math.max(2, lastRow - maxRows + 1);
-
-  const data = sheet.getRange(startRow, 1, lastRow - startRow + 1, 9).getValues();
-
   const tz = CARGO_TZ;
 
   const f = payload || {};
@@ -6089,6 +6264,18 @@ function getAuditLog(payload, token) {
   const dateTo = String(f.dateTo || '').trim();
 
   const action = String(f.action || '').trim().toUpperCase();
+
+  /* F79-20261225-290: dulu hanya 300 baris terakhir yang dibaca lalu difilter,
+     sehingga mencari aktivitas lama selalu kosong. Kalau ada filter, rentang
+     baca diperlebar (maks 5.000 baris terakhir) dan loop berhenti saat 300 hasil
+     sudah terkumpul. */
+  const adaFilter = !!(dateFrom || dateTo || action);
+
+  const batasScan = adaFilter ? 5000 : maxRows;
+
+  const startRow = Math.max(2, lastRow - batasScan + 1);
+
+  const data = sheet.getRange(startRow, 1, lastRow - startRow + 1, 9).getValues();
 
   const rows = [];
 
@@ -6143,6 +6330,8 @@ function getAuditLog(payload, token) {
       requestId: safeStr_(r[8], tz)
 
     });
+
+    if (rows.length >= maxRows) break;
 
   }
 
@@ -6702,6 +6891,20 @@ function getGeminiApiKeys_() {
   return Array.from(new Set(keys.map(k => safeStr_(k)).filter(k => k.length >= 15)));
 }
 
+/* F79-20261225-277: hapus jejak API key dari pesan error sebelum dikirim ke klien.
+   UrlFetchApp bisa melempar exception berisi URL lengkap (?key=...). */
+function redactAiSecrets_(text) {
+  let s = String(text == null ? '' : text);
+  s = s.replace(/key=[^&\s"']+/gi, 'key=***');
+  s = s.replace(/AIza[0-9A-Za-z_\-]{10,}/g, 'AIza***');
+  try {
+    getGeminiApiKeys_().forEach(function (k) {
+      if (k && k.length >= 8) s = s.split(k).join('***');
+    });
+  } catch (e) {}
+  return s;
+}
+
 
 
 function saveAiSettings(apiKey, model, token) {
@@ -6879,7 +7082,7 @@ function testAiConnection(token) {
 
     }
 
-    return { ok: false, pesan: `Gagal koneksi (HTTP ${code}): ${errMsg || raw.slice(0, 150)}`, status: getAiSettingsStatus_() };
+    return { ok: false, pesan: redactAiSecrets_(`Gagal koneksi (HTTP ${code}): ${errMsg || raw.slice(0, 150)}`), status: getAiSettingsStatus_() };
 
   } catch (e) {
 
@@ -6887,7 +7090,7 @@ function testAiConnection(token) {
 
       ok: false,
 
-      pesan: 'Error fetch: ' + (e && e.message ? e.message : String(e)),
+      pesan: 'Error fetch: ' + redactAiSecrets_(e && e.message ? e.message : String(e)),
 
       status: getAiSettingsStatus_()
 
@@ -9710,7 +9913,7 @@ function askAssistant(history, message, context, token) {
 
   } catch (e) {
 
-    return { reply: 'Error sistem: ' + (e && e.message ? e.message : String(e)), proposals: [] };
+    return { reply: 'Error sistem: ' + redactAiSecrets_(e && e.message ? e.message : String(e)), proposals: [] };
 
   }
 
@@ -9826,6 +10029,7 @@ var CARGO_API_ALLOWED_ = {
   peta_savePlan: true,
   peta_geocode: true,
   peta_saveAddress: true,
+  peta_backfillWilayah: true,
   peta_confirmToday: true,
   peta_setDispatch: true,
   peta_clearDispatches: true,
@@ -9847,7 +10051,7 @@ function doPost(e) {
     if (typeof target !== 'function') throw new Error('FORBIDDEN: Fungsi tidak ditemukan.');
     out = { ok: true, result: target.apply(null, args) };
   } catch (err) {
-    out = { ok: false, error: (err && err.message) ? String(err.message) : String(err) };
+    out = { ok: false, error: (err && err.message) ? redactAiSecrets_(err.message) : redactAiSecrets_(String(err)) };
   }
   return ContentService.createTextOutput(JSON.stringify(out))
     .setMimeType(ContentService.MimeType.JSON);
@@ -9863,7 +10067,11 @@ function doPost(e) {
 var PETA_ADDRESS_SHEET_ = 'Address Book';
 var PETA_SETTINGS_SHEET_ = 'Settings';
 
-var PETA_ADDRESS_HEADER_ = ['MARKING', 'Alamat', 'Lat', 'Lng', 'Presisi', 'Sumber', 'Place ID', 'Last Used', 'Is Default', 'Created At', 'Updated By'];
+/* F79-20261225-320: kolom 12–14 = ringkasan wilayah (kecamatan/kota/provinsi)
+   supaya kartu Peta cukup menampilkan "Kecamatan, Provinsi" dan hasil geocode
+   tersimpan (hemat kuota). Kolom lama tidak digeser. */
+var PETA_ADDRESS_HEADER_ = ['MARKING', 'Alamat', 'Lat', 'Lng', 'Presisi', 'Sumber', 'Place ID', 'Last Used', 'Is Default', 'Created At', 'Updated By', 'Kecamatan', 'Kota', 'Provinsi'];
+var PETA_ADDRESS_COLS_ = 14;
 var PETA_SETTINGS_HEADER_ = ['Key', 'Value'];
 var PETA_PLAN_SHEET_ = 'Rencana_Kirim';
 var PETA_PLAN_HEADER_ = ['Tanggal', 'Trip', 'Armada', 'Urutan', 'Marking', 'Qty', 'CBM', 'Kg', 'ETA', 'Status', 'SumberRute', 'UpdatedBy', 'UpdatedAt'];
@@ -9872,9 +10080,9 @@ var PETA_STORE_SHEET_ = 'Peta_Data';
 var PETA_STORE_HEADER_ = ['Type', 'Key', 'Value', 'Updated At'];
 var PETA_STORE_COLS_ = 4;
 
-var PETA_GEO_LIMIT_ = 900;
+var PETA_GEO_LIMIT_ = 2000;
 var PETA_GEO_COUNTER_PROP_ = 'PETA_GEO_COUNTER_V1';
-var PETA_ROUTE_LIMIT_ = 900;
+var PETA_ROUTE_LIMIT_ = 2000;
 var PETA_ROUTE_COUNTER_PROP_ = 'PETA_ROUTE_COUNTER_V1';
 var PETA_ROUTE_CACHE_PREFIX_ = 'PETA_ROUTE_CACHE_V2_';
 var PETA_ROUTE_CACHE_SECS_ = 21600;
@@ -9980,11 +10188,22 @@ function peta_ensureSettingsDefaults_(sheet) {
   if (!keys.ORIGIN_ADDRESS) sheet.appendRow(['ORIGIN_ADDRESS', '']);
 }
 
+/* Pastikan kolom 12–14 (Kecamatan/Kota/Provinsi) ada di sheet Address Book. */
+function peta_ensureAddressWilayahCols_(sheet) {
+  try {
+    var judul = sheet.getRange(1, 12, 1, 3).getValues()[0].map(function (v) { return String(v == null ? '' : v).trim(); });
+    if (judul[0] === 'Kecamatan' && judul[1] === 'Kota' && judul[2] === 'Provinsi') return;
+    sheet.getRange(1, 12, 1, 3).setValues([['Kecamatan', 'Kota', 'Provinsi']]);
+    try { sheet.getRange(1, 12, 1, 3).setFontWeight('bold'); } catch (e1) {}
+  } catch (e) {}
+}
+
 function peta_ensureSheets_(ss) {
   var addr = ss.getSheetByName(PETA_ADDRESS_SHEET_);
   var set = ss.getSheetByName(PETA_SETTINGS_SHEET_);
   if (addr && set) {
     peta_ensureSettingsDefaults_(set);
+    peta_ensureAddressWilayahCols_(addr);
     return { address: addr, settings: set };
   }
   var lock = LockService.getScriptLock();
@@ -9994,6 +10213,7 @@ function peta_ensureSheets_(ss) {
     set = peta_ensureSheet_(ss, PETA_SETTINGS_SHEET_, PETA_SETTINGS_HEADER_);
     peta_ensureSettingsDefaults_(set);
     try { addr.getRange('A2:A2000').setNumberFormat('@'); } catch (e) {}
+    peta_ensureAddressWilayahCols_(addr);
   } finally {
     try { lock.releaseLock(); } catch (e) {}
   }
@@ -10023,7 +10243,7 @@ function peta_readOrigin_(settingsSheet) {
 function peta_readAddressBook_(sheet) {
   var last = sheet.getLastRow();
   if (last < 2) return [];
-  var rows = sheet.getRange(2, 1, last - 1, 11).getValues();
+  var rows = sheet.getRange(2, 1, last - 1, PETA_ADDRESS_COLS_).getValues();
   var out = [];
   for (var i = 0; i < rows.length; i++) {
     var r = rows[i];
@@ -10044,7 +10264,10 @@ function peta_readAddressBook_(sheet) {
       placeId: safeStr_(r[6], CARGO_TZ),
       lastUsed: peta_stampOf_(r[7]),
       isDefault: safeStr_(r[8], CARGO_TZ).toLowerCase() === 'yes',
-      createdAt: peta_stampOf_(r[9])
+      createdAt: peta_stampOf_(r[9]),
+      kecamatan: safeStr_(r[11], CARGO_TZ),
+      kota: safeStr_(r[12], CARGO_TZ),
+      provinsi: safeStr_(r[13], CARGO_TZ)
     });
   }
   return out;
@@ -10060,13 +10283,29 @@ function peta_readCounter_() {
   return { date: date, count: Math.max(0, Number(raw.count) || 0) };
 }
 
-function peta_writeCounter_(count) {
+/* F79-20261225-279: tanggal ditulis dari counter yang dibaca, bukan peta_dateKey_()
+   saat menulis. Dulu bila jam melewati tengah malam di antara baca dan tulis,
+   hitungan hari lama tersalin ke hari baru. */
+function peta_writeCounter_(count, date) {
   try {
     PropertiesService.getScriptProperties().setProperty(
       PETA_GEO_COUNTER_PROP_,
-      JSON.stringify({ date: peta_dateKey_(), count: Math.max(0, Number(count) || 0) })
+      JSON.stringify({ date: String(date || peta_dateKey_()), count: Math.max(0, Number(count) || 0) })
     );
   } catch (e) {}
+}
+
+/* Kembalikan satu slot geocode yang tidak jadi terpakai (mis. Maps tidak tersedia). */
+function peta_refundGeocodeSlot_(slotDate) {
+  var date = slotDate || peta_dateKey_();
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(12000);
+    var c = peta_readCounter_();
+    if (c.date === date && c.count > 0) peta_writeCounter_(c.count - 1, c.date);
+  } catch (e) {} finally {
+    try { lock.releaseLock(); } catch (e2) {}
+  }
 }
 
 function peta_takeGeocodeSlot_() {
@@ -10076,7 +10315,7 @@ function peta_takeGeocodeSlot_() {
     var c = peta_readCounter_();
     if (c.count >= PETA_GEO_LIMIT_) return null;
     c.count += 1;
-    peta_writeCounter_(c.count);
+    peta_writeCounter_(c.count, c.date);
     return c.count;
   } finally {
     try { lock.releaseLock(); } catch (e) {}
@@ -10176,6 +10415,12 @@ function peta_storeWrite_(type, map, legacyProp) {
   Object.keys(src).forEach(function (k) {
     var json = JSON.stringify(src[k]);
     if (json.length > 48000) {
+      /* F79-20261225-421 (C-8): rencana/rute panjang jangan sampai menggagalkan
+         seluruh penyimpanan — lewati record yang kegedean saja. */
+      if (type === 'ROUTE_PLAN' || type === 'RENCANA') {
+        try { Logger.log('[peta] lewati ' + type + ' ' + k + ' (' + json.length + ' karakter)'); } catch (eLog) {}
+        return;
+      }
       throw new Error('Data ' + type + ' untuk marking ' + k + ' melebihi batas sel Sheet (48.000 karakter).');
     }
     nextRows.push([type, String(k), json, stamp]);
@@ -10240,7 +10485,7 @@ function peta_klopMarkSet_(ss) {
   } catch (e2) {
     throw new Error('Validasi klop gagal membaca Master Data/Activity Entri: ' + (e2 && e2.message ? e2.message : e2));
   }
-  try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(set), 60); } catch (e3) {}
+  try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(set), 600); } catch (e3) {}
   return set;
 }
 
@@ -10250,7 +10495,16 @@ function peta_klopMarkSet_(ss) {
 // Mengembalikan { map, changed } — pemanggil menyimpan perubahan lewat peta_writeDispatch_.
 function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
   var today = peta_dateKey_();
+  /* F79-20261225-286: klop set hanya dihitung bila memang ada dispatch urgent.
+     Dulu setiap buka tab Peta memicu hitung ulang Master Data + Activity Entri
+     walau daftar dispatch kosong — request terberat di aplikasi ini. */
+  var adaUrgent = Object.keys(dispatchData || {}).some(function (k) {
+    var r = dispatchData[k];
+    return r && typeof r === 'object' && r.status === 'urgent';
+  });
   var klopSet = null;
+  /* F79-20261225-421 (C-11): set klop dihitung juga saat hanya ada status ready,
+     supaya status 'ready' yang sudah tidak klop ikut dibersihkan. */
   try { klopSet = peta_klopMarkSet_(ss); } catch (e) { klopSet = null; }
   var out = {};
   var changed = false;
@@ -10259,7 +10513,7 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
     if (!rec || typeof rec !== 'object') { changed = true; return; }
     var norm = String(k).toUpperCase().replace(/[^A-Z0-9]+/g, '');
     var buang = false;
-    if (rec.status === 'urgent' && klopSet && !klopSet[norm]) buang = true;
+    if (klopSet && !klopSet[norm]) buang = true;
     if (!buang && rec.status === 'urgent') {
       var atDate = String(rec.at || '').slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(atDate) || atDate < today) buang = true;
@@ -10271,7 +10525,9 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
 }
 
 function peta_contactsKey_(marking) {
-  return String(marking || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+  /* F79-20261225-421: tanda hubung & underscore dipertahankan supaya marking
+     'AB-12' dan 'AB12' tidak berbagi kontak/catatan. */
+  return String(marking || '').toUpperCase().replace(/[^A-Z0-9_-]+/g, '');
 }
 
 function peta_readContacts_(optRows) {
@@ -10370,9 +10626,43 @@ function peta_customerTargetRow_(rows, markingKey, address) {
   return first;
 }
 
-function peta_extractGoogle_(res) {
-  if (!res || String(res.status) !== 'OK' || !res.results || !res.results.length) return null;
-  var top = res.results[0] || {};
+function peta_komponenWilayahGoogle_(komponen) {
+  var w = { kecamatan: '', kota: '', provinsi: '' };
+  (komponen || []).forEach(function (c) {
+    if (!c || !c.types) return;
+    var nama = String(c.long_name || c.short_name || '').trim();
+    if (!nama) return;
+    if (c.types.indexOf('administrative_area_level_1') !== -1) { if (!w.provinsi) w.provinsi = nama; }
+    else if (c.types.indexOf('administrative_area_level_2') !== -1) { if (!w.kota) w.kota = nama; }
+    else if (c.types.indexOf('administrative_area_level_3') !== -1) { if (!w.kecamatan) w.kecamatan = nama; }
+  });
+  return w;
+}
+
+/* F79-20261225-329: pilih kandidat terbaik dari SEMUA hasil Google, bukan
+   selalu results[0]. Google Maps sering menaruh hasil nomor rumah (ROOFTOP)
+   di urutan berikutnya; dulu hasil pertama yang APPROXIMATE langsung dipakai. */
+function peta_skorHasilGoogle_(top) {
+  var geo = (top && top.geometry) || {};
+  var lt = String(geo.location_type || 'APPROXIMATE').toUpperCase();
+  var skor = 0;
+  if (lt === 'ROOFTOP') skor += 40;
+  else if (lt === 'RANGE_INTERPOLATED') skor += 30;
+  else if (lt === 'GEOMETRIC_CENTER') skor += 20;
+  else skor += 10;
+  if (top && top.partial_match === true) skor -= 15;
+  (top && top.address_components || []).forEach(function (c) {
+    if (!c || !c.types) return;
+    if (c.types.indexOf('street_number') !== -1) skor += 6;
+    else if (c.types.indexOf('postal_code') !== -1) skor += 3;
+  });
+  return skor;
+}
+
+/* Baca SATU objek hasil geocoding; null bila di luar Indonesia.
+   Hasil di luar area layanan dikembalikan sebagai { outside: true }. */
+function peta_bacaHasilGoogle_(top) {
+  if (!top) return null;
   var geo = top.geometry || {};
   var loc = geo.location || {};
   var lat = Number(loc.lat);
@@ -10394,38 +10684,105 @@ function peta_extractGoogle_(res) {
     if (peta_provinceAllowed_(c.long_name || c.short_name)) provinceOk = true;
   });
   if (!provinceOk) return { outside: true };
-  // Alamat parsial tetap dipakai; pin bisa digeser/dilengkapi di form.
-  var lt = String(geo.location_type || 'APPROXIMATE');
+  /* F79-20261225-321: ikut ambil kecamatan/kota/provinsi dari address_components
+     supaya bisa ditampilkan singkat dan disimpan (tidak perlu geocode ulang). */
+  var w = peta_komponenWilayahGoogle_(top.address_components);
+  var lt2 = String(geo.location_type || 'APPROXIMATE');
   return {
     lat: lat,
     lng: lng,
-    presisi: lt,
+    presisi: lt2,
     partialMatch: top.partial_match === true,
     placeId: String(top.place_id || ''),
-    label: String(top.formatted_address || '')
+    label: String(top.formatted_address || ''),
+    kecamatan: w.kecamatan,
+    kota: w.kota,
+    provinsi: w.provinsi
   };
 }
 
-function peta_googleGeocode_(address) {
+function peta_extractGoogle_(res) {
+  if (!res || String(res.status) !== 'OK' || !res.results || !res.results.length) return null;
+  var terbaik = null;
+  var skorTerbaik = -999;
+  var adaOutside = false;
+  for (var i = 0; i < res.results.length; i++) {
+    var top = res.results[i] || {};
+    var baca = peta_bacaHasilGoogle_(top);
+    if (!baca) continue;
+    if (baca.outside) { adaOutside = true; continue; }
+    var skor = peta_skorHasilGoogle_(top);
+    if (skor > skorTerbaik) { skorTerbaik = skor; terbaik = baca; }
+  }
+  if (terbaik) return terbaik;
+  return adaOutside ? { outside: true } : null;
+}
+
+function peta_googleGeocode_(address, variasi) {
+  var slotDate = peta_dateKey_();
   var slot = peta_takeGeocodeSlot_();
   if (!slot) return { status: 'quota' };
   if (typeof Maps === 'undefined' || !Maps.newGeocoder) {
+    peta_refundGeocodeSlot_(slotDate);
     return { status: 'error', message: 'Layanan Google Maps tidak tersedia.' };
   }
-  var res;
-  try {
-    res = Maps.newGeocoder().setRegion('id').geocode(address);
-  } catch (err) {
-    var msg = err && err.message ? String(err.message) : String(err);
-    if (/too many|quota|limit|exceed/i.test(msg)) return { status: 'quota', message: msg };
-    return { status: 'error', message: msg };
+  /* F79-20261225-330: coba beberapa variasi alamat sampai dapat hasil presisi.
+     Variasi pertama sudah disiapkan pemanggil (tanpa "patokan/gedung");
+     bila hasilnya masih kasar (APPROXIMATE / partial) coba variasi berikutnya. */
+  var daftar = Array.isArray(variasi) && variasi.length ? variasi : [address];
+  var terbaik = null;
+  var adaOutside = false;
+  for (var vi = 0; vi < daftar.length; vi++) {
+    var q = String(daftar[vi] || '').trim();
+    if (!q) continue;
+    if (vi > 0) {
+      var slotLagi = peta_takeGeocodeSlot_();
+      if (!slotLagi) break;
+    }
+    var res;
+    try {
+      /* F79-20261225-421: bias area Jakarta/Tangerang. Tanpa ini alamat panjang
+         seperti "Tubagus Angke 190c" / "Pasar Pagi Mangga Dua" bisa dipetakan
+         ke Balaraja/Cikupa (luar kota). */
+      var geo = Maps.newGeocoder().setRegion('id');
+      try { geo = geo.setBounds(-6.05, -6.65, 107.15, 106.30); } catch (eBounds) {}
+      res = geo.geocode(q);
+    } catch (err) {
+      var msg = err && err.message ? String(err.message) : String(err);
+      if (/too many|quota|limit|exceed/i.test(msg)) return { status: 'quota', message: msg };
+      /* F79-20261225-280: slot dikembalikan bila panggilan gagal, supaya kuota
+         tidak habis hanya karena error layanan. */
+      if (!terbaik) peta_refundGeocodeSlot_(slotDate);
+      break;
+    }
+    var st = String((res && res.status) || '');
+    if (st === 'OVER_QUERY_LIMIT') return terbaik ? peta_tandaiOk_(terbaik) : { status: 'quota' };
+    if (st === 'OK') {
+      var hit = peta_extractGoogle_(res);
+      if (hit && hit.outside) { adaOutside = true; continue; }
+      if (hit) {
+        if (!terbaik || peta_skorPresisi_(hit) > peta_skorPresisi_(terbaik)) terbaik = hit;
+        /* F79-20261225-342: cukup 1–2 panggilan. Berhenti begitu hasil sudah
+           GEOMETRIC_CENTER ke atas tanpa partial_match → hemat kuota harian. */
+        if (peta_skorPresisi_(terbaik) >= 20 && terbaik.partialMatch !== true) break;
+      }
+    }
   }
-  var st = String((res && res.status) || '');
-  if (st === 'OVER_QUERY_LIMIT') return { status: 'quota' };
-  if (st !== 'OK') return { status: 'invalid' };
-  var hit = peta_extractGoogle_(res);
-  if (!hit) return { status: 'invalid' };
-  if (hit.outside) return { status: 'outside' };
+  if (terbaik) return peta_tandaiOk_(terbaik);
+  if (adaOutside) { peta_refundGeocodeSlot_(slotDate); return { status: 'outside' }; }
+  return { status: 'invalid' };
+}
+
+function peta_skorPresisi_(hit) {
+  var lt = String((hit && hit.presisi) || '').toUpperCase();
+  if (lt === 'ROOFTOP') return 40;
+  if (lt === 'RANGE_INTERPOLATED') return 30;
+  if (lt === 'GEOMETRIC_CENTER') return 20;
+  return 10;
+}
+
+function peta_tandaiOk_(hit) {
+  if (!hit) return hit;
   hit.status = 'ok';
   hit.sumber = 'google';
   return hit;
@@ -10455,6 +10812,10 @@ function peta_osmGeocode_(address) {
     if (addr.country_code && String(addr.country_code).toLowerCase() !== 'id') return { status: 'invalid-osm' };
     if (!isFinite(lat) || !isFinite(lng) || !peta_inIndonesia_(lat, lng)) return { status: 'invalid-osm' };
     if (!peta_provinceAllowed_(addr.state || addr.region)) return { status: 'outside' };
+    /* F79-20261225-322: wilayah dari OSM (dipakai bila Google tidak memberi). */
+    var kecOsm = String(addr.city_district || addr.district || addr.suburb || addr.village || '').trim();
+    var kotaOsm = String(addr.city || addr.county || addr.town || addr.municipality || '').trim();
+    var provOsm = String(addr.state || addr.region || '').trim();
     return {
       status: 'ok',
       lat: lat,
@@ -10462,11 +10823,120 @@ function peta_osmGeocode_(address) {
       presisi: 'OSM:' + (type || 'unknown'),
       sumber: 'osm',
       placeId: String(item.place_id || ''),
-      label: String(item.display_name || '')
+      label: String(item.display_name || ''),
+      kecamatan: kecOsm,
+      kota: kotaOsm,
+      provinsi: provOsm
     };
   } catch (err) {
     return { status: 'error' };
   }
+}
+
+/* F79-20261225-323: bantuan AI (Gemini) menebak kecamatan/kota/provinsi bila
+   Google maupun OSM tidak memberikannya. Hanya jalan bila API key AI tersimpan;
+   semua kegagalan diabaikan (return null) dan tidak memakai kuota peta. */
+/* F79-20261225-421: saran penggabungan trip dari Gemini.
+   payload: { trips: [{id, armada, cbm, cbmSisa, kg, kgSisa, stop:[{marking,cbm,arah}]}], gudang: '...' }
+   Balas teks singkat berisi usulan gabung. Tidak pernah melempar error. */
+function ai_saranRute(payload, token) {
+  return peta_run_(function () {
+    requireAuth_(token, 'ai_saranRute');
+    var trips = (payload && payload.trips) || [];
+    if (!trips.length) return peta_ok_({ teks: 'Belum ada trip untuk disarankan.' });
+    var baris = trips.map(function (t, i) {
+      var stop = (t.stop || []).map(function (s) { return s.marking + '(' + s.cbm + ' CBM,' + (s.arah != null ? s.arah + '°' : '?') + ')'; }).join(', ');
+      return 'Trip ' + (i + 1) + ': ' + (t.armada || '-') + ' | ' + t.cbm + '/' + t.cbmSisa + ' CBM sisa, ' + t.kg + ' kg | stop: ' + stop;
+    }).join('\n');
+    var prompt = 'Data rencana pengiriman dari gudang ' + String((payload && payload.gudang) || '') + ':\n' + baris +
+      '\n\nTugas: usulkan penggabungan trip supaya armada lebih hemat TANPA melewati kapasitas dan tanpa arah yang berlawanan (>35 derajat).' +
+      '\nBalas maksimal 4 baris, bahasa Indonesia, format: "- gabung Trip X ke Trip Y: alasan singkat (sisa CBM/kg cukup)".' +
+      '\nKalau tidak ada yang bisa digabung, balas: "Tidak ada trip yang bisa digabung."';
+    var keys = getGeminiApiKeys_();
+    if (!keys || !keys.length) return peta_ok_({ teks: 'AI belum diatur (kunci Gemini kosong).' });
+    var props = PropertiesService.getScriptProperties();
+    var model = props.getProperty('AI_MODEL') || AI_MODEL;
+    var body = { contents: [{ role: 'user', parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 300, temperature: 0.2 } };
+    for (var i = 0; i < keys.length; i++) {
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(keys[i]);
+      var resp = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
+      if (!resp || resp.getResponseCode() !== 200) continue;
+      var txt = '';
+      try {
+        var j = JSON.parse(resp.getContentText());
+        txt = (((j.candidates || [])[0] || {}).content || {}).parts;
+        txt = txt && txt.length ? String(txt[0].text || '') : '';
+      } catch (e) { txt = ''; }
+      if (txt) return peta_ok_({ teks: txt.trim().slice(0, 1200) });
+    }
+    return peta_ok_({ teks: 'AI tidak menjawab (kuota/kunci Gemini).' });
+  });
+}
+
+function peta_aiWilayah_(address) {
+  try {
+    var keys = getGeminiApiKeys_();
+    if (!keys.length) return null;
+    var props = PropertiesService.getScriptProperties();
+    var model = props.getProperty('AI_MODEL') || AI_MODEL;
+    var teks = String(address || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (teks.length < 5) return null;
+    var prompt = 'Alamat Indonesia: "' + teks + '".\n' +
+      'Balas HANYA JSON satu baris tanpa penjelasan: {"kecamatan":"...","kota":"...","provinsi":"..."}.\n' +
+      'Pakai nama resmi (contoh: kecamatan "Cikupa", kota "Kabupaten Tangerang", provinsi "Banten"). Bila tidak yakin, kosongkan.';
+    var body = {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: { maxOutputTokens: 200, temperature: 0 }
+    };
+    for (var i = 0; i < keys.length; i++) {
+      var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) +
+        ':generateContent?key=' + encodeURIComponent(keys[i]);
+      var resp = UrlFetchApp.fetch(url, {
+        method: 'post', contentType: 'application/json',
+        payload: JSON.stringify(body), muteHttpExceptions: true
+      });
+      if (!resp || resp.getResponseCode() !== 200) continue;
+      var txt = '';
+      try {
+        var j = JSON.parse(resp.getContentText() || '{}');
+        var parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+        txt = parts.map(function (p) { return (p && p.text) || ''; }).join(' ');
+      } catch (e1) { continue; }
+      var m = txt.match(/\{[\s\S]*\}/);
+      if (!m) continue;
+      var o = null;
+      try { o = JSON.parse(m[0]); } catch (e2) { continue; }
+      if (!o || typeof o !== 'object') continue;
+      var hasil = {
+        kecamatan: String(o.kecamatan || '').trim(),
+        kota: String(o.kota || '').trim(),
+        provinsi: String(o.provinsi || '').trim(),
+        sumberWilayah: 'ai'
+      };
+      if (hasil.kecamatan || hasil.kota || hasil.provinsi) return hasil;
+    }
+  } catch (e) {}
+  return null;
+}
+
+/* Gabungkan wilayah hasil geocode dengan bantuan AI bila kecamatan kosong. */
+function peta_lengkapiWilayah_(wilayah, address, sumber) {
+  var w = {
+    kecamatan: String((wilayah && wilayah.kecamatan) || '').trim(),
+    kota: String((wilayah && wilayah.kota) || '').trim(),
+    provinsi: String((wilayah && wilayah.provinsi) || '').trim(),
+    sumberWilayah: sumber || ''
+  };
+  if (!w.kecamatan) {
+    var ai = peta_aiWilayah_(address);
+    if (ai) {
+      if (ai.kecamatan) w.kecamatan = ai.kecamatan;
+      if (!w.kota && ai.kota) w.kota = ai.kota;
+      if (!w.provinsi && ai.provinsi) w.provinsi = ai.provinsi;
+      w.sumberWilayah = 'ai';
+    }
+  }
+  return w;
 }
 
 function peta_findAddressByText_(book, text) {
@@ -10535,10 +11005,30 @@ function peta_getTujuan(token) {
     // F79-192: Buang otomatis dispatch kadaluarsa (marking tidak lagi klop / 'urgent'
     // lewat tanggalnya), lalu bersihkan hasil buang di sheet Peta_Data agar tidak menumpuk.
     var dispSaring = peta_saringDispatchKadaluarsa_(dispatchData, ss);
-    dispatchData = dispSaring.map;
+    var dispHapus = {};
     if (dispSaring.changed) {
-      try { peta_writeDispatch_(dispatchData); } catch (eDisp) {}
+      Object.keys(dispatchData).forEach(function (k) {
+        if (!dispSaring.map[k]) dispHapus[k] = true;
+      });
+      /* F79-20261225-288: pembersihan dispatch ditulis sambil pegang lock dan
+         membaca ulang isi store terbaru di dalam lock, lalu HANYA membuang
+         kunci yang memang kadaluarsa. Dulu seluruh isi ditulis dari snapshot
+         lama, sehingga kontak/catatan/dispatch yang baru disimpan user lain
+         bisa terhapus. */
+      var lockDisp = LockService.getScriptLock();
+      var siapLock = false;
+      try {
+        lockDisp.waitLock(15000);
+        siapLock = true;
+        var dispBaru = peta_readDispatch_(peta_readStoreRows_());
+        Object.keys(dispHapus).forEach(function (k) { delete dispBaru[k]; });
+        peta_writeDispatch_(dispBaru);
+        dispSaring.map = dispBaru;
+      } catch (eDisp) {} finally {
+        if (siapLock) { try { lockDisp.releaseLock(); } catch (eL) {} }
+      }
     }
+    dispatchData = dispSaring.map;
     var contactsData = peta_readContacts_(storeRows);
     var notesData = peta_readNotes_(storeRows);
 
@@ -10646,25 +11136,41 @@ function peta_readRouteCounter_() {
   return { date: date, count: Math.max(0, Math.min(PETA_ROUTE_LIMIT_, Number(raw.count) || 0)) };
 }
 
-function peta_writeRouteCounter_(count) {
+function peta_writeRouteCounter_(count, date) {
   var n = Math.max(0, Number(count) || 0);
   if (n > PETA_ROUTE_LIMIT_) n = PETA_ROUTE_LIMIT_;
   try {
     PropertiesService.getScriptProperties().setProperty(
       PETA_ROUTE_COUNTER_PROP_,
-      JSON.stringify({ date: peta_dateKey_(), count: n })
+      JSON.stringify({ date: String(date || peta_dateKey_()), count: n })
     );
   } catch (e) {}
+}
+
+/* F79-20261225-281: sinyal kuota habis tidak lagi mengunci rute seharian.
+   Dulu counter langsung diisi 900 (= limit) sehingga fitur rute mati sampai
+   tengah malam gara-gara satu error sesaat. Sekarang cukup jeda 15 menit. */
+var PETA_ROUTE_BACKOFF_PROP_ = 'PETA_ROUTE_BACKOFF_UNTIL_V1';
+var PETA_ROUTE_BACKOFF_MS_ = 15 * 60 * 1000;
+
+function peta_routeBackoffActive_() {
+  var until = 0;
+  try {
+    until = Number(PropertiesService.getScriptProperties().getProperty(PETA_ROUTE_BACKOFF_PROP_) || 0) || 0;
+  } catch (e) {}
+  if (!until || until <= Date.now()) return 0;
+  return until;
 }
 
 function peta_takeRouteSlot_() {
   var lock = LockService.getScriptLock();
   lock.waitLock(12000);
   try {
+    if (peta_routeBackoffActive_()) return null;
     var c = peta_readRouteCounter_();
     if (c.count >= PETA_ROUTE_LIMIT_) return null;
     c.count += 1;
-    peta_writeRouteCounter_(c.count);
+    peta_writeRouteCounter_(c.count, c.date);
     return c.count;
   } finally {
     try { lock.releaseLock(); } catch (e) {}
@@ -10677,8 +11183,11 @@ function peta_refundRouteSlot_(slotDate) {
   try {
     lock.waitLock(12000);
     var c = peta_readRouteCounter_();
-    if (c.date === date && c.count > 0 && c.count < PETA_ROUTE_LIMIT_) {
-      peta_writeRouteCounter_(c.count - 1);
+    /* F79-20261225-282: dulu syaratnya c.count < PETA_ROUTE_LIMIT_, sehingga
+       saat counter sudah 900 (slot terakhir gagal) refund tak pernah jalan dan
+       counter macet seharian. */
+    if (c.date === date && c.count > 0 && c.count <= PETA_ROUTE_LIMIT_) {
+      peta_writeRouteCounter_(c.count - 1, c.date);
     }
   } catch (e) {} finally {
     try { lock.releaseLock(); } catch (e2) {}
@@ -10686,15 +11195,12 @@ function peta_refundRouteSlot_(slotDate) {
 }
 
 function peta_exhaustRouteQuota_() {
-  var lock = LockService.getScriptLock();
   try {
-    lock.waitLock(12000);
-    peta_writeRouteCounter_(PETA_ROUTE_LIMIT_);
-  } catch (e) {
-    peta_writeRouteCounter_(PETA_ROUTE_LIMIT_);
-  } finally {
-    try { lock.releaseLock(); } catch (e2) {}
-  }
+    PropertiesService.getScriptProperties().setProperty(
+      PETA_ROUTE_BACKOFF_PROP_,
+      String(Date.now() + PETA_ROUTE_BACKOFF_MS_)
+    );
+  } catch (e) {}
 }
 
 function peta_parseDepartAt_(text) {
@@ -10745,7 +11251,10 @@ function peta_routeCacheGet_(key) {
     if (!raw) return null;
     var obj = JSON.parse(raw);
     if (!obj || !Array.isArray(obj.legs) || !obj.legs.length) return null;
-    if (typeof obj.polyline !== 'string' || obj.polyline.length < 2) return null;
+    /* F79-20261225-285: polyline kosong bukan alasan membuang cache.
+       Dulu rute tanpa overview_polyline tidak pernah tersimpan, jadi Google
+       dipanggil ulang tiap kali dan kuota 900/hari cepat habis. */
+    if (typeof obj.polyline !== 'string') obj.polyline = '';
     return obj;
   } catch (e) {
     return null;
@@ -10753,7 +11262,7 @@ function peta_routeCacheGet_(key) {
 }
 
 function peta_routeCachePut_(key, data) {
-  if (!data || typeof data.polyline !== 'string' || data.polyline.length < 2) return;
+  if (!data || !Array.isArray(data.legs) || !data.legs.length) return;
   try {
     CacheService.getScriptCache().put(
       key,
@@ -10771,6 +11280,12 @@ function peta_routeNormalizePayload_(payload) {
   if (!isFinite(olat) || !isFinite(olng) || (olat === 0 && olng === 0) || olat < -90 || olat > 90 || olng < -180 || olng > 180) {
     throw new Error('Koordinat gudang tidak valid.');
   }
+  /* F79-20261225-289: titik di luar area layanan ditolak lebih awal (sama seperti
+     peta_saveOrigin/peta_saveAddress), supaya rute lintas provinsi tidak
+     memakai kuota dan mengisi cache dengan jarak/ETA yang ngawur. */
+  if (!peta_inServiceArea_(olat, olng)) {
+    throw new Error('Koordinat gudang di luar area layanan (hanya Banten, DKI Jakarta, Jawa Barat).');
+  }
   var returnToOrigin = payload.returnToOrigin === true;
   var rawStops = Array.isArray(payload.stops) ? payload.stops : [];
   if (!rawStops.length) throw new Error('Daftar stop kosong.');
@@ -10786,6 +11301,9 @@ function peta_routeNormalizePayload_(payload) {
     var lng = Number(r.lng);
     if (!isFinite(lat) || !isFinite(lng) || (lat === 0 && lng === 0) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
       throw new Error('Koordinat stop ke-' + (i + 1) + ' tidak valid.');
+    }
+    if (!peta_inServiceArea_(lat, lng)) {
+      throw new Error('Koordinat stop ke-' + (i + 1) + ' di luar area layanan (hanya Banten, DKI Jakarta, Jawa Barat).');
     }
     stops.push({ lat: lat, lng: lng, marking: String(r.marking == null ? '' : r.marking) });
   }
@@ -10907,8 +11425,9 @@ function peta_getRoute(payload, token) {
         limit: PETA_ROUTE_LIMIT_
       });
     }
+    /* slot selalu dikembalikan; bila Google membalas kuota habis, tambah jeda */
     if (g.status === 'quota') peta_exhaustRouteQuota_();
-    else peta_refundRouteSlot_(slotDate);
+    peta_refundRouteSlot_(slotDate);
     var rcFallback = peta_readRouteCounter_();
     return peta_ok_({
       source: 'fallback',
@@ -10920,6 +11439,40 @@ function peta_getRoute(payload, token) {
       limit: PETA_ROUTE_LIMIT_
     });
   });
+}
+
+/* F79-20261225-331: susun beberapa variasi alamat dari bagian-bagian form.
+   Tujuannya supaya nomor rumah terbaca: "patokan/gedung" sering mengaburkan
+   hasil, jadi dicoba juga tanpa patokan dan versi ringkas (jalan + kecamatan + kota). */
+function peta_variasiAlamat_(address, parts) {
+  var list = [];
+  var p = parts && typeof parts === 'object' ? parts : null;
+  function v(x) { return String((x == null ? '' : x) || '').replace(/\s+/g, ' ').trim(); }
+  if (p) {
+    var street = v(p.street);
+    var village = v(p.village);
+    var district = v(p.district);
+    var city = v(p.city);
+    var province = v(p.province);
+    var postal = v(p.postal);
+    var landmark = v(p.landmark);
+    if (street) {
+      list.push([street, village, district, city, province, postal].filter(Boolean).join(', '));
+      if (landmark) list.push([street, landmark, district, city, province].filter(Boolean).join(', '));
+      list.push([street, district, city, province].filter(Boolean).join(', '));
+      list.push([street, city, province, 'Indonesia'].filter(Boolean).join(', '));
+    }
+  }
+  var dasar = v(address);
+  if (dasar) list.push(dasar);
+  var unik = [];
+  var sudah = {};
+  list.forEach(function (x) {
+    if (!x || sudah[x.toLowerCase()]) return;
+    sudah[x.toLowerCase()] = true;
+    unik.push(x);
+  });
+  return unik.slice(0, 3);
 }
 
 function peta_geocode(payload, token) {
@@ -10936,6 +11489,7 @@ function peta_geocode(payload, token) {
     var counterNow = peta_readCounter_();
 
     if (cached) {
+      var wCache = peta_lengkapiWilayah_({ kecamatan: cached.kecamatan, kota: cached.kota, provinsi: cached.provinsi }, cached.address, 'cache');
       return peta_ok_({
         fromCache: true,
         lat: cached.lat,
@@ -10945,13 +11499,20 @@ function peta_geocode(payload, token) {
         placeId: cached.placeId,
         label: cached.address,
         address: address,
+        kecamatan: wCache.kecamatan,
+        kota: wCache.kota,
+        provinsi: wCache.provinsi,
+        sumberWilayah: wCache.sumberWilayah,
         counterToday: counterNow.count,
         limit: PETA_GEO_LIMIT_
       });
     }
 
-    var g = peta_googleGeocode_(address);
+    /* F79-20261225-332: variasi alamat dari rincian form (tanpa patokan, ringkas). */
+    var variasiAlamat = peta_variasiAlamat_(address, payload && payload.parts);
+    var g = peta_googleGeocode_(variasiAlamat[0] || address, variasiAlamat);
     if (g.status === 'ok') {
+      var wG = peta_lengkapiWilayah_(g, address, 'google');
       return peta_ok_({
         fromCache: false,
         lat: g.lat,
@@ -10961,6 +11522,10 @@ function peta_geocode(payload, token) {
         placeId: g.placeId,
         label: g.label,
         address: address,
+        kecamatan: wG.kecamatan,
+        kota: wG.kota,
+        provinsi: wG.provinsi,
+        sumberWilayah: wG.sumberWilayah,
         counterToday: peta_readCounter_().count,
         limit: PETA_GEO_LIMIT_
       });
@@ -10968,6 +11533,7 @@ function peta_geocode(payload, token) {
 
     var o = peta_osmGeocode_(address);
     if (o.status === 'ok') {
+      var wO = peta_lengkapiWilayah_(o, address, 'osm');
       return peta_ok_({
         fromCache: false,
         lat: o.lat,
@@ -10977,6 +11543,10 @@ function peta_geocode(payload, token) {
         placeId: o.placeId,
         label: o.label,
         address: address,
+        kecamatan: wO.kecamatan,
+        kota: wO.kota,
+        provinsi: wO.provinsi,
+        sumberWilayah: wO.sumberWilayah,
         counterToday: peta_readCounter_().count,
         limit: PETA_GEO_LIMIT_
       });
@@ -11005,6 +11575,92 @@ function peta_applyDefault_(sheet, markingKey, targetRow) {
   if (changed) sheet.getRange(2, 9, last - 1, 1).setValues(colI);
 }
 
+/* F79-20261225-344: BACKFILL wilayah untuk alamat lama (kolom 12–14 kosong).
+   Pakai reverse geocode dari lat/lng yang SUDAH ada → akurat, tanpa ubah titik.
+   Diproses bertahap (default 20 baris / panggilan) supaya tidak kena limit waktu. */
+function peta_backfillWilayah(payload, token) {
+  return peta_run_(function () {
+    requireAuth_(token, 'peta_backfillWilayah');
+    var batas = Math.max(1, Math.min(50, Number((payload && payload.limit) || 20) || 20));
+    var paksa = !!(payload && payload.paksa === true); // timpa yang sudah terisi (perbaiki bila meleset)
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheets = peta_ensureSheets_(ss);
+    var sh = sheets.address;
+    var last = sh.getLastRow();
+    if (last < 2) return peta_ok_({ diproses: 0, berhasil: 0, sisa: 0, selesai: true });
+    var rows = sh.getRange(2, 1, last - 1, PETA_ADDRESS_COLS_).getValues();
+
+    var target = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var alamat = String(r[1] || '').trim();
+      var lat = Number(r[2]);
+      var lng = Number(r[3]);
+      if (!alamat || !isFinite(lat) || !isFinite(lng)) continue; // tanpa titik → lewati
+      var sudahAda = String(r[11] || '').trim() || String(r[12] || '').trim() || String(r[13] || '').trim();
+      if (sudahAda && !paksa) continue;
+      target.push({ row: i + 2, address: alamat, lat: lat, lng: lng });
+    }
+    var sisaAwal = target.length;
+    if (!sisaAwal) return peta_ok_({ diproses: 0, berhasil: 0, sisa: 0, selesai: true });
+
+    var proses = target.slice(0, batas);
+    var berhasil = 0;
+    /* F79-20261225-347: tulis PER BARIS. Dulu ditulis berurutan dari baris
+       pertama padahal daftar target bisa berlubang → wilayah bisa nyasar ke
+       baris alamat lain. */
+    var hasil = [];
+    for (var k = 0; k < proses.length; k++) {
+      var t = proses[k];
+      var w = { kecamatan: '', kota: '', provinsi: '' };
+      var slot = peta_takeGeocodeSlot_();
+      if (!slot) break; // kuota habis → berhenti, sisa diproses lain kali
+      try {
+        var res = Maps.newGeocoder().setRegion('id').reverseGeocode(t.lat, t.lng);
+        if (res && String(res.status) === 'OK' && res.results && res.results.length) {
+          var top = res.results[0];
+          var ww = peta_komponenWilayahGoogle_(top && top.address_components);
+          w.kecamatan = ww.kecamatan || '';
+          w.kota = ww.kota || '';
+          w.provinsi = ww.provinsi || '';
+        }
+      } catch (e) {
+        try { peta_refundGeocodeSlot_(peta_dateKey_()); } catch (e2) {}
+      }
+      if (!w.kecamatan && !w.kota && !w.provinsi) {
+        var ai = peta_lengkapWilayahAi_(t.address);
+        if (ai) { w.kecamatan = ai.kecamatan || ''; w.kota = ai.kota || ''; w.provinsi = ai.provinsi || ''; }
+      }
+      if (w.kecamatan || w.kota || w.provinsi) {
+        berhasil++;
+        sh.getRange(t.row, 12, 1, 3).setValues([[w.kecamatan, w.kota, w.provinsi]]);
+      }
+      hasil.push(t.row);
+    }
+    if (!hasil.length) {
+      return peta_ok_({ diproses: 0, berhasil: 0, sisa: sisaAwal, selesai: false, kuotaHabis: true });
+    }
+    var sisa = sisaAwal - hasil.length;
+    return peta_ok_({
+      diproses: proses.length,
+      berhasil: berhasil,
+      sisa: sisa > 0 ? sisa : 0,
+      selesai: sisa <= 0
+    });
+  });
+}
+
+/* Ambil wilayah khusus dari AI (tanpa mengubah data lain). */
+function peta_lengkapWilayahAi_(address) {
+  try {
+    var w = peta_aiWilayah_(address);
+    if (!w) return null;
+    return { kecamatan: w.kecamatan || '', kota: w.kota || '', provinsi: w.provinsi || '' };
+  } catch (e) {
+    return null;
+  }
+}
+
 function peta_saveAddress(payload, token) {
   return peta_run_(function () {
     var session = requireAuth_(token, 'peta_saveAddress');
@@ -11019,6 +11675,19 @@ function peta_saveAddress(payload, token) {
     var addressId = Number(payload && payload.addressId) || 0;
     var fillCustomerDb = payload && payload.fillCustomerDb === true;
     var replaceCustomerDb = payload && payload.replaceCustomerDb === true;
+    /* F79-20261225-324: ringkasan wilayah ikut disimpan di kolom 12–14.
+       Bila tidak dikirim dan sumbernya hasil geocode, coba lengkapi (termasuk AI). */
+    var kecamatan = String((payload && payload.kecamatan) || '').trim();
+    var kota = String((payload && payload.kota) || '').trim();
+    var provinsi = String((payload && payload.provinsi) || '').trim();
+    var sumberWilayah = String((payload && payload.sumberWilayah) || '').trim();
+    if (!kecamatan && !kota && !provinsi && sumber !== 'manual') {
+      var wIsi = peta_lengkapiWilayah_({}, address, sumber);
+      kecamatan = wIsi.kecamatan;
+      kota = wIsi.kota;
+      provinsi = wIsi.provinsi;
+      sumberWilayah = wIsi.sumberWilayah;
+    }
 
     if (!marking) throw new Error('MARKING wajib diisi.');
     if (address.length < 5) throw new Error('Alamat terlalu pendek.');
@@ -11057,9 +11726,10 @@ function peta_saveAddress(payload, token) {
         sheet.getRange(target, 2, 1, 6).setValues([[address, lat, lng, presisi, sumber, placeId]]);
         sheet.getRange(target, 8).setValue(stamp);
         sheet.getRange(target, 11).setValue(updatedBy);
+        sheet.getRange(target, 12, 1, 3).setValues([[kecamatan, kota, provinsi]]);
         savedRow = target;
       } else {
-        sheet.appendRow([marking, address, lat, lng, presisi, sumber, placeId, stamp, 'Yes', stamp, updatedBy]);
+        sheet.appendRow([marking, address, lat, lng, presisi, sumber, placeId, stamp, 'Yes', stamp, updatedBy, kecamatan, kota, provinsi]);
         savedRow = sheet.getLastRow();
       }
       peta_applyDefault_(sheet, markingKey, savedRow);
@@ -11091,6 +11761,10 @@ function peta_saveAddress(payload, token) {
         placeId: placeId,
         lastUsed: stamp,
         isDefault: true,
+        kecamatan: kecamatan,
+        kota: kota,
+        provinsi: provinsi,
+        sumberWilayah: sumberWilayah,
         filledCustomerDb: filled
       });
     } finally {
@@ -11275,6 +11949,10 @@ function peta_saveNote(payload, token) {
     var note = String((payload && payload.note) == null ? '' : payload.note).replace(/\s+/g, ' ').trim().slice(0, 200);
     var vehicle = String((payload && payload.vehicle) == null ? '' : payload.vehicle).replace(/\s+/g, ' ').trim().slice(0, 40);
     var address = String((payload && payload.address) == null ? '' : payload.address).replace(/\s+/g, ' ').trim().slice(0, 300);
+    /* F79-20261225-333: jam operasional (kolom B Customer Database) bisa diisi dari
+       form alamat. null/undefined = tidak diubah. */
+    var jamDikirim = payload && Object.prototype.hasOwnProperty.call(payload, 'jam');
+    var jam = String((payload && payload.jam) == null ? '' : payload.jam).replace(/\s+/g, ' ').trim().slice(0, 40);
 
     var key = peta_contactsKey_(marking);
     var lock = LockService.getScriptLock();
@@ -11296,6 +11974,9 @@ function peta_saveNote(payload, token) {
             var idx = peta_customerTargetRow_(rows, key, address);
             if (idx >= 0) {
               cust.getRange(idx + 2, 7, 1, 2).setValues([[escapeSheetText_(vehicle), escapeSheetText_(note)]]);
+              if (jamDikirim) {
+                try { cust.getRange(idx + 2, 2).setValue(escapeSheetText_(jam)); } catch (eJam) {}
+              }
               updatedRow = idx + 2;
               sheetStatus = 'updated';
             } else {
@@ -11384,11 +12065,19 @@ function peta_syncInfo(payload, token) {
       var updated = 0;
       var added = 0;
       var skipped = 0;
+      /* F79-20261225-287: indeks baris per kunci dibangun SEKALI (O(baris)),
+         bukan dicari ulang di dalam loop kunci (dulu O(kunci x baris) = jutaan
+         panggilan regex dan request bisa menembus batas 6 menit). */
+      var idxByKey = {};
+      for (var i0 = 0; i0 < rows.length; i0++) {
+        var k0 = peta_contactsKey_(rows[i0][0]);
+        if (!k0) continue;
+        if (!idxByKey[k0]) idxByKey[k0] = [];
+        idxByKey[k0].push(i0);
+      }
+      var idxBerubah = {};
       keyList.forEach(function (k) {
-        var idxs = [];
-        for (var i = 0; i < rows.length; i++) {
-          if (peta_contactsKey_(rows[i][0]) === k) idxs.push(i);
-        }
+        var idxs = idxByKey[k] || [];
         if (!idxs.length) {
           var label = '';
           if (byKey[k] && byKey[k].length) label = String(byKey[k][0].marking || '').trim();
@@ -11450,11 +12139,22 @@ function peta_syncInfo(payload, token) {
           if (info.vehicle && String(rows[ri][6] == null ? '' : rows[ri][6]) !== info.vehicle) { rows[ri][6] = info.vehicle; changed = true; }
           if (info.note && String(rows[ri][7] == null ? '' : rows[ri][7]) !== info.note) { rows[ri][7] = info.note; changed = true; }
           if (changed) {
-            cust.getRange(ri + 2, 4, 1, 5).setValues([[rows[ri][3], rows[ri][4], rows[ri][5], rows[ri][6], rows[ri][7]]]);
+            idxBerubah[ri] = true;
             updated++;
           }
         });
       });
+      /* satu kali tulis untuk semua baris yang berubah (dulu satu setValues per baris) */
+      var ubahIdx = Object.keys(idxBerubah).map(Number).sort(function (a, b) { return a - b; });
+      if (ubahIdx.length) {
+        var awalBlok = ubahIdx[0];
+        var akhirBlok = ubahIdx[ubahIdx.length - 1];
+        var blokTulis = [];
+        for (var bi = awalBlok; bi <= akhirBlok; bi++) {
+          blokTulis.push([rows[bi][3], rows[bi][4], rows[bi][5], rows[bi][6], rows[bi][7]]);
+        }
+        try { cust.getRange(awalBlok + 2, 4, blokTulis.length, 5).setValues(blokTulis); } catch (eTulis) {}
+      }
       props.setProperty(PETA_INFO_SYNC_PROP_, String(Date.now()));
       return peta_ok_({ updated: updated, added: added, checked: keyList.length, skipped: skipped, throttled: false });
     } finally {
@@ -11512,7 +12212,24 @@ function peta_planDateKey_(val) {
   if (val instanceof Date && !isNaN(val.getTime())) return Utilities.formatDate(val, CARGO_TZ, 'yyyy-MM-dd');
   var s = String(val == null ? '' : val).trim();
   var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  return m ? (m[1] + '-' + m[2] + '-' + m[3]) : '';
+  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  /* F79-20261225-306: sel tanggal yang ditulis manual bisa berupa dd/MM/yyyy.
+     Dulu baris seperti itu tidak pernah cocok dengan tanggal rencana sehingga
+     menumpuk atau rencana terlihat hilang. */
+  var m2 = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(s);
+  if (m2) return m2[3] + '-' + ('0' + m2[2]).slice(-2) + '-' + ('0' + m2[1]).slice(-2);
+  return '';
+}
+
+/* F79-20261225-307: tanggal harus benar-benar ada di kalender (2025-02-31 ditolak). */
+function peta_tanggalSah_(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  var bagian = date.split('-');
+  var y = Number(bagian[0]);
+  var m = Number(bagian[1]);
+  var d = Number(bagian[2]);
+  var uji = new Date(Date.UTC(y, m - 1, d));
+  return uji.getUTCFullYear() === y && uji.getUTCMonth() === m - 1 && uji.getUTCDate() === d;
 }
 
 function peta_planEtaText_(val) {
@@ -11589,6 +12306,7 @@ function peta_getPlan(payload, token) {
     requireAuth_(token, 'peta_getPlan');
     var date = String((payload && payload.date) || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Tanggal rencana tidak valid (format YYYY-MM-DD).');
+    if (!peta_tanggalSah_(date)) throw new Error('Tanggal rencana tidak ada di kalender: ' + date + '.');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName(PETA_PLAN_SHEET_);
     if (!sheet) {
@@ -11668,6 +12386,7 @@ function peta_savePlan(payload, token) {
     var session = requireAuth_(token, 'peta_savePlan');
     var date = String((payload && payload.date) || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Tanggal rencana tidak valid (format YYYY-MM-DD).');
+    if (!peta_tanggalSah_(date)) throw new Error('Tanggal rencana tidak ada di kalender: ' + date + '.');
     var updatedBy = String((session && session.name) || '').trim() || 'admin';
     var updatedAt = peta_stamp_();
     var tripsIn = Array.isArray(payload && payload.trips) ? payload.trips : [];
