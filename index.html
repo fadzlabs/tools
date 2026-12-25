@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-429';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-434';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -2939,7 +2939,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   #peta-root .peta-rencana-map-wrap.lipat .peta-rencana-map-legend { display: none; }
   #peta-root .peta-rencana-map-overlay-top { position: absolute; z-index: 500; top: 8px; left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
   #peta-root .peta-rencana-map-overlay-top > * { pointer-events: auto; }
-  /* F79-20261225-429: digeser ke kanan 52px supaya tidak menumpuk kontrol zoom. */
+  /* F79-20261225-434: digeser ke kanan 52px supaya tidak menumpuk kontrol zoom. */
   #peta-root .peta-rencana-map-legend { position: absolute; z-index: 500; left: 56px; bottom: 8px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--text); background: var(--surface); font-size: 11px; }
   #peta-root .peta-sheet { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(0,0,0,.45); }
   #peta-root .peta-sheet[hidden] { display: none; }
@@ -2973,6 +2973,39 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   #peta-root .peta-sheet-foot { display: flex; align-items: flex-end; gap: 8px; }
   #peta-root .peta-qty-field { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; color: var(--muted); flex: 0 0 96px; }
   #peta-root .peta-sheet-foot .peta-btn { flex: 1 1 auto; min-height: 44px; }
+  /* F79-20261225-434: tombol pilih trip (menggantikan dropdown). */
+  #peta-root .peta-field-lbl { font-size: 10px; font-weight: 800; color: var(--muted); margin-bottom: 3px; }
+  #peta-root .peta-trip-pilih { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  #peta-root .peta-trip-opt {
+    display: inline-flex; align-items: center; gap: 4px; width: auto; text-align: left;
+    min-height: 26px !important; height: 26px; padding: 0 8px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text);
+    font-family: inherit; font-size: 10.5px; line-height: 1; white-space: nowrap;
+  }
+  #peta-root .peta-trip-opt b { font-weight: 800; font-size: 10.5px; }
+  #peta-root .peta-trip-opt span { font-size: 9.5px; color: var(--muted); }
+  #peta-root .peta-trip-opt.on { border-color: var(--primary); background: var(--info-bg); }
+  #peta-root .peta-trip-opt.on span { color: var(--text); }
+  /* F79-20261225-434: bar target drop saat drag */
+  .peta-dnd-bar {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; justify-content: center;
+    max-width: calc(100vw - 16px); padding: 5px 6px; z-index: 100000;
+    background: var(--surface, #fff); border: 1px solid var(--line, #dbe3ee);
+    border-radius: 999px; box-shadow: 0 8px 24px rgba(15, 23, 42, .22);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+  .peta-dnd-bar-lbl { font-size: 9.5px; font-weight: 800; color: var(--muted, #6b7280); white-space: nowrap; }
+  .peta-dnd-trip {
+    font-family: inherit; font-size: 10px; line-height: 1; white-space: nowrap;
+    height: 24px; padding: 0 8px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line, #dbe3ee); background: var(--surface, #fff); color: var(--text, #0f172a);
+  }
+  .peta-dnd-trip i { display: none; }
+  @media (max-width: 420px) { .peta-dnd-bar-lbl { display: none; } }
+  .peta-dnd-trip b { font-weight: 800; }
+  .peta-dnd-trip i { font-style: normal; font-weight: 600; color: var(--muted, #6b7280); }
+  .peta-dnd-trip.peta-drop-over { border-color: var(--primary, #2563eb); background: var(--info-bg, #e8f0fe); }
   #peta-root .peta-rencana-stickybar { display: flex; gap: 8px; justify-content: flex-end; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
   #peta-root .peta-rencana-stickybar .peta-btn { min-width: 120px; }
   #peta-root .peta-rencana-ctrl .rencana-advanced { display: none; }
@@ -3123,7 +3156,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     flex-direction: row; align-items: center; gap: 5px; font-size: 10px;
     padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); white-space: nowrap;
   }
-  #peta-root .peta-rencana-ctrl.advanced-open label.rencana-advanced input[type=checkbox] { min-height: 0; height: 14px; width: 14px; padding: 0; }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rencana-advanced input[type=checkbox] {
+    min-height: 0 !important; min-width: 0 !important; height: 15px !important; width: 15px !important;
+    padding: 0; accent-color: var(--primary); flex: 0 0 auto;
+  }
+  /* F79-20261225-434: panel setelan jadi kartu rapi, tidak besar. */
+  #peta-root .peta-rencana-ctrl.advanced-open {
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px;
+    padding: 6px 8px; max-height: none; overflow: visible;
+  }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rencana-advanced { border-color: var(--line); }
   #peta-root .peta-rencana-ctrl.advanced-open label.rencana-advanced input[type=number],
   #peta-root .peta-rencana-ctrl.advanced-open label.rencana-advanced select { min-height: 24px; height: 24px; font-size: 11px; padding: 1px 5px; }
   #peta-root .peta-rencana-ctrl label {
@@ -3707,7 +3749,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
   #peta-root .peta-trip-armada:disabled { opacity: 0.55; cursor: default; }
   #peta-root .peta-trip-armada { font-size: 11px !important; } /* melawan body select 16px !important */
-  /* F79-20261225-429: di HP select armada 170px mendorong tombol "+" ke baris
+  /* F79-20261225-434: di HP select armada 170px mendorong tombol "+" ke baris
      kedua (kepala trip jadi 76px). Dikecilkan supaya tetap 1 baris. */
   @media (max-width: 860px) {
     #peta-root .peta-trip-armada { max-width: 112px; }
@@ -4643,7 +4685,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, at: Date.now(), day: localDayKey(), data: S.data }));
       _cacheGagalDiinfokan = false;
     } catch (e) {
-      /* F79-20261225-429 (A9): dulu gagal simpan cache ditelan diam-diam. */
+      /* F79-20261225-434 (A9): dulu gagal simpan cache ditelan diam-diam. */
       if (!_cacheGagalDiinfokan && typeof toast === 'function') {
         _cacheGagalDiinfokan = true;
         toast('Penyimpanan lokal penuh — data tidak tersimpan di perangkat.');
@@ -5047,14 +5089,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
   function findDest(marking) {
-    /* F79-20261225-429 (A11): pakai indeks destinasi, bukan pindai linier. */
+    /* F79-20261225-434 (A11): pakai indeks destinasi, bukan pindai linier. */
     var key = markKey(marking);
     var idx = (typeof destIndex === 'function') ? destIndex() : null;
     if (idx && idx[key]) return idx[key];
     return S.readyCache[key] || null;
   }
 
-  /* F79-20261225-429: indeks kontak dibangun SEKALI per objek contacts (A2).
+  /* F79-20261225-434: indeks kontak dibangun SEKALI per objek contacts (A2).
      Dulu dibangun ulang di setiap kartu -> O(n x kontak) setiap render. */
   var _idxContactsSrc = null;
   var _idxContactsOut = null;
@@ -5590,7 +5632,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     dest.partaiLabel = inf ? inf.partai : '';
   }
 
-  /* F79-20261225-429 (A4): cache per array markDetails (objeknya diganti tiap refresh data). */
+  /* F79-20261225-434 (A4): cache per array markDetails (objeknya diganti tiap refresh data). */
   var _rmsSrc = null, _rmsOut = null;
   function readyMarkSet() {
     var details = markDetails();
@@ -5777,7 +5819,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       return true;
     });
     if (S.filter.sort === 'near' && anchorPoint()) {
-      /* F79-20261225-429 (A6): jarak dihitung SEKALI per item, bukan di dalam
+      /* F79-20261225-434 (A6): jarak dihitung SEKALI per item, bukan di dalam
          komparator sortir (dulu haversine diulang tiap perbandingan). */
       var berJarak = list.map(function (d) { return { d: d, j: nearestDistance(d) }; });
       berJarak.sort(function (a, b) {
@@ -5943,7 +5985,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return 'belumklop';
   }
 
-  /* F79-20261225-429 (A7): kelompokkan titik berdekatan (<=45 m) memakai
+  /* F79-20261225-434 (A7): kelompokkan titik berdekatan (<=45 m) memakai
      grid bucket ~50 m, bukan membandingkan tiap titik dengan semua grup (O(n^2)). */
   function nearbyGroups(list) {
     var groups = [];
@@ -6063,7 +6105,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     S.layer.clearLayers();
     S.markerByMarking = {};
     renderRouteUtama();
-    /* F79-20261225-429 (A5): kalau pemanggil sudah menghitung daftar,
+    /* F79-20261225-434 (A5): kalau pemanggil sudah menghitung daftar,
        pakai itu — dulu filter dijalankan dua kali (marker + list). */
     var daftar = daftarIn || visibleDests();
     sinkronStatusPeta();
@@ -6079,7 +6121,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         keyboard: false
       });
       marker.bindTooltip(count > 1 ? count + ' marking berdekatan' : String(first.dest.marking || ''), { direction: 'top', offset: [0, -14] });
-      /* F79-20261225-429 (A8): isi popup dibuat saat dibuka (fungsi), bukan
+      /* F79-20261225-434 (A8): isi popup dibuat saat dibuka (fungsi), bukan
          saat marker dibuat — hemat kerja untuk marker yang tak pernah diklik. */
       marker.bindPopup(function () {
         return count > 1 ? clusterPopupHtml(group) : popupHtml(first.dest, first.addr);
@@ -6091,7 +6133,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       });
     });
     var btnMapAll = document.getElementById('peta-map-all');
-    /* F79-20261225-429: dulu menghitung layer (cluster), bukan jumlah marking (B2). */
+    /* F79-20261225-434: dulu menghitung layer (cluster), bukan jumlah marking (B2). */
     if (btnMapAll) btnMapAll.textContent = 'Semua titik (' + daftar.length + ')';
     autoFitJikaPerlu(daftar);
   }
@@ -6107,7 +6149,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var pts = [];
       daftar.forEach(function (d) { var a = pointFor(d); if (a && isFinite(a.lat) && isFinite(a.lng)) pts.push([a.lat, a.lng]); });
       if (!pts.length) return;
-      /* F79-20261225-429 (B4): keterangan tanda fit ikut menyimpan jumlah+
+      /* F79-20261225-434 (B4): keterangan tanda fit ikut menyimpan jumlah+
          status filter, supaya filter baru tetap memicu fit walau titiknya sama. */
       var sig = pts.length + '|' + String(S.filter.ready) + '|' + JSON.stringify(S.filter.status || {}) + '|' + (S.filter.q || '') + '|' + pts.map(function (p) { return p[0].toFixed(4) + ',' + p[1].toFixed(4); }).join(';');
       if (sig === _autoFitSig) return;
@@ -6128,7 +6170,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var cocok = b && markKey(b.textContent) === markKey(marking);
       items[i].classList.toggle('peta-item-active', cocok);
       if (cocok) {
-        /* F79-20261225-429 (B5): berhenti di kartu pertama yang cocok — dulu
+        /* F79-20261225-434 (B5): berhenti di kartu pertama yang cocok — dulu
            semua kartu ikut menggulir (patah-patah) bila marking muncul >1 kali. */
         if (items[i].scrollIntoView) items[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         break;
@@ -6138,7 +6180,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   /* Info rute ringkas untuk satu marking: trip ke-, urutan stop, ETA, jarak leg.
      Dipakai di kartu daftar & popup peta agar detail rute tetap terlihat tanpa memakan ruang. */
-  /* F79-20261225-429 (A3): peta balik marking -> info rute, dibangun sekali
+  /* F79-20261225-434 (A3): peta balik marking -> info rute, dibangun sekali
      per objek hasil (dulu tiap kartu memindai semua trip x stop). */
   var _ruteIdxSrc = null, _ruteIdx = null;
   function ruteIndex() {
@@ -6247,7 +6289,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         S.filter.status[st] = !S.filter.status[st];
         /* belum klop butuh daftar penuh dari Customer Database (bukan cuma yang klop),
            jadi chip "Siap Kirim" dilepas saat belum klop ikut tampil. */
-        /* F79-20261225-429 (B3): dulu chip status APA PUN mengubah filter
+        /* F79-20261225-434 (B3): dulu chip status APA PUN mengubah filter
            Siap Kirim diam-diam. Sekarang hanya chip "Belum klop" yang menyentuhnya. */
         if (st === 'belumklop') {
           S.filter.ready = !S.filter.status.belumklop;
@@ -6565,7 +6607,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     /* F79-20261225-358: klik beruntun (1× Siap, 2× Urgent, 3× batal) tidak ada yang
        hilang — permintaan terakhir yang menang dan dikirim berurutan di latar. */
     dest._minta = status;
-    /* F79-20261225-429 (B1): simpan status LAMA supaya bisa dikembalikan
+    /* F79-20261225-434 (B1): simpan status LAMA supaya bisa dikembalikan
        kalau penyimpanan ke sheet gagal. */
     if (dest._rollback === undefined) dest._rollback = dest.dispatch ? { status: dest.dispatch.status, at: dest.dispatch.at } : null;
     /* tampilan langsung berubah (optimistis) walau simpan ke sheet masih jalan —
@@ -6598,7 +6640,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       dest._rollback = undefined;
       toast(status === 'ready' ? 'Ditandai Siap.' : status === 'urgent' ? 'Ditandai Urgent.' : 'Tanda dikembalikan.');
     }).catch(function (err) {
-      /* F79-20261225-429 (B1): gagal simpan -> kembalikan status lama supaya
+      /* F79-20261225-434 (B1): gagal simpan -> kembalikan status lama supaya
          kartu tidak menampilkan status yang tidak tersimpan di sheet. */
       dest.dispatch = dest._rollback === undefined ? null : dest._rollback;
       dest._rollback = undefined;
@@ -8400,7 +8442,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       renderList(_dft);
     });
     if (el.search) el.search.addEventListener('input', function () {
-      /* F79-20261225-429: debounce 180ms — dulu tiap ketikan membangun ulang
+      /* F79-20261225-434: debounce 180ms — dulu tiap ketikan membangun ulang
          seluruh kartu + semua marker Leaflet (A1). */
       if (el.search._tCari) clearTimeout(el.search._tCari);
       el.search._tCari = setTimeout(function () {
@@ -11506,6 +11548,25 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     clone.textContent = judul ? judul.textContent : DND.key;
     document.body.appendChild(clone);
     DND.clone = clone;
+    /* F79-20261225-434: bar target drop — semua trip lain jadi tombol drop saat
+       menyeret, jadi pindah trip di HP tidak perlu mencari kartu/tab. */
+    if (DND.bar && DND.bar.parentNode) DND.bar.parentNode.removeChild(DND.bar);
+    var semuaTripDnd = (S.rencana.hasil && S.rencana.hasil.trips) || [];
+    if (semuaTripDnd.length > 1 && !isPool) {
+      var bar = document.createElement('div');
+      bar.className = 'peta-dnd-bar';
+      var barHtml = '<span class="peta-dnd-bar-lbl">Lepas ke:</span>';
+      semuaTripDnd.forEach(function (t, i) {
+        var tid = String(t.id || ('T' + (i + 1)));
+        if (tid === DND.fromTrip) return;
+        var nm = (t.armada && t.armada.nama) ? String(t.armada.nama) : '';
+        barHtml += '<button type="button" class="peta-dnd-trip" data-dnd-trip="' + esc(tid) + '"><b>Trip ' + (i + 1) + '</b>' + (nm ? ' <i>' + esc(nm) + '</i>' : '') + '</button>';
+      });
+      barHtml += '<button type="button" class="peta-dnd-trip" data-dnd-trip="__pool">Pool</button>';
+      bar.innerHTML = barHtml;
+      document.body.appendChild(bar);
+      DND.bar = bar;
+    }
     petaGeserClone(e.clientX, e.clientY);
     document.addEventListener('pointermove', petaDragMove);
     document.addEventListener('pointerup', petaDragSelesai);
@@ -11536,6 +11597,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var under = document.elementFromPoint(e.clientX, e.clientY);
     petaBersihkanDrop();
     if (!under || !under.closest) return;
+    var chipDnd = under.closest('[data-dnd-trip]');
+    if (chipDnd && chipDnd.classList) {
+      chipDnd.classList.add('peta-drop-over');
+      var dndT = String(chipDnd.getAttribute('data-dnd-trip') || '');
+      if (dndT === '__pool') { DND.target = 'pool'; DND.fromTripId = ''; DND.insertIndex = -1; }
+      else { DND.target = 'trip'; DND.fromTripId = dndT; DND.insertIndex = 999; }
+      return;
+    }
     /* Tab trip di atas peta juga jadi target drop. */
     var tabTujuan = under.closest('[data-peta-act="trip-select"]');
     if (tabTujuan) {
@@ -11578,6 +11647,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     document.body.classList.remove('peta-dnd-active');
     if (DND.src) DND.src.classList.remove('peta-dragging');
     if (DND.clone && DND.clone.parentNode) DND.clone.parentNode.removeChild(DND.clone);
+    if (DND.bar && DND.bar.parentNode) DND.bar.parentNode.removeChild(DND.bar);
+    DND.bar = null;
     var target = DND.target, key = DND.key, fromTrip = DND.fromTrip, tujuanTripId = DND.fromTripId, insertIndex = DND.insertIndex;
     petaBersihkanDrop();
     DND.clone = null; DND.src = null; DND.target = null; DND.fromTripId = '';
@@ -11780,7 +11851,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     }
     toast('Meminta saran AI…');
     api('ai_saranRute', { trips: ringkas, gudang: (S.origin && S.origin.lat ? S.origin.lat + ',' + S.origin.lng : '') }).then(function (r) {
-      var teks = (r && r.data && r.data.teks) ? String(r.data.teks) : 'AI tidak memberi jawaban.';
+      var teks = (r && r.teks) ? String(r.teks) : 'AI tidak memberi jawaban.';
       var kotak = document.querySelector('.peta-saran-ai');
       if (!kotak) return;
       kotak.innerHTML = '<b>Saran AI</b><span>' + esc(teks).replace(/\n/g, '<br>') + '</span>'
@@ -12315,7 +12386,6 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       (trip && trip.stops || []).some(function (s) { if (String(s.key || markKey(s.marking)) === String(ctx.key)) { stop = s; return true; } });
       if (!stop) return;
       var otherTrips = ((S.rencana.hasil && S.rencana.hasil.trips) || []).filter(function (t) { return String(t.id) !== String(ctx.tripId); });
-      var tripOptions = otherTrips.map(function (t, i) { return '<option value="' + esc(t.id || ('T' + (i + 1))) + '">' + esc(t.id || ('Trip ' + (i + 1))) + '</option>'; }).join('');
       /* F79-20261225-417: sheet aksi stop disederhanakan — trip tujuan ditulis 'muat N koli',
          qty terisi otomatis maksimal yang muat, tombol tinggal 3. */
       var perKoliCbm = (Number(stop.cbm) || 0) / Math.max(1, Number(stop.qty) || 1);
@@ -12346,9 +12416,24 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var muatAwal = otherTrips.length ? muatDiTrip(otherTrips[idxPilihan]) : 0;
       var qtyAwal = muatAwal > 0 ? muatAwal : (Number(stop.qty) || 1);
       if (ctx.qtySaran && muatAwal <= 0) qtyAwal = Math.min(Number(ctx.qtySaran) || 1, Number(stop.qty) || 1);
+      var semuaTrips = (S.rencana.hasil && S.rencana.hasil.trips) || [];
+      var tujuInit = otherTrips.length ? String(otherTrips[idxPilihan].id || ('T' + (idxPilihan + 1))) : '';
+      /* F79-20261225-434: pilihan trip pakai tombol besar (bukan dropdown) supaya
+         jelas & gampang ditekan di HP. */
+      var tombolTrip = otherTrips.map(function (t, i) {
+        var tid = String(t.id || ('T' + (i + 1)));
+        var nomor = i + 1;
+        semuaTrips.forEach(function (tt, ti) { if (String(tt.id || ('T' + (ti + 1))) === tid) nomor = ti + 1; });
+        var muat = muatDiTrip(t);
+        var nmArm = (t.armada && t.armada.nama) ? String(t.armada.nama) : '-';
+        var capTeks = muat > 0 ? ('muat ' + muat + ' koli') : 'tidak muat (tetap boleh)';
+        return '<button type="button" class="peta-trip-opt' + (tid === tujuInit ? ' on' : '') + '" data-sheet="target-pilih" data-target="' + esc(tid) + '" data-muat="' + muat + '" aria-pressed="' + (tid === tujuInit ? 'true' : 'false') + '">'
+          + '<b>Trip ' + esc(String(nomor)) + '</b><span>' + esc(nmArm) + ' • ' + esc(capTeks) + '</span></button>';
+      }).join('');
       host.innerHTML = '<div class="peta-sheet-card" role="dialog" aria-modal="true" aria-label="Aksi stop">'
         + '<div class="peta-sheet-head"><h3>' + esc(stop.marking) + ' • ' + esc(String(stop.qty)) + ' koli</h3><button class="peta-btn peta-sheet-close" data-sheet="close">Tutup</button></div>'
-        + '<label>Trip tujuan<select data-sheet="target"><option value="">Pilih trip…</option>' + tripOptions + '</select></label>'
+        + (otherTrips.length ? ('<div class="peta-field-lbl">Pindah ke trip</div><div class="peta-trip-pilih">' + tombolTrip + '</div>') : '<div class="peta-hint">Tidak ada trip lain. Buat trip baru dulu.</div>')
+        + '<input type="hidden" data-sheet="target" value="' + esc(tujuInit) + '">'
         + '<label>Qty <input type="number" min="1" max="' + esc(String(stop.qty)) + '" value="' + esc(String(qtyAwal)) + '" data-sheet="qty"></label>'
         + '<div class="peta-hint">Qty terisi otomatis = maksimal yang masih muat di trip tujuan.</div>'
         + '<button class="peta-btn peta-btn-primary" data-sheet="split">Pindah / split N koli ke trip</button>'
@@ -12419,6 +12504,20 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       });
       var qtyPick = el.petaSheet.querySelector('[data-sheet="qty"]');
       if (qtyPick) { qtyPick.max = pick.getAttribute('data-qty') || '1'; qtyPick.value = qtyPick.max; }
+      return;
+    }
+    var pilihTrip = e.target.closest ? e.target.closest('[data-sheet="target-pilih"]') : null;
+    if (pilihTrip && el.petaSheet) {
+      var hidTarget = el.petaSheet.querySelector('[data-sheet="target"]');
+      if (hidTarget) hidTarget.value = pilihTrip.getAttribute('data-target') || '';
+      Array.prototype.forEach.call(el.petaSheet.querySelectorAll('[data-sheet="target-pilih"]'), function (btn) {
+        var aktif = btn === pilihTrip;
+        btn.classList.toggle('on', aktif);
+        btn.setAttribute('aria-pressed', aktif ? 'true' : 'false');
+      });
+      var qtyInp = el.petaSheet.querySelector('[data-sheet="qty"]');
+      var muatT = Number(pilihTrip.getAttribute('data-muat') || 0);
+      if (qtyInp && muatT > 0) { qtyInp.value = muatT; }
       return;
     }
     var b = e.target.closest('[data-sheet]'); if (!b) return;
@@ -30322,7 +30421,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   margin-top: 0 !important; flex-wrap: nowrap !important;
 }
 #peta-root .peta-item-tagrow .peta-tag { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
-/* F79-20261225-429 (C4): di HP cukup 2 tag penting per kartu supaya tidak terpotong. */
+/* F79-20261225-434 (C4): di HP cukup 2 tag penting per kartu supaya tidak terpotong. */
 @media (max-width: 899px) {
   #peta-root .peta-item-tagrow .peta-tag:nth-child(n+3) { display: none; }
 }
@@ -30462,7 +30561,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
               border-color .16s ease, box-shadow .16s ease;
 }
 #peta-root .peta-item-top .peta-cycle-ic { display: block; line-height: 1; }
-/* F79-20261225-429 (C1): tombol siklus tetap kecil (24px) tapi area sentuhnya
+/* F79-20261225-434 (C1): tombol siklus tetap kecil (24px) tapi area sentuhnya
    diperbesar ke ~42px lewat lapisan tak terlihat, supaya tidak salah ketuk di HP. */
 #peta-root .peta-item-top .peta-cycle { position: relative; }
 #peta-root .peta-item-top .peta-cycle::after {
@@ -30679,11 +30778,11 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   @media (min-width: 1100px) {
     #peta-root .peta-rencana-stickybar { justify-content: flex-start; padding: 10px 0 12px; max-width: 560px; background: transparent; }
     #peta-root .peta-rencana-stickybar .peta-btn { min-height: 36px; font-size: 12px; }
-    /* F79-20261225-429: dulu tombol stickybar tetap 44px (kelas peta-btn-icon)
+    /* F79-20261225-434: dulu tombol stickybar tetap 44px (kelas peta-btn-icon)
        padahal labelnya tampil di laptop -> teks meluber keluar tombol. */
     #peta-root .peta-rencana-stickybar .peta-btn { width: auto !important; min-width: 0 !important; padding: 0 12px !important; gap: 6px; }
     #peta-root .peta-rencana-stickybar .peta-btn .peta-label { display: inline; white-space: nowrap; }
-    /* F79-20261225-429: rapi-rapi kolom kiri di laptop:
+    /* F79-20261225-434: rapi-rapi kolom kiri di laptop:
        - ruang bawah supaya kartu trip terakhir tidak menempel tombol stickybar
        - kotak info (tersimpan & armada belum cukup) lebih ringkas
        - ringkasan muatan dipecah 2 baris (waktu di baris sendiri) */
@@ -30714,7 +30813,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
 #peta-root .out-session-info, .out-session-info {
   font-size: 11px; color: #475569; margin: 2px 0 4px; line-height: 1.3;
 }
-/* F79-20261225-429: keterangan "Sesi Kirim Hari Ini ... Berikutnya otomatis"
+/* F79-20261225-434: keterangan "Sesi Kirim Hari Ini ... Berikutnya otomatis"
 disembunyikan di HP (hemat ruang), tetap tampil di layar lebar. */
 @media (max-width: 899px) {
   #peta-root .out-session-info, .out-session-info { display: none !important; }
