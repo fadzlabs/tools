@@ -621,12 +621,21 @@ function buildInitialDataCacheKey_(dataRevision, session) {
    membaca ulang semua sheet (±3,8 dtk). Salinan Drive membuat permintaan itu
    cukup membaca 1 file (±1 dtk). Satu file per peran (admin / tiap client),
    file lama dipindah ke sampah saat ada revisi baru. */
+/* F79-20261222-267: salinan Drive yang umurnya lewat 24 jam dibuang sendiri,
+   supaya Drive tidak menyimpan file cache selamanya. */
+const INITIAL_CACHE_DRIVE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 function driveCacheReadInitial_(key) {
   try {
     const it = DriveApp.getFilesByName(key);
     while (it.hasNext()) {
       const file = it.next();
       if (file.isTrashed()) continue;
+      const umur = Date.now() - file.getLastUpdated().getTime();
+      if (umur > INITIAL_CACHE_DRIVE_MAX_AGE_MS) {
+        try { file.setTrashed(true); } catch (e1) {}
+        return null;
+      }
       return file.getBlob().getDataAsString();
     }
     return null;
@@ -660,6 +669,22 @@ function driveCacheStoreInitial_(key, tag, json) {
         }
       } catch (e3) {}
     }
+    /* sapu salinan Drive peran lain yang sudah lewat 24 jam */
+    try {
+      Object.keys(map).forEach(function (t) {
+        if (t === tag) return;
+        try {
+          const it2 = DriveApp.getFilesByName(map[t]);
+          while (it2.hasNext()) {
+            const f2 = it2.next();
+            if (f2.isTrashed()) continue;
+            if (Date.now() - f2.getLastUpdated().getTime() > INITIAL_CACHE_DRIVE_MAX_AGE_MS) {
+              try { f2.setTrashed(true); } catch (e5) {}
+            }
+          }
+        } catch (e4) {}
+      });
+    } catch (e6) {}
     return true;
   } catch (e) {
     return false;
