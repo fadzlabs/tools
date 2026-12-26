@@ -1,0 +1,6 @@
+# clasp memakai pola gaya gitignore: abaikan semuanya dulu, lalu kecualikan
+# hanya file yang memang bagian dari project Apps Script.
+**/**
+!Code.js
+!index.html
+!appsscript.json
