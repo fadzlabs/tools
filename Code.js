@@ -10129,6 +10129,10 @@ var PETA_GEO_COUNTER_PROP_ = 'PETA_GEO_COUNTER_V1';
 var PETA_ROUTE_LIMIT_ = 2000;
 var PETA_ROUTE_COUNTER_PROP_ = 'PETA_ROUTE_COUNTER_V1';
 var PETA_ROUTE_CACHE_PREFIX_ = 'PETA_ROUTE_CACHE_V2_';
+/* F79-20261225-461: cache cadangan lintas-jam — kunci tanpa jam, supaya Hitung Ulang
+   tetap instan walau jam berangkat sudah berganti. TTL mirror lebih pendek (3 jam). */
+var PETA_ROUTE_MIRROR_PREFIX_ = 'PETA_ROUTE_CACHE_M1_';
+var PETA_ROUTE_MIRROR_SECS_ = 10800;
 var PETA_ROUTE_CACHE_SECS_ = 21600;
 var PETA_ROUTE_MAX_STOPS_ = 25;
 var PETA_ROUTE_MAX_WAYPOINTS_ = 23;
@@ -11289,6 +11293,25 @@ function peta_routeCacheKey_(origin, stops, returnToOrigin, hourKey) {
   return PETA_ROUTE_CACHE_PREFIX_ + hex;
 }
 
+function peta_routeMirrorKey_(origin, stops, returnToOrigin) {
+  var seq = [];
+  for (var i = 0; i < stops.length; i++) {
+    seq.push(peta_routeRound4_(stops[i].lat) + ',' + peta_routeRound4_(stops[i].lng));
+  }
+  var raw = [
+    peta_routeRound4_(origin.lat) + ',' + peta_routeRound4_(origin.lng),
+    seq.join(';'),
+    returnToOrigin ? 'R1' : 'R0'
+  ].join('|');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
+  var hex = '';
+  for (var d = 0; d < digest.length; d++) {
+    var b = digest[d] < 0 ? digest[d] + 256 : digest[d];
+    hex += (b < 16 ? '0' : '') + b.toString(16);
+  }
+  return PETA_ROUTE_MIRROR_PREFIX_ + hex;
+}
+
 function peta_routeCacheGet_(key) {
   try {
     var raw = CacheService.getScriptCache().get(key);
@@ -11305,13 +11328,13 @@ function peta_routeCacheGet_(key) {
   }
 }
 
-function peta_routeCachePut_(key, data) {
+function peta_routeCachePut_(key, data, secs) {
   if (!data || !Array.isArray(data.legs) || !data.legs.length) return;
   try {
     CacheService.getScriptCache().put(
       key,
       JSON.stringify({ legs: data.legs, totalJarakMeter: data.totalJarakMeter, totalDurasiDetik: data.totalDurasiDetik, polyline: data.polyline || '' }),
-      PETA_ROUTE_CACHE_SECS_
+      Number(secs) > 0 ? Number(secs) : PETA_ROUTE_CACHE_SECS_
     );
   } catch (e) {}
 }
@@ -11426,7 +11449,8 @@ function peta_getRoute(payload, token) {
     var depart = peta_parseDepartAt_(p.departAt);
     var hourKey = depart ? depart.hourKey : Utilities.formatDate(new Date(), CARGO_TZ, 'dd-MM-yyyy HH');
     var cacheKey = peta_routeCacheKey_(p.origin, p.stops, p.returnToOrigin, hourKey);
-    var cached = peta_routeCacheGet_(cacheKey);
+    var mirrorKey = peta_routeMirrorKey_(p.origin, p.stops, p.returnToOrigin);
+    var cached = peta_routeCacheGet_(cacheKey) || peta_routeCacheGet_(mirrorKey);
     if (cached) {
       var rcCache = peta_readRouteCounter_();
       return peta_ok_({
@@ -11459,6 +11483,7 @@ function peta_getRoute(payload, token) {
     var g = peta_googleRoute_(p.origin, p.stops, p.returnToOrigin, departDate);
     if (g.status === 'ok') {
       peta_routeCachePut_(cacheKey, g);
+      peta_routeCachePut_(mirrorKey, g, PETA_ROUTE_MIRROR_SECS_);
       return peta_ok_({
         source: 'google',
         legs: g.legs,
