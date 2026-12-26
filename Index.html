@@ -1083,7 +1083,11 @@
     #tallyList .mark-name .mk-partai { font-size: 11px; font-weight: 700; color: var(--muted); }
     #tallyList .mark-name .mk-mark { font-weight: 800; letter-spacing: -0.01em; }
     #tallyList .mark-name .mk-cli { font-size: 11.5px; font-weight: 600; color: var(--muted); }
-    #tallyList .mark-sub .ms-i { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    /* F79-20261225-471: angka kartu Bongkar jadi pill bulat seperti kartu Muat (Stok / Muat). */
+    #tallyList .mark-sub .ms-i {
+      font-size: 11px; font-weight: 700; color: #374151; white-space: nowrap;
+      background: #f3f4f6; border-radius: 999px; padding: 2px 8px; line-height: 1.5;
+    }
     #tallyList .mark-sub .ms-i b { color: var(--text); font-weight: 800; }
 
     #tallyList .mark-sub .ms-batch { display: inline-flex; flex-wrap: wrap; gap: 3px; }
@@ -3251,6 +3255,46 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
   #peta-root #peta-rencana-bongkar,
   #peta-root #peta-rencana-maxstop { width: 92px; }
+  /* F79-20261225-469: setelan lanjutan — barisan chip ramping (bukan kartu/kotak). */
+  #peta-root .peta-rencana-ctrl.advanced-open {
+    background: transparent; border: 0; padding: 0; margin-bottom: 6px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+    max-height: none; overflow: visible;
+  }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip {
+    display: inline-flex; flex-direction: row; align-items: center; gap: 4px;
+    height: 30px; padding: 0 9px; margin: 0;
+    font-size: 10.5px; font-weight: 700; color: var(--muted);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+    white-space: nowrap; flex: 0 0 auto; width: auto;
+  }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip input[type=number] {
+    width: 36px; min-width: 0; height: 22px; min-height: 0; padding: 0 2px;
+    text-align: center; font-size: 11px; font-weight: 800; color: var(--text);
+    border: 0; background: var(--surface-2); border-radius: 6px;
+  }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip input[type=number]::-webkit-outer-spin-button,
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip select {
+    height: 24px; min-height: 0; padding: 0 2px; font-size: 10.5px; font-weight: 800;
+    border: 0; background: transparent; color: var(--text);
+  }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip-cek { cursor: pointer; }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip-cek input[type=checkbox] {
+    height: 14px; width: 14px; min-height: 0; min-width: 0; margin: 0;
+    padding: 0; accent-color: #fff; flex: 0 0 auto;
+  }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip-cek:has(input:checked) {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+  }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip-cek:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 1px; }
+  /* F79-20261225-469: kalahkan rule ID lama (#peta-rencana-bongkar width 92px). */
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip input#peta-rencana-bongkar,
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip input#peta-rencana-maxstop { width: 34px; }
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip,
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip input,
+  #peta-root .peta-rencana-ctrl.advanced-open label.rn-chip select { text-transform: none; letter-spacing: 0; }
   #peta-root #peta-rencana-settings-toggle { display: inline-flex; }
   #peta-root .peta-rencana-body {
     display: grid; grid-template-columns: minmax(400px, 440px) minmax(0, 1fr);
@@ -3462,6 +3506,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     #peta-root .peta-rencana-ctrl.advanced-open .rencana-advanced {
       display: flex;
     }
+    /* F79-20261225-469: barisan chip, bukan grid 2 kolom penuh. */
+    #peta-root .peta-rencana-ctrl.advanced-open {
+      display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 5px;
+      padding: 2px 1px 4px; background: transparent;
+    }
+    #peta-root .peta-rencana-ctrl.advanced-open > * { width: auto; flex: 0 0 auto; }
     #peta-root #peta-rencana-settings-toggle { display: inline-flex; }
     #peta-root .peta-rencana-trip-tabs {
       display: flex;
@@ -4331,21 +4381,18 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-rencana-close" title="Tutup panel rencana" aria-label="Tutup panel rencana"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
         </div>
       </div>
+      <!-- F79-20261225-469: setelan lanjutan jadi chip ramping (gaya sama dengan chip tanggal/jam). -->
       <div class="peta-rencana-ctrl">
-        <label class="rencana-advanced">Bongkar/stop (menit)<input type="number" id="peta-rencana-bongkar" min="0" max="180" step="5" value="20"></label>
-        <label class="rencana-advanced">Maks stop/trip<input type="number" id="peta-rencana-maxstop" min="1" max="20" step="1" value="8"></label>
-        <label class="rencana-advanced">Mode urutan
+        <label class="rencana-advanced rn-chip" title="Waktu bongkar per stop (menit)">Bongkar <input type="number" id="peta-rencana-bongkar" min="0" max="180" step="5" value="20"> mnt</label>
+        <label class="rencana-advanced rn-chip" title="Maksimum stop per trip">Maks <input type="number" id="peta-rencana-maxstop" min="1" max="20" step="1" value="8"> stop</label>
+        <label class="rencana-advanced rn-chip" title="Mode urutan rute">
           <select id="peta-rencana-mode">
-            <option value="deadline">Deadline / terdekat</option>
-            <option value="searah">Searah berangkat</option>
+            <option value="deadline">Deadline</option>
+            <option value="searah">Searah</option>
           </select>
         </label>
-        <label class="rencana-advanced" title="Satu armada hanya boleh bila sudut arah semua stop <= 35 derajat (tanpa toleransi detour)">Ketat arah
-          <input type="checkbox" id="peta-rencana-ketat">
-        </label>
-        <label class="rencana-advanced" title="Hitung balik ke gudang setelah stop terakhir (urutan jadi dimulai dari stop terjauh, yang dekat gudang di akhir)">Pulang ke gudang
-          <input type="checkbox" id="peta-rencana-pulang">
-        </label>
+        <label class="rencana-advanced rn-chip rn-chip-cek" title="Satu armada hanya boleh bila sudut arah semua stop &lt;= 35 derajat (tanpa toleransi detour)"><input type="checkbox" id="peta-rencana-ketat">Ketat arah</label>
+        <label class="rencana-advanced rn-chip rn-chip-cek" title="Hitung balik ke gudang setelah stop terakhir"><input type="checkbox" id="peta-rencana-pulang">Pulang</label>
       </div>
       <div class="peta-msg" id="peta-rencana-msg" hidden></div>
       <div class="peta-rencana-body">
@@ -4425,6 +4472,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   var S = {
     bound: false,
     loading: false,
+    /* F79-20261225-473: antrean kirim tanda status (satu panggilan jalan pada satu waktu). */
+    antreKirim: [],
+    kirimJalan: false,
     leafletPromise: null,
     map: null,
     layer: null,
@@ -6516,17 +6566,20 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       /* F79-20261225-360: kotak centang diganti tombol siklus bulat-bersudut yang
          warnanya ikut status (Klop = polos, Siap = ✓ hijau, Urgent = ! merah). */
+      /* F79-20261225-475: TOMBOL siklus langsung berubah saat diketuk (instan, ikut
+         pilihan terakhir); bulatan tanda + aksen kartu menunggu proses sheet selesai. */
+      var stT = statusTarget_(dest);
       var tombol = document.createElement('button');
       tombol.type = 'button';
-      tombol.className = 'peta-cycle peta-cycle-' + st + (dest.dispatchPending ? ' busy' : '');
-      tombol.disabled = st === 'belumklop';
-      tombol.setAttribute('aria-label', 'Ubah status ' + dest.marking + ' (sekarang ' + statusLabel(st) + ')');
-      tombol.title = st === 'belumklop'
+      tombol.className = 'peta-cycle peta-cycle-' + stT + (dest.dispatchPending ? ' busy' : '');
+      tombol.disabled = stT === 'belumklop';
+      tombol.setAttribute('aria-label', 'Ubah status ' + dest.marking + ' (sekarang ' + statusLabel(stT) + ')');
+      tombol.title = stT === 'belumklop'
         ? 'Belum klop, tidak bisa ditandai'
         : 'Ketuk untuk ganti: Siap → Urgent → kosong';
       var gly = document.createElement('span');
       gly.className = 'peta-cycle-ic';
-      gly.textContent = st === 'urgent' ? '!' : st === 'ready' ? '\u2713' : st === 'klop' ? '\u25cf' : '\u2013';
+      gly.textContent = stT === 'urgent' ? '!' : stT === 'ready' ? '\u2713' : stT === 'klop' ? '\u25cf' : '\u2013';
       tombol.appendChild(gly);
       tombol.addEventListener('click', function (e) {
         e.preventDefault();
@@ -6725,28 +6778,66 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if ((status === 'ready' || status === 'urgent') && destStatus(dest) === 'belumklop') {
       toast('Belum klop, tidak bisa ditandai.'); return;
     }
-    var key = markKey(dest.marking);
-    /* F79-20261225-358: klik beruntun (1× Siap, 2× Urgent, 3× batal) tidak ada yang
-       hilang — permintaan terakhir yang menang dan dikirim berurutan di latar. */
+    /* F79-20261225-474: tampilan TIDAK berubah dulu — tombol status menunggu (denyut
+       busy) sampai sheet selesai, baru berganti ke pilihan terakhir. Tidak ada popup. */
     dest._minta = status;
-    /* F79-20261225-453 (B1): simpan status LAMA supaya bisa dikembalikan
-       kalau penyimpanan ke sheet gagal. */
     if (dest._rollback === undefined) dest._rollback = dest.dispatch ? { status: dest.dispatch.status, at: dest.dispatch.at } : null;
-    /* tampilan langsung berubah (optimistis) walau simpan ke sheet masih jalan —
-       jadi klik berikutnya menghitung siklus dari status terbaru. */
-    dest.dispatch = status === 'none' ? null : { status: status, at: '' };
     dest.dispatchPending = true;
-    if (S.checkBusy[key]) { renderList(); return; }
+    renderList();
+    jadwalkanKirimDispatch_(dest);
+  }
+
+  /* F79-20261225-474: status yang dituju (hasil klik), dipakai untuk menghitung siklus
+     berikutnya walau tampilan masih menunggu simpan. */
+  function statusTarget_(dest) {
+    if (dest && dest._minta !== undefined) {
+      if (dest._minta === 'none') return destStatus({ marking: dest.marking, dispatch: null });
+      return dest._minta;
+    }
+    return destStatus(dest);
+  }
+
+  /* F79-20261225-473: antrian kirim tanda — satu panggilan ke sheet jalan pada satu
+     waktu (tidak rebutan LockService). Klik cepat pada beberapa marking semuanya masuk
+     antrean; tiap marking membawa pilihan TERAKHIR-nya, lalu antrean lanjut sendiri. */
+  function jadwalkanKirimDispatch_(dest) {
+    if (dest._timerKirim) { clearTimeout(dest._timerKirim); dest._timerKirim = null; }
+    dest._timerKirim = setTimeout(function () {
+      dest._timerKirim = null;
+      antreKirim_(dest);
+    }, 300);
+  }
+
+  function antreKirim_(dest) {
+    var key = markKey(dest.marking);
+    if (!S.antreKirim) S.antreKirim = [];
+    var sudah = false;
+    for (var i = 0; i < S.antreKirim.length; i++) {
+      if (markKey(S.antreKirim[i] && S.antreKirim[i].marking) === key) { S.antreKirim[i] = dest; sudah = true; break; }
+    }
+    if (!sudah) S.antreKirim.push(dest);
+    jalanAntreKirim_();
+  }
+
+  function jalanAntreKirim_() {
+    if (S.kirimJalan) return;
+    if (!S.antreKirim || !S.antreKirim.length) return;
+    var dest = S.antreKirim.shift();
+    if (!dest) { jalanAntreKirim_(); return; }
     kirimDispatch(dest);
   }
 
   function kirimDispatch(dest) {
     var key = markKey(dest.marking);
     var status = dest._minta;
+    if (status === undefined) { jalanAntreKirim_(); return; }
+    S.kirimJalan = true;
     S.checkBusy[key] = true;
-    dest.dispatchPending = true;
-    renderList();
+    var rollback = dest._rollback;
+    renderList(); /* indikator "busy" di tombol status */
     api('peta_setDispatch', { marking: dest.marking, status: status }).then(function (res) {
+      /* pilihan terakhir sudah berpindah lagi? jangan timpa tampilan optimistis. */
+      if (dest._minta !== status) return;
       dest.dispatch = status === 'none' ? null : { status: (res && res.status) || status, at: (res && res.at) || '' };
       if (S.data) {
         if (!S.data.dispatches) S.data.dispatches = {};
@@ -6759,23 +6850,26 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         }
       }
       saveCache();
-      dest._rollback = undefined;
-      toast(status === 'ready' ? 'Ditandai Siap.' : status === 'urgent' ? 'Ditandai Urgent.' : 'Tanda dikembalikan.');
+      dest._rollback = undefined; /* F79-20261225-474: tanpa popup sukses */
+      delete dest._minta;
     }).catch(function (err) {
-      /* F79-20261225-453 (B1): gagal simpan -> kembalikan status lama supaya
-         kartu tidak menampilkan status yang tidak tersimpan di sheet. */
-      dest.dispatch = dest._rollback === undefined ? null : dest._rollback;
+      /* masih ada pilihan lebih baru — biarkan pilihan itu yang dikirim */
+      if (dest._minta !== status) return;
+      dest.dispatch = rollback === undefined ? null : rollback;
       dest._rollback = undefined;
       dest._minta = undefined;
       toast('Gagal menyimpan tanda: ' + (err && err.message ? err.message : String(err)));
     }).then(function () {
       delete S.checkBusy[key];
-      if (dest._minta && dest._minta !== status) { kirimDispatch(dest); return; }
-      delete dest.dispatchPending;
+      S.kirimJalan = false;
+      /* klik lagi selagi panggilan jalan -> pilihan terbarunya masuk antrean lagi */
+      if (dest._minta && dest._minta !== status) jadwalkanKirimDispatch_(dest);
+      else delete dest.dispatchPending;
       renderLegend();
       var _dft = visibleDests();
       renderMarkers(_dft);
       renderList(_dft);
+      jalanAntreKirim_(); /* lanjut ke antrean berikutnya */
     });
   }
 
@@ -6795,8 +6889,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function cycleDispatch(dest) {
     if (!dest) return;
     var key = markKey(dest.marking);
-    if (S.busy || S.checkBusy[key]) return;
-    var st = destStatus(dest);
+    /* F79-20261225-469: dulu klik kedua DIBUANG selama simpan sebelumnya jalan (checkBusy)
+       → terasa macet/lama. Sekarang klik selalu diterima; setDispatch mengantre status
+       terakhir (_minta) dan mengirimnya setelah panggilan sebelumnya selesai. */
+    if (S.busy) return;
+    var st = statusTarget_(dest); /* F79-20261225-474 */
     if (st === 'belumklop') { toast('Belum klop, tidak bisa ditandai Siap/Urgent.'); return; }
     var next = nextStatus(st);
     if (next === 'urgent' || next === 'none') {
@@ -11567,7 +11664,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       if (st.planDirty) html += '<div class="peta-msg peta-msg-info">Ada perubahan rencana yang belum disimpan — tekan "Simpan Rencana".</div>';
       if (hasil.galat) html += '<div class="peta-msg peta-msg-err">' + esc(hasil.galat) + '</div>';
       if (hasil.infoKuota) html += '<div class="peta-msg peta-msg-info">' + esc(hasil.infoKuota) + '</div>';
-      /* F79-20261225-468: pengumuman "rencana tersimpan dimuat" jadi notif mini sekali-tutup. */
+      /* F79-20261225-469: pengumuman "rencana tersimpan dimuat" jadi notif mini sekali-tutup. */
       if (st.savedInfo && !st.savedInfoTutup) {
         html += '<div class="peta-notif-simpan" role="status"><span class="peta-notif-teks">' + esc(st.savedInfo) + '</span>'
           + '<button type="button" class="peta-notif-x" data-peta-act="savedinfo-tutup" aria-label="Tutup pemberitahuan" title="Tutup">×</button></div>';
@@ -11699,7 +11796,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var sig = (origin ? origin.lat + ',' + origin.lng : '') + '|' + sigParts.join(';') + '|' + (hasil ? (hasil.trips || []).length : 0) + '|' + selectedTripId;
     /* F79-20261222-227: fit otomatis juga saat peta masih di view default (zoom <= 6),
        bukan hanya saat pendingFit — agar rute tersimpan langsung pas di layar. */
-    /* F79-20261225-468: pendingFit (tombol 'Pas seluruh rute ke peta') dulu ikut syarat
+    /* F79-20261225-469: pendingFit (tombol 'Pas seluruh rute ke peta') dulu ikut syarat
        sig !== mapFitSig sehingga tidak berbuat apa-apa saat data trip tetap. Sekarang
        pendingFit selalu memaksa fit. */
     var perluFit = !!S.rencana.pendingFit || (sig !== S.rencana.mapFitSig && !S.rencana.everFit);
@@ -31144,7 +31241,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
 }
 
   /* F79-20261225-417: kontrol peta di pojok kanan-bawah jangan tertumpuk attribution */
-  /* F79-20261225-468: attribution dulu digeser 22px ke atas padahal tidak ada kontrol
+  /* F79-20261225-469: attribution dulu digeser 22px ke atas padahal tidak ada kontrol
      di kanan-bawah lagi (cuma attribution) -> kelihatan melayang. Sekarang menempel dasar peta. */
   #peta-root .peta-rencana-map-wrap .leaflet-bottom.leaflet-right { bottom: 0; }
   #peta-root .peta-rencana-map-wrap .leaflet-control-attribution { background: rgba(255,255,255,0.86); color: #333; font-size: 9px; padding: 1px 5px; border-radius: 4px 0 0 0; }

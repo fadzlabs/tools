@@ -580,7 +580,16 @@ function getUsersCheck(token) {
 
 function doGet(e) {
 
-  return HtmlService.createTemplateFromFile('Index')
+  /* F79-20261225-470: nama file HTML di proyek Apps Script bisa "Index" atau "index"
+     (clasp di Windows pernah menulisnya huruf kecil) -> coba dua-duanya supaya produksi
+     tidak mati dengan "File HTML dengan nama Index tidak ditemukan". */
+  var tpl = null;
+  var kandidatNama = ['Index', 'index'];
+  for (var iNama = 0; iNama < kandidatNama.length && !tpl; iNama++) {
+    try { tpl = HtmlService.createTemplateFromFile(kandidatNama[iNama]); } catch (eNama) { tpl = null; }
+  }
+  if (!tpl) throw new Error('File HTML Index tidak ditemukan di proyek.');
+  return tpl
 
     .evaluate()
 
