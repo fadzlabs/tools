@@ -30819,6 +30819,9 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   line-height: 20px !important; padding: 0 !important; font-size: 15px !important;
 }
 #peta-root .peta-item-detail { grid-column: 1 / -1; }
+/* F79-20261225-476: kartu JANGAN ikut menyusut di daftar flex (dulu flex-shrink 1 →+
+   kartu yang dibentangkan dipadatkan ke 44px sehingga teks detail meluber menumpuk). */
+#peta-root .peta-item { flex: 0 0 auto; }
 
 @media (max-width: 600px) {
   #peta-root .peta-item { padding: 3px 6px !important; column-gap: 5px; }
