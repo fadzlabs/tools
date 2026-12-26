@@ -4365,7 +4365,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       </div>
       <div class="peta-rencana-stickybar">
         <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-rencana-saranin" title="Hitung ulang susunan trip" aria-label="Hitung ulang"><svg class="peta-ico"><use href="#peta-i-init"/></svg><span class="peta-label">Hitung Ulang</span></button>
-        <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-rencana-simpan" title="Simpan rencana ke sheet Rencana_Kirim" aria-label="Simpan Rencana"><svg class="peta-ico"><use href="#peta-i-save"/></svg><span class="peta-label">Simpan Rencana</span></button>
+        <button type="button" class="peta-btn peta-btn-primary peta-btn-icon" id="peta-rencana-simpan" title="Simpan rencana ke sheet Rencana_Kirim" aria-label="Simpan Rencana"><svg class="peta-ico"><use href="#peta-i-save"/></svg><span class="peta-label">Simpan</span></button>
         <button type="button" class="peta-btn peta-btn-icon" id="peta-rencana-saranai" title="Saran gabung trip dari AI" aria-label="Saran AI"><svg class="peta-ico"><use href="#peta-i-chat"/></svg><span class="peta-label">Saran AI</span></button>
         <button type="button" class="peta-btn peta-btn-icon" id="peta-rencana-hitungulang" hidden title="Susun ulang rute untuk tanggal ini" aria-label="Hitung ulang rute"><svg class="peta-ico"><use href="#peta-i-refresh"/></svg></button>
       </div>
@@ -8486,6 +8486,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           S.rencana.settings.abaikanKhusus = true;
           rencanaHitung();
         }
+        else if (act === 'savedinfo-tutup') {
+          S.rencana.savedInfoTutup = true;
+          rencanaRender();
+        }
         else if (act === 'notif-armada-tutup') {
           S.rencana.notifArmadaTutup = String(btn.getAttribute('data-sig') || '1');
           rencanaRender();
@@ -11563,7 +11567,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       if (st.planDirty) html += '<div class="peta-msg peta-msg-info">Ada perubahan rencana yang belum disimpan — tekan "Simpan Rencana".</div>';
       if (hasil.galat) html += '<div class="peta-msg peta-msg-err">' + esc(hasil.galat) + '</div>';
       if (hasil.infoKuota) html += '<div class="peta-msg peta-msg-info">' + esc(hasil.infoKuota) + '</div>';
-      if (st.savedInfo) html += '<div class="peta-msg peta-msg-info">' + esc(st.savedInfo) + '</div>';
+      /* F79-20261225-468: pengumuman "rencana tersimpan dimuat" jadi notif mini sekali-tutup. */
+      if (st.savedInfo && !st.savedInfoTutup) {
+        html += '<div class="peta-notif-simpan" role="status"><span class="peta-notif-teks">' + esc(st.savedInfo) + '</span>'
+          + '<button type="button" class="peta-notif-x" data-peta-act="savedinfo-tutup" aria-label="Tutup pemberitahuan" title="Tutup">×</button></div>';
+      }
       var trips = hasil.trips || [];
       var srcLabel = hasil.sumberRute === 'google' ? 'Google' : hasil.sumberRute === 'perkiraan' ? 'Perkiraan' : hasil.sumberRute === 'campuran' ? 'Campuran (Google + Perkiraan)' : '-';
       var jmlStop = hasil.ringkasan && hasil.ringkasan.jumlahStop != null ? hasil.ringkasan.jumlahStop : 0;
@@ -11691,7 +11699,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var sig = (origin ? origin.lat + ',' + origin.lng : '') + '|' + sigParts.join(';') + '|' + (hasil ? (hasil.trips || []).length : 0) + '|' + selectedTripId;
     /* F79-20261222-227: fit otomatis juga saat peta masih di view default (zoom <= 6),
        bukan hanya saat pendingFit — agar rute tersimpan langsung pas di layar. */
-    var perluFit = sig !== S.rencana.mapFitSig && (S.rencana.pendingFit || !S.rencana.everFit);
+    /* F79-20261225-468: pendingFit (tombol 'Pas seluruh rute ke peta') dulu ikut syarat
+       sig !== mapFitSig sehingga tidak berbuat apa-apa saat data trip tetap. Sekarang
+       pendingFit selalu memaksa fit. */
+    var perluFit = !!S.rencana.pendingFit || (sig !== S.rencana.mapFitSig && !S.rencana.everFit);
     if (perluFit) {
       S.rencana.pendingFit = false;
       S.rencana.everFit = true;
@@ -13557,7 +13568,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       S.rencana.dirty = false;
       S.rencana.planDirty = false;
       S.rencana.dariSheet = true;
-      S.rencana.savedInfo = 'Rencana tersimpan dimuat dari sheet (oleh ' + (data.updatedBy || '-') + ' • ' + (data.updatedAt || '-') + '). Tekan "Hitung ulang" untuk menyusun ulang.';
+      S.rencana.savedInfoTutup = false;
+      S.rencana.savedInfo = 'Dimuat dari sheet — ' + (data.updatedBy || '-') + ' • ' + String(data.updatedAt || '-').replace(/:dd$/, '') + ' • tekan Hitung Ulang untuk susun ulang.';
       rencanaPesan('', '');
       rencanaRender();
       renderMarkers(); /* F79-20261222-229: garis rute ikut tampil di peta utama. */
@@ -13593,6 +13605,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       S.rencana.dariSheet = false;
       S.rencana.planDirty = false;
       rencanaCacheLupakan();
+      S.rencana.savedInfoTutup = false;
       S.rencana.savedInfo = 'Rencana tersimpan ' + rencanaTanggalTampil(tanggal) + ' (' + jmlTrip + ' trip, ' + jmlStop + ' stop)' + ((oleh || waktu) ? ' — ' + [oleh, waktu].filter(function (x) { return !!x; }).join(' • ') : '');
       rencanaPesan('ok', 'Rencana kirim ' + rencanaTanggalTampil(tanggal) + ' tersimpan (' + jmlTrip + ' trip, ' + jmlStop + ' stop).');
       rencanaRender();
@@ -31027,6 +31040,15 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
 }
 #peta-root .peta-notif-x:active { background: #fde8cf; }
+#peta-root .peta-notif-simpan {
+  display: flex; align-items: center; gap: 4px;
+  border: 1px solid var(--line, #e2e8f0); background: var(--surface-2, #f8fafc);
+  border-radius: 8px; padding: 2px 3px 2px 8px; margin: 4px 0;
+  font-size: 10px; line-height: 1.35;
+}
+#peta-root .peta-notif-simpan .peta-notif-teks { flex: 1 1 auto; min-width: 0; color: var(--muted, #64748b); font-weight: 600; }
+#peta-root .peta-notif-simpan .peta-notif-x { color: var(--muted, #64748b); }
+#peta-root .peta-notif-simpan .peta-notif-x:active { background: #e2e8f0; }
 
 /* ==========================================================================
    F79-20261225-366: RINGKASAN MUATAN TRIP — 1 baris chip + 2 batang tipis
@@ -31122,7 +31144,9 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
 }
 
   /* F79-20261225-417: kontrol peta di pojok kanan-bawah jangan tertumpuk attribution */
-  #peta-root .peta-rencana-map-wrap .leaflet-bottom.leaflet-right { bottom: 22px; }
+  /* F79-20261225-468: attribution dulu digeser 22px ke atas padahal tidak ada kontrol
+     di kanan-bawah lagi (cuma attribution) -> kelihatan melayang. Sekarang menempel dasar peta. */
+  #peta-root .peta-rencana-map-wrap .leaflet-bottom.leaflet-right { bottom: 0; }
   #peta-root .peta-rencana-map-wrap .leaflet-control-attribution { background: rgba(255,255,255,0.86); color: #333; font-size: 9px; padding: 1px 5px; border-radius: 4px 0 0 0; }
 #peta-root .out-session-info, .out-session-info {
   font-size: 11px; color: #475569; margin: 2px 0 4px; line-height: 1.3;
