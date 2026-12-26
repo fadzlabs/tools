@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-458';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-459';
 
 
 
@@ -1288,7 +1288,7 @@ function buildActivityAggregates_(activities) {
       const bNum = parseInt(a.batch, 10);
 
       if (!isNaN(bNum) && bNum > (agg.maxBatchBySin[sinKey] || 0)) agg.maxBatchBySin[sinKey] = bNum;
-      /* F79-20261225-458: rincian IN per batch (B1/B2/...) per (SIN||mark) supaya kartu
+      /* F79-20261225-459: rincian IN per batch (B1/B2/...) per (SIN||mark) supaya kartu
          Bongkar bisa menampilkan semua batch, bukan cuma yang terakhir. */
       const bKeyIn = 'B' + (bNum > 0 ? bNum : 1);
       if (!agg.inBatchBySinMark[key]) agg.inBatchBySinMark[key] = {};
@@ -2219,7 +2219,7 @@ function syncAndGetAutoFloorplan_(ss, masterList, tracking, activities) {
 
 
 
-/* F79-20261225-458 (B-9): Request_Log ditulis PENDING sebelum data diubah,
+/* F79-20261225-459 (B-9): Request_Log ditulis PENDING sebelum data diubah,
    lalu ditandai DONE di akhir. Kalau proses mati di tengah, id sudah tercatat
    sehingga retry tidak menulis dobel. */
 function reqLogMulai_(reqSheet, reqId, tag, jumlah) {
@@ -3546,7 +3546,7 @@ function resolveOutboundSourceTn_(cleanSin, mark, activityIndex, floorplanItems,
 
 
 
-/* F79-20261225-458: cari sheet aktivitas berdasarkan header (kolom B = SIN),
+/* F79-20261225-459: cari sheet aktivitas berdasarkan header (kolom B = SIN),
    bukan nama tetap. Di spreadsheet nyata namanya "Recapitulation Cargo Delivery". */
 function getActivitySheet_(ss) {
   var nama = SHEET_NAMES.ACTIVITY;
@@ -4129,7 +4129,7 @@ function saveActivityBatch(payload, token) {
 
 
 
-/* F79-20261225-458 (B-8): satu bentuk respons untuk semua cabang.
+/* F79-20261225-459 (B-8): satu bentuk respons untuk semua cabang.
    Dulu cabang 'duplicate' mengirim payload pendek (tanpa masterMarkDetails,
    floorplan, summary, tracking, stockCheck) sehingga klien bisa mengosongkan
    denah/ringkasan saat retry. */
@@ -4154,7 +4154,7 @@ function buildSyncPayload_(ss, activities, duplicate) {
 
 function verifyActivityExpected_(targetRow, expected) {
 
-  /* F79-20261225-458 (B-6/B-7): identitas baris WAJIB. Tanpa expected (atau
+  /* F79-20261225-459 (B-6/B-7): identitas baris WAJIB. Tanpa expected (atau
      tanpa sin+mark+activity) verifikasi dianggap gagal supaya rowNumber yang
      bergeser tidak menulis ke baris orang lain. */
   if (!expected || typeof expected !== 'object') return false;
@@ -10459,7 +10459,7 @@ function peta_storeWrite_(type, map, legacyProp) {
   Object.keys(src).forEach(function (k) {
     var json = JSON.stringify(src[k]);
     if (json.length > 48000) {
-      /* F79-20261225-458 (C-8): rencana/rute panjang jangan sampai menggagalkan
+      /* F79-20261225-459 (C-8): rencana/rute panjang jangan sampai menggagalkan
          seluruh penyimpanan — lewati record yang kegedean saja. */
       if (type === 'ROUTE_PLAN' || type === 'RENCANA') {
         try { Logger.log('[peta] lewati ' + type + ' ' + k + ' (' + json.length + ' karakter)'); } catch (eLog) {}
@@ -10547,7 +10547,7 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
     return r && typeof r === 'object' && r.status === 'urgent';
   });
   var klopSet = null;
-  /* F79-20261225-458 (C-11): set klop dihitung juga saat hanya ada status ready,
+  /* F79-20261225-459 (C-11): set klop dihitung juga saat hanya ada status ready,
      supaya status 'ready' yang sudah tidak klop ikut dibersihkan. */
   try { klopSet = peta_klopMarkSet_(ss); } catch (e) { klopSet = null; }
   var out = {};
@@ -10569,7 +10569,7 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
 }
 
 function peta_contactsKey_(marking) {
-  /* F79-20261225-458: tanda hubung & underscore dipertahankan supaya marking
+  /* F79-20261225-459: tanda hubung & underscore dipertahankan supaya marking
      'AB-12' dan 'AB12' tidak berbagi kontak/catatan. */
   return String(marking || '').toUpperCase().replace(/[^A-Z0-9_-]+/g, '');
 }
@@ -10785,7 +10785,7 @@ function peta_googleGeocode_(address, variasi) {
     }
     var res;
     try {
-      /* F79-20261225-458: bias area Jakarta/Tangerang. Tanpa ini alamat panjang
+      /* F79-20261225-459: bias area Jakarta/Tangerang. Tanpa ini alamat panjang
          seperti "Tubagus Angke 190c" / "Pasar Pagi Mangga Dua" bisa dipetakan
          ke Balaraja/Cikupa (luar kota). */
       var geo = Maps.newGeocoder().setRegion('id');
@@ -10880,7 +10880,7 @@ function peta_osmGeocode_(address) {
 /* F79-20261225-323: bantuan AI (Gemini) menebak kecamatan/kota/provinsi bila
    Google maupun OSM tidak memberikannya. Hanya jalan bila API key AI tersimpan;
    semua kegagalan diabaikan (return null) dan tidak memakai kuota peta. */
-/* F79-20261225-458: saran penggabungan trip dari Gemini.
+/* F79-20261225-459: saran penggabungan trip dari Gemini.
    payload: { trips: [{id, armada, cbm, cbmSisa, kg, kgSisa, stop:[{marking,cbm,arah}]}], gudang: '...' }
    Balas teks singkat berisi usulan gabung. Tidak pernah melempar error. */
 function ai_saranRute(payload, token) {
