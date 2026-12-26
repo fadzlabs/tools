@@ -1073,6 +1073,31 @@
     }
 
     .pill-baru.zero { background: #f3f4f6; color: #9ca3af; font-weight: 600; }
+    /* F79-20261225-457: total "Di gudang" (Lama + Baru) vs manifest — pill kecil gaya sama. */
+    .pill-gudang { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #e0e7ff; color: #3730a3; }
+    .pill-gudang.full { background: var(--ok-bg); color: var(--ok-text); }
+    .pill-gudang.part { background: #fff7ed; color: #9a3412; }
+    .pill-gudang.zero { background: #f3f4f6; color: #9ca3af; font-weight: 600; }
+    /* F79-20261225-457: baris 1 (SIN · TN · P · MARK), baris 2 (Man · B1/B2 · Lama · Total),
+       baris 3 (Catatan · Jejak · Undo + counter) — rapat, angka tebal, label kalem. */
+    #tallyList .mark-name .mk-partai { font-size: 11px; font-weight: 700; color: var(--muted); }
+    #tallyList .mark-name .mk-mark { font-weight: 800; letter-spacing: -0.01em; }
+    #tallyList .mark-name .mk-cli { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    #tallyList .mark-sub .ms-i { font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    #tallyList .mark-sub .ms-i b { color: var(--text); font-weight: 800; }
+    #tallyList .mark-sub .ms-i.ms-batch { color: var(--text); }
+    #tallyList .thumb-stepper-row .tally-quick-actions { margin-left: auto; }
+    #tallyList .thumb-stepper-row .tally-icon-btn { width: 30px; height: 30px; min-width: 30px; min-height: 30px; }
+    #tallyList .thumb-stepper-row .tally-icon-btn .ico { width: 14px; height: 14px; }
+    /* F79-20261225-457: baris 3 muat satu baris (counter + +Qty + catatan/jejak/undo). */
+    #tallyList .tally-item .tally-step-btn { min-width: 30px; width: 30px; padding: 0; }
+    #tallyList .tally-item .tally-step-btn.plus { min-width: 34px; width: 34px; }
+    #tallyList .tally-item .tally-qty-input { width: 44px; }
+    #tallyList .thumb-stepper-row .tally-add-group .tally-add-input { width: 44px; }
+    #tallyList .thumb-stepper-row .tally-add-btn { padding: 0 7px; height: 34px; min-height: 34px; font-size: 11.5px; }
+    #tallyList .thumb-stepper-row .tally-quick-actions { margin-left: auto; gap: 2px; }
+    #tallyList .thumb-stepper-row .tally-icon-btn { width: 28px !important; height: 28px; min-width: 28px !important; min-height: 28px !important; padding: 0; }
+    #tallyList .thumb-stepper-row .tally-quick-actions .btn-icon { width: 28px !important; height: 28px; min-width: 28px !important; min-height: 28px !important; padding: 0; }
 
     .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
 
@@ -2924,7 +2949,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   #peta-root .peta-modal-rencana {
     position: relative; width: 100%; height: 100%; max-height: 100%; min-height: 0;
     border: 0; border-radius: 0; padding: 12px; box-shadow: none;
-    display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; /* F79-20261225-454: 5 baris (ada #peta-rencana-msg di tengah) */
+    display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; /* F79-20261225-457: 5 baris (ada #peta-rencana-msg di tengah) */
     overflow: hidden; background: var(--bg); color: var(--text);
   }
   #peta-root .peta-modal-rencana::before { display: none; }
@@ -3182,9 +3207,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   #peta-root .peta-modal-rencana {
     width: 100%; height: 100%; max-height: 100%; min-height: 0; overflow: hidden;
-    display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; /* F79-20261225-454 */
+    display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; /* F79-20261225-457 */
   }
-  /* F79-20261225-454: perbaikan "tulisan bertumpuk pojok kiri saat hitung ulang".
+  /* F79-20261225-457: perbaikan "tulisan bertumpuk pojok kiri saat hitung ulang".
      Dulu template grid hanya 4 baris padahal ada 5 anak (head, ctrl, #peta-rencana-msg,
      body, stickybar). Saat pesan sibuk ("Menyusun rute lokal...") menyala, msg masuk
      baris 1fr, body terdorong ke baris implisit yang membesar, lalu 1fr diperas 0 —
@@ -21039,6 +21064,24 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     }
 
+    /* F79-20261225-457: total di gudang = Lama + Baru, update live saat input. */
+
+    const totalGudang = prevSheetQty + draftQty;
+
+    card.dataset.sudah = totalGudang;
+
+    const gudangPill = card.querySelector('[data-role="gudang-pill"]');
+
+    if (gudangPill) {
+
+      const penuh = manifest > 0 && totalGudang >= manifest;
+
+      gudangPill.className = 'pill-gudang' + (totalGudang === 0 ? ' zero' : (penuh ? ' full' : ' part'));
+
+      gudangPill.textContent = `Total: ${totalGudang}${draftQty > 0 ? ' (+' + draftQty + ')' : ''}`;
+
+    }
+
     const qtyInp = card.querySelector('[data-role="qty-input"]');
 
     if (qtyInp && document.activeElement !== qtyInp) qtyInp.value = draftQty;
@@ -21512,6 +21555,49 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
 
+  /* F79-20261225-457: peta jumlah IN per batch untuk tiap (SIN||mark). */
+
+  function tallyBatchBreakdownMap() {
+    try { const ix2 = ensureCargoIndex(); if (ix2 && ix2.inBatchBySinMark && Object.keys(ix2.inBatchBySinMark).length) return ix2.inBatchBySinMark; } catch (e) {}
+
+    const map = {};
+
+    const acts = (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.activities) || [];
+
+    const pbRows = {};
+
+    acts.forEach(a => { const pb = parsePenyeimbangOf(a.remark); if (pb > 0) pbRows[a.rowNumber] = true; });
+
+    acts.forEach(a => {
+
+      if (String(a.activity || '').toUpperCase() !== 'IN') return;
+
+      if (pbRows[a.rowNumber] || isReturRowRemark(a.remark)) return;
+
+      if (isLostInClaimRemark(a.remark)) return;
+
+      const sin = cargoIdxSinKey(a.sin);
+
+      const mark = cargoIdxMark(a.client);
+
+      if (!sin || !mark) return;
+
+      const k = sin + '||' + mark;
+
+      const bn = parseInt(a.batch, 10) || 0;
+
+      const bk = 'B' + (bn > 0 ? bn : 1);
+
+      if (!map[k]) map[k] = {};
+
+      map[k][bk] = (map[k][bk] || 0) + (Number(a.actualPackages) || 0);
+
+    });
+
+    return map;
+
+  }
+
   function renderTallyList() {
 
     closeTallyPopover(true);
@@ -21560,6 +21646,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const smartMeta = buildTallySmartMeta(sourceItems);
 
+    const batchMap = tallyBatchBreakdownMap(); /* F79-20261225-457 */
+
     sourceItems.sort((a, b) => smartTallyCompare(a, b, smartMeta));
 
     const container = document.getElementById('tallyList');
@@ -21585,6 +21673,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       const steps = Array.isArray(draft.steps) ? draft.steps : [];
 
       const prevSheetQty = ensureCargoIndex().inBySinMark[cargoIdxSinKey(itemSinNum) + '||' + cargoIdxMark(item.mark)] || 0;
+
+      const _br = batchMap[cargoIdxSinKey(itemSinNum) + '||' + cargoIdxMark(item.mark)] || {};
+
+      const brText = Object.keys(_br).sort((p, q) => (parseInt(p.slice(1), 10) || 0) - (parseInt(q.slice(1), 10) || 0))
+        .map(kb => kb + ': ' + _br[kb]).join(' · ') || 'B1: 0'; /* F79-20261225-457 */
 
       const manifest = Number(item.manifestQty) || 0;
 
@@ -21637,6 +21730,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       card.dataset.manifest = manifest;
 
       card.dataset.prevSheet = prevSheetQty;
+      card.dataset.sudah = prevSheetQty + draftQty;
 
       card.dataset.sinNum = itemSinNum;
 
@@ -21648,49 +21742,29 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
             <div class="mark-name mark-name-lg">
 
-              <span class="badge" style="background:${col.bg}; color:${col.hex}; border:1px solid ${col.hex}; margin-right:5px; vertical-align:middle;">${escapeHtml(itemSinCode)}</span>
-
-              ${escapeHtml(item.mark)} <span style="font-size:11.5px; font-weight:600; color:var(--muted);">(${escapeHtml(item.client || '-')})</span>
-
-            </div>
-
-            <div class="mark-sub">
+              <span class="badge" style="background:${col.bg}; color:${col.hex}; border:1px solid ${col.hex}; margin-right:4px; vertical-align:middle;">${escapeHtml(itemSinCode)}</span>
 
               <span class="tn-focus-pill" data-role="item-tn-pill" data-sin-num="${escapeHtml(itemSinNum)}">TN: ${escapeHtml(itemTn)}</span>
 
-              <span>Man: <b>${manifest}</b></span>
+              ${clientPartai ? `<span class="mk-partai">P: <b>${escapeHtml(clientPartai)}</b></span>` : ''}
 
-              ${clientPartai ? `<span>• P: <b>${escapeHtml(clientPartai)}</b></span>` : ''}
+              <span class="mk-mark">${escapeHtml(item.mark)}</span> <span class="mk-cli">(${escapeHtml(item.client || '-')})</span>
 
-              <span class="pill-lama">Lama: <b>${prevSheetQty}</b></span>
+            
+</div>
 
-              <span class="pill-baru ${draftQty === 0 ? 'zero' : ''}" data-role="baru-pill" style="${draftQty > 0 ? `background:${col.hex};` : ''}">+${draftQty}</span>
+            <div class="mark-sub">
 
-              <div class="tally-quick-actions">
+              <span class="ms-i">Man: <b>${manifest}</b></span>
 
-                <button type="button" data-role="note-btn" class="tally-icon-btn ${(noteText || isTallyPopoverOpen(key, 'note')) ? 'active' : ''}" onclick="toggleTallyNotePopover(event, '${escapeHtml(key)}')" title="Catatan" aria-label="Catatan">
+              <span class="ms-i ms-batch">${escapeHtml(brText)}</span>
 
-                  <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+              <span class="ms-i">Lama: <b>${prevSheetQty}</b></span>
 
-                  <span data-role="note-dot" class="tally-icon-dot" style="display:${noteText ? 'block' : 'none'};"></span>
+              <span class="pill-gudang ${prevSheetQty + draftQty === 0 ? 'zero' : ((manifest > 0 && prevSheetQty + draftQty >= manifest) ? 'full' : 'part')}" data-role="gudang-pill">Total: ${prevSheetQty + draftQty}${draftQty > 0 ? ' (+' + draftQty + ')' : ''}</span>
 
-                </button>
-
-                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleTallyTrailPopover(event, '${escapeHtml(key)}')" title="Jejak" aria-label="Jejak">
-
-                  <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
-
-                </button>
-
-                <button type="button" data-role="undo-btn" class="btn btn-outline btn-icon" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'}; min-height:32px; min-width:32px; padding:2px 6px;" onclick="undoLastDraftStep('${escapeHtml(key)}')" title="Undo">
-
-                  <svg class="ico" style="width:14px; height:14px;" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
-
-                </button>
-
-              </div>
-
-            </div>
+            
+</div>
 
           </div>
 
@@ -21717,6 +21791,30 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
             <button type="button" class="tally-add-btn" onclick="addCustomQtyFromInput('${escapeHtml(key)}', '${customInputId}')">+Qty</button>
 
           </div>
+
+          <div class="tally-quick-actions">
+
+                <button type="button" data-role="note-btn" class="tally-icon-btn ${(noteText || isTallyPopoverOpen(key, 'note')) ? 'active' : ''}" onclick="toggleTallyNotePopover(event, '${escapeHtml(key)}')" title="Catatan" aria-label="Catatan">
+
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+
+                  <span data-role="note-dot" class="tally-icon-dot" style="display:${noteText ? 'block' : 'none'};"></span>
+
+                </button>
+
+                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleTallyTrailPopover(event, '${escapeHtml(key)}')" title="Jejak" aria-label="Jejak">
+
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
+
+                </button>
+
+                <button type="button" data-role="undo-btn" class="btn btn-outline btn-icon" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'}; min-height:32px; min-width:32px; padding:2px 6px;" onclick="undoLastDraftStep('${escapeHtml(key)}')" title="Undo">
+
+                  <svg class="ico" style="width:14px; height:14px;" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+
+                </button>
+
+              </div>
 
         </div>
 
@@ -28161,6 +28259,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
       inTnBySinMark: {},
       partaiBySinMark: {},
       maxBatchBySin: {},
+      inBatchBySinMark: {} /* F79-20261225-457 */,
       hasInBySin: {},
       lostQtyBySin: {},
       lostQtyBySinMark: {},
@@ -28210,6 +28309,9 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
           ix.hasInBySin[sin] = true;
           var bNum = parseInt(a.batch, 10);
           if (!isNaN(bNum) && bNum > (ix.maxBatchBySin[sin] || 0)) ix.maxBatchBySin[sin] = bNum;
+          var bKeyIn = 'B' + (bNum > 0 ? bNum : 1);
+          if (!ix.inBatchBySinMark[key]) ix.inBatchBySinMark[key] = {};
+          ix.inBatchBySinMark[key][bKeyIn] = (ix.inBatchBySinMark[key][bKeyIn] || 0) + qty;
       } else if (activity === 'OUT') {
         if (isGagalRemark(a.remark)) ix.neutralBySin[sin] = true;
         if (!isGagalRemark(a.remark)) {
@@ -28286,6 +28388,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
         inTnBySinMark: aggs.inTnBySinMark || {},
         partaiBySinMark: aggs.partaiBySinMark || {},
         maxBatchBySin: aggs.maxBatchBySin || {},
+        inBatchBySinMark: aggs.inBatchBySinMark || {}, /* F79-20261225-457 */
         hasInBySin: aggs.hasInBySin || {},
         outBySin: aggs.outBySin || {},
         outNoPodCount: aggs.outNoPodCount || 0,
