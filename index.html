@@ -2683,6 +2683,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     background: var(--idle-bg); border: 1px solid var(--line);
     border-radius: 999px; padding: 2px 7px; white-space: nowrap;
   }
+  /* F79-20261225-464: badge sumber rute — Google (baru), Cache, Perkiraan lokal. */
+  #peta-root .peta-badge-rute.src-google { color: #0f766e; background: #ccfbf1; border-color: #99f6e4; }
+  #peta-root .peta-badge-rute.src-cache { color: #1d4ed8; background: #dbeafe; border-color: #bfdbfe; }
+  #peta-root .peta-badge-rute.src-perkiraan { color: #6b7280; background: #f3f4f6; border-color: #e5e7eb; }
 
   /* ===== Tombol: berbasis ikon + label opsional ===== */
   #peta-root .peta-btn {
@@ -8482,6 +8486,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           S.rencana.settings.abaikanKhusus = true;
           rencanaHitung();
         }
+        else if (act === 'notif-armada-tutup') {
+          S.rencana.notifArmadaTutup = String(btn.getAttribute('data-sig') || '1');
+          rencanaRender();
+        }
         else if (act === 'auto-pecah') {
           rencanaAutoPecahMarking(btn.getAttribute('data-marking') || '');
         }
@@ -10603,7 +10611,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       return { sumber: 'google', badge: 'Google', tooltip: 'Jarak & waktu dari Google Routes (hari ini)' };
     }
     if (s === 'cache') {
-      return { sumber: 'cache', badge: 'Google', tooltip: 'Jarak & waktu dari cache rute Google (disimpan 6 jam)' };
+      return { sumber: 'cache', badge: 'Cache', tooltip: 'Dari cache rute Google — tidak memakai kuota (per-jam 6 jam, cadangan 3 jam)' }; /* F79-20261225-464 */
     }
     if (s === 'tersimpan') {
       return { sumber: 'cache', badge: 'Tersimpan', tooltip: 'Rute Google dari rencana tersimpan — tidak memakai kuota' };
@@ -11200,6 +11208,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
   function rencanaSaranArmadaHtml(hasil, siap) {
+    /* F79-20261225-463: dulu ini kartu besar "Armada belum cukup" dan selalu muncul
+       karena membandingkan beban wajib dengan SATU armada terbesar (padahal rencana
+       sudah dibagi ke beberapa trip). Sekarang:
+       - hanya muncul kalau benar-benar kurang: tidak ada armada aktif, atau masih ada
+         koli yang belum kebagian;
+       - bentuknya notifikasi 1 baris yang bisa ditutup (×), tidak makan tempat;
+       - saran "pecah" hanya untuk marking yang TIDAK muat di satu armada; kalau cuma
+         belum kebagian, sarannya "tambah armada". */
     var aktif = [];
     var semuaArmada = [];
     try { aktif = armadaConfigList() || []; } catch (e) { aktif = []; }
@@ -11211,28 +11227,29 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     kandidat.forEach(function (c) { totalCbm += Number(c.cbm) || 0; totalKg += Number(c.kg) || 0; });
     var sisaKoli = 0;
     try { kandidat.forEach(function (c) { sisaKoli += rencanaSisaKandidat(c.marking); }); } catch (e) {}
-    var maxCbm = 0, maxKg = 0;
+    var maxCbm = 0, maxKg = 0, kapAktifCbm = 0;
     aktif.forEach(function (a) {
-      maxCbm = Math.max(maxCbm, Number(a.kapasitasCbm) || 0);
+      var cC = Number(a.kapasitasCbm) || 0;
+      maxCbm = Math.max(maxCbm, cC);
       maxKg = Math.max(maxKg, Number(a.kapasitasKg) || 0);
+      kapAktifCbm += cC;
     });
-    var takCukup = totalCbm > maxCbm + 0.001 || totalKg > maxKg + 0.001;
     var sisaBelum = (sisaKoli > 0) && !!hasil;
-    if (aktif.length && !takCukup && !sisaBelum) return '';
+    if (aktif.length && !sisaBelum) return '';
 
-    var html = '<div class="peta-saran-armada">';
-    html += '<div class="peta-saran-judul">Armada belum cukup</div>';
-    var kalimat = [];
+    var sig = [Math.round(totalCbm * 10), Math.round(totalKg), Math.round(kapAktifCbm * 10), sisaKoli].join('|');
+    if (String((S.rencana && S.rencana.notifArmadaTutup) || '') === sig) return '';
+
+    var teks;
     if (!aktif.length) {
-      kalimat.push('Semua armada sedang nonaktif di Setelan Armada.');
-      if (totalCbm > 0) kalimat.push('Beban wajib hari ini <b>' + rencanaFormatRingkas(totalCbm, 1) + ' CBM</b> / <b>' + rencanaFormatRingkas(totalKg, 0) + ' kg</b>.');
+      teks = 'Semua armada nonaktif' + (totalCbm > 0 ? ' — beban wajib <b>' + rencanaFormatRingkas(totalCbm, 1) + ' CBM</b> / <b>' + rencanaFormatRingkas(totalKg, 0) + ' kg</b>' : '') + '.';
     } else {
-      kalimat.push('Beban wajib <b>' + rencanaFormatRingkas(totalCbm, 1) + ' CBM</b> • <b>' + rencanaFormatRingkas(totalKg, 0) + ' kg</b>; armada terbesar aktif hanya <b>' + rencanaFormatRingkas(maxCbm, 1) + ' CBM</b> / <b>' + rencanaFormatRingkas(maxKg, 0) + ' kg</b>.');
-      if (sisaBelum) kalimat.push('<b>' + sisaKoli + ' koli</b> belum kebagian armada.');
+      teks = '<b>' + sisaKoli + ' koli</b> belum kebagian armada.';
+      if (totalCbm > kapAktifCbm + 0.001) {
+        teks += ' Beban <b>' + rencanaFormatRingkas(totalCbm, 1) + ' CBM</b> &gt; total armada aktif <b>' + rencanaFormatRingkas(kapAktifCbm, 1) + ' CBM</b>.';
+      }
     }
-    html += '<div class="peta-saran-teks">' + kalimat.join(' ') + '</div>';
 
-    /* Pilihan saran */
     var set = armadaSetelan();
     var pilihan = [];
     var nonaktifLebih = semuaArmada.filter(function (a) {
@@ -11241,34 +11258,40 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (nonaktifLebih.length) {
       var naik = nonaktifLebih[0];
       if (!aktif.length || (Number(naik.kapasitasCbm) || 0) > maxCbm) {
-        pilihan.push('<button type="button" class="peta-saran-opt" data-peta-act="armada-aktifkan" data-nama="' + esc(String(naik.nama || '')) + '">Aktifkan <b>' + esc(String(naik.nama || '')) + '</b> — ' + rencanaFormatRingkas(Number(naik.kapasitasCbm) || 0, 1) + ' CBM</button>');
+        pilihan.push('<button type="button" class="peta-saran-opt" data-peta-act="armada-aktifkan" data-nama="' + esc(String(naik.nama || '')) + '">Aktifkan <b>' + esc(String(naik.nama || '')) + '</b></button>');
       }
     }
-    if (totalCbm > 0 && totalCbm > maxCbm + 0.001) {
-      pilihan.push('<button type="button" class="peta-saran-opt" data-peta-act="armada-tambah-cepat" data-cbm="' + esc(String(Math.ceil(totalCbm * 10) / 10)) + '" data-kg="' + esc(String(Math.ceil(totalKg))) + '">Tambah armada <b>' + rencanaFormatRingkas(Math.ceil(totalCbm * 10) / 10, 1) + ' CBM</b></button>');
-    }
-    /* F79-20261225-453: teks info jangan nyelip di antara tombol (bikin chip
-       turun baris di HP) — dikumpulkan lalu ditaruh paling akhir. */
-    var infoSaran = '';
-    if (aktif.length && maxCbm > 0 && totalCbm > maxCbm + 0.001) {
-      infoSaran = '<span class="peta-saran-info">atau pecah jadi <b>' + Math.ceil(totalCbm / maxCbm) + ' trip</b> dengan armada terbesar.</span>';
+    if (totalCbm > 0 && totalCbm > kapAktifCbm + 0.001) {
+      pilihan.push('<button type="button" class="peta-saran-opt" data-peta-act="armada-tambah-cepat" data-cbm="' + esc(String(Math.ceil((totalCbm - kapAktifCbm) * 10) / 10)) + '" data-kg="' + esc(String(Math.ceil(totalKg))) + '">Tambah armada <b>' + rencanaFormatRingkas(Math.ceil((totalCbm - kapAktifCbm) * 10) / 10, 1) + ' CBM</b></button>');
     }
 
-    /* F79-20261225-365: pecah otomatis — 1 marking dibagi ke beberapa armada. */
-    var perluPecah = [];
+    /* Saran pecah hanya bila 1 marking tidak muat di satu armada terbesar. */
+    var perluSisa = [];
     kandidat.forEach(function (c) {
       var sisa = 0;
       try { sisa = rencanaSisaKandidat(c.marking); } catch (e) { sisa = 0; }
-      if (sisa > 0) perluPecah.push({ marking: String(c.marking || ''), sisa: sisa, cbm: Number(c.cbm) || 0 });
+      if (sisa > 0) perluSisa.push({ marking: String(c.marking || ''), sisa: sisa, cbm: Number(c.cbm) || 0, kg: Number(c.kg) || 0 });
     });
-    perluPecah.sort(function (x, y) { return y.cbm - x.cbm; });
-    perluPecah.slice(0, 2).forEach(function (p) {
-      pilihan.push('<button type="button" class="peta-saran-opt peta-saran-opt-utama" data-peta-act="auto-pecah" data-marking="' + esc(p.marking) + '">Pecah otomatis <b>' + esc(p.marking) + '</b> → beberapa armada</button>');
+    perluSisa.sort(function (x, y) { return y.cbm - x.cbm; });
+    /* F79-20261225-464: kalau tidak ada armada aktif, jangan sarankan pecah —
+       cukup aktifkan armada / atur. Saran juga dibatasi 1 supaya notifikasi tetap 1-2 baris. */
+    (aktif.length ? perluSisa : []).slice(0, 1).forEach(function (p) {
+      var fA = Number(RENCANA_CONFIG.faktorKapasitasAman) || 0.9;
+      var satuMuat = (maxCbm * fA >= p.cbm - 0.001) && (maxKg * fA >= p.kg - 0.001);
+      if (satuMuat) {
+        pilihan.push('<button type="button" class="peta-saran-opt peta-saran-opt-utama" data-peta-act="auto-pecah" data-marking="' + esc(p.marking) + '">Tambah armada untuk <b>' + esc(p.marking) + '</b> (' + p.sisa + ' koli)</button>');
+      } else {
+        pilihan.push('<button type="button" class="peta-saran-opt peta-saran-opt-utama" data-peta-act="auto-pecah" data-marking="' + esc(p.marking) + '">Pecah otomatis <b>' + esc(p.marking) + '</b> — tak muat 1 armada</button>');
+      }
     });
-    pilihan.push('<button type="button" class="peta-saran-opt peta-saran-opt-utama" data-peta-act="armada-buka">Atur armada…</button>');
-    if (infoSaran) pilihan.push(infoSaran);
-    html += '<div class="peta-saran-pilih">' + pilihan.join('') + '</div>';
-    html += '</div>';
+    pilihan.push('<button type="button" class="peta-saran-opt" data-peta-act="armada-buka">Atur armada…</button>');
+
+    var html = '<div class="peta-notif-armada" role="status">'
+      + '<span class="peta-notif-ikon" aria-hidden="true">!</span>'
+      + '<span class="peta-notif-teks">' + teks + '</span>'
+      + '<span class="peta-notif-aksi">' + pilihan.join('') + '</span>'
+      + '<button type="button" class="peta-notif-x" data-peta-act="notif-armada-tutup" data-sig="' + esc(sig) + '" aria-label="Tutup notifikasi armada" title="Tutup">×</button>'
+      + '</div>';
     return html;
   }
 
@@ -11375,7 +11398,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var html = '<div class="peta-trip" data-trip="' + esc(tripId) + '" style="border-top:3px solid ' + color + '">';
     html += '<div class="peta-trip-head"><span class="peta-trip-dot" style="background:' + color + '"></span><b>Trip ' + (idx + 1) + '</b>';
     html += '<span class="peta-trip-tipe">' + esc(trip.tipe === 'dekat' ? 'Dekat' : 'Jangkar') + '</span>';
-    html += '<span class="peta-badge-rute" title="' + esc(tooltip) + '">' + esc(badge) + '</span>';
+    html += '<span class="peta-badge-rute src-' + esc(badgeInfo.sumber) + '" title="' + esc(tooltip) + '">' + esc(badge) + '</span>'; /* F79-20261225-464 */
     /* F79-20261222-227: armada jadi chip tipis di samping judul trip (tanpa label "Armada"). */
     html += '<select class="peta-trip-armada" data-peta-act="armada" data-trip="' + esc(tripId) + '"' + (busy ? ' disabled' : '') + ' title="Pilih armada untuk trip ini">';
     var found = false;
@@ -30982,6 +31005,28 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   background: #d98829; border-color: #d98829; color: #fff;
 }
 #peta-root .peta-saran-info { font-size: 9.5px; color: var(--muted, #6b7280); }
+/* F79-20261225-463: notifikasi armada 1 baris, bisa ditutup. */
+#peta-root .peta-notif-armada {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px;
+  border: 1px solid #f0c9a8; background: #fffaf2;
+  border-radius: 8px; padding: 3px 4px 3px 8px; margin: 4px 0;
+  font-size: 10px; line-height: 1.3;
+}
+#peta-root .peta-notif-ikon {
+  flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%;
+  background: #d98829; color: #fff; font-size: 9px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+}
+#peta-root .peta-notif-teks { flex: 1 1 120px; min-width: 0; color: var(--text, #0f172a); font-weight: 600; }
+#peta-root .peta-notif-teks b { font-weight: 800; }
+#peta-root .peta-notif-aksi { display: inline-flex; flex-wrap: wrap; gap: 3px; flex: 0 0 auto; }
+#peta-root .peta-notif-x {
+  flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%;
+  border: 0; background: transparent; color: #b45309;
+  font-size: 14px; font-weight: 700; line-height: 1; padding: 0;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+}
+#peta-root .peta-notif-x:active { background: #fde8cf; }
 
 /* ==========================================================================
    F79-20261225-366: RINGKASAN MUATAN TRIP — 1 baris chip + 2 batang tipis
