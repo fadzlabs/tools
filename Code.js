@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-503';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-504';
 
 
 
@@ -147,10 +147,12 @@ var CARGO_AUTH_POLICY_ = {
   clearAiKey: ['admin'],
   testAiConnection: ['admin'],
   peta_getTujuan: ['admin', 'client'],
+  peta_getHarian: ['admin'],
+  peta_hitungHarian: ['admin'],
   peta_getRoute: ['admin'],
   peta_getPlan: ['admin'],
   peta_savePlan: ['admin'],
-  peta_geocode: ['admin', 'client'],
+  peta_geocode: ['admin'],
   peta_saveAddress: ['admin', 'client'],
   peta_backfillWilayah: ['admin'],
   peta_confirmToday: ['admin'],
@@ -305,6 +307,18 @@ function buildClientPayload_(payload, scope, session, fullActivities) {
     if (allowedPhotoRows[Number(k)]) scopedPhotos[k] = payload.podPhotos[k];
   });
   out.podPhotos = scopedPhotos;
+
+  /* F79-20261225-505: jadwal kirim hanya untuk marking milik client ini. */
+  var _markSetClient = {};
+  (out.master || []).forEach(function (m) {
+    if (m && m.mark) _markSetClient[String(m.mark).toUpperCase().replace(/[^A-Z0-9_-]+/g, '')] = true;
+  });
+  var _jkFull = payload.jadwalKirim || {};
+  var _jkClient = {};
+  Object.keys(_jkFull).forEach(function (k) {
+    if (_markSetClient[String(k).toUpperCase()]) _jkClient[k] = _jkFull[k];
+  });
+  out.jadwalKirim = _jkClient;
 
   out.tracking = (payload.tracking || []).filter(function (t) {
     return clientPairInScope_(scope, t.sinNum, t.mark);
@@ -904,6 +918,8 @@ function getInitialData(token, expectedRevision) {
       tracking: tracking,
 
       floorplan: floorplan,
+
+      jadwalKirim: peta_storeRead_('KIRIM', 'PETA_KIRIM_V1') || {},
 
       dimensionMap: dimInfo.map,
 
@@ -10111,6 +10127,8 @@ var CARGO_API_ALLOWED_ = {
   clearAiKey: true,
   getUsersCheck: true,
   peta_getTujuan: true,
+  peta_getHarian: true,
+  peta_hitungHarian: true,
   peta_getRoute: true,
   peta_getPlan: true,
   peta_savePlan: true,
@@ -10166,8 +10184,8 @@ var PETA_SETTINGS_SHEET_ = 'Settings';
 /* F79-20261225-491: paling banyak sekian marking dari Customer Database diisikan
    ke Address Book setiap kali halaman Alamat dibuka (hemat kuota geocode harian). */
 var PETA_SEED_MAX_ = 10;
-var PETA_ADDRESS_HEADER_ = ['MARKING', 'Alamat', 'Lat', 'Lng', 'Presisi', 'Sumber', 'Place ID', 'Last Used', 'Is Default', 'Created At', 'Updated By', 'Kecamatan', 'Kota', 'Provinsi'];
-var PETA_ADDRESS_COLS_ = 14;
+var PETA_ADDRESS_HEADER_ = ['MARKING', 'Alamat', 'Lat', 'Lng', 'Presisi', 'Sumber', 'Place ID', 'Last Used', 'Is Default', 'Created At', 'Updated By', 'Kecamatan', 'Kota', 'Provinsi', 'PIC'];
+var PETA_ADDRESS_COLS_ = 15;
 /* F79-20261225-492: riwayat perubahan alamat/cara kirim per client (bisa diunduh CSV). */
 var PETA_LOG_SHEET_ = 'Alamat_Log';
 var PETA_LOG_HEADER_ = ['Waktu', 'Marking', 'Aksi', 'Oleh', 'Role', 'Alamat Lama', 'Alamat Baru', 'Cara Kirim', 'Tanggal Kirim', 'Keterangan'];
@@ -10338,9 +10356,17 @@ function peta_ensureSettingsDefaults_(sheet) {
 function peta_ensureAddressWilayahCols_(sheet) {
   try {
     var judul = sheet.getRange(1, 12, 1, 3).getValues()[0].map(function (v) { return String(v == null ? '' : v).trim(); });
-    if (judul[0] === 'Kecamatan' && judul[1] === 'Kota' && judul[2] === 'Provinsi') return;
-    sheet.getRange(1, 12, 1, 3).setValues([['Kecamatan', 'Kota', 'Provinsi']]);
-    try { sheet.getRange(1, 12, 1, 3).setFontWeight('bold'); } catch (e1) {}
+    if (!(judul[0] === 'Kecamatan' && judul[1] === 'Kota' && judul[2] === 'Provinsi')) {
+      sheet.getRange(1, 12, 1, 3).setValues([['Kecamatan', 'Kota', 'Provinsi']]);
+      try { sheet.getRange(1, 12, 1, 3).setFontWeight('bold'); } catch (e1) {}
+    }
+    /* F79-20261225-504: kolom 15 = daftar PIC per alamat (JSON). */
+    var picJudul = String(sheet.getRange(1, 15).getValue() || '').trim();
+    if (picJudul !== 'PIC') {
+      sheet.getRange(1, 15).setValue('PIC');
+      try { sheet.getRange(1, 15).setFontWeight('bold'); } catch (e2) {}
+      try { sheet.getRange(2, 15, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@'); } catch (e3) {}
+    }
   } catch (e) {}
 }
 
@@ -10398,13 +10424,43 @@ function peta_readAddressBook_(sheet) {
     var lat = Number(r[2]);
     var lng = Number(r[3]);
     if (!marking || !address) continue;
-    if (!isFinite(lat) || !isFinite(lng) || !peta_inIndonesia_(lat, lng)) continue;
+    /* F79-20261225-504: alamat tanpa titik tetap disimpan & ditampilkan
+       (client hanya menulis alamat; titik dicari otomatis oleh server). */
+    var latRaw = String(r[2] == null ? '' : r[2]).trim();
+    var lngRaw = String(r[3] == null ? '' : r[3]).trim();
+    var punyaTitik = latRaw !== '' && lngRaw !== '' && isFinite(lat) && isFinite(lng) && peta_inIndonesia_(lat, lng);
+    if (!punyaTitik) { lat = ''; lng = ''; }
+    /* PIC per alamat (kolom 15, JSON). */
+    var contacts = [];
+    try {
+      var picRaw = safeStr_(r[14], CARGO_TZ);
+      if (picRaw) {
+        var picParsed = JSON.parse(picRaw);
+        if (picParsed instanceof Array) {
+          for (var ci = 0; ci < picParsed.length && contacts.length < 10; ci++) {
+            var cp = picParsed[ci] || {};
+            var cn = String(cp.name || '').trim().slice(0, 80);
+            var cph = String(cp.phone || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+            if (!cn && !cph) continue;
+            contacts.push({ name: cn, phone: cph, main: cp.main === true });
+          }
+        }
+      }
+    } catch (ePic) { contacts = []; }
+    if (contacts.length) {
+      var adaMainPic = false;
+      for (var cm = 0; cm < contacts.length; cm++) {
+        if (contacts[cm].main) { if (adaMainPic) contacts[cm].main = false; else adaMainPic = true; }
+      }
+      if (!adaMainPic) contacts[0].main = true;
+    }
     out.push({
       id: i + 2,
       marking: marking,
       address: address,
       lat: lat,
       lng: lng,
+      punyaTitik: punyaTitik,
       presisi: safeStr_(r[4], CARGO_TZ),
       sumber: safeStr_(r[5], CARGO_TZ),
       placeId: safeStr_(r[6], CARGO_TZ),
@@ -10413,7 +10469,8 @@ function peta_readAddressBook_(sheet) {
       createdAt: peta_stampOf_(r[9]),
       kecamatan: safeStr_(r[11], CARGO_TZ),
       kota: safeStr_(r[12], CARGO_TZ),
-      provinsi: safeStr_(r[13], CARGO_TZ)
+      provinsi: safeStr_(r[13], CARGO_TZ),
+      contacts: contacts
     });
   }
   return out;
@@ -11151,6 +11208,7 @@ function peta_parseJamOperasional_(raw) {
 function peta_getTujuan(token) {
   return peta_run_(function () {
     var sessionPeta = requireAuth_(token, 'peta_getTujuan');
+    try { peta_pastikanTriggerHarian_(); } catch (eTrg) {}
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheets = peta_ensureSheets_(ss);
     var book = peta_readAddressBook_(sheets.address);
@@ -11895,7 +11953,31 @@ function peta_saveAddress(payload, token) {
       throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
     }
     if (address.length < 5) throw new Error('Alamat terlalu pendek.');
-    if (!isFinite(lat) || !isFinite(lng) || !peta_inServiceArea_(lat, lng)) {
+    if (session.role === 'client') {
+      /* F79-20261225-504: client HANYA menulis alamat. Koordinat dari klien
+         diabaikan; server mencari titik otomatis SEKALI di sini. Bila tidak
+         ketemu, alamat tetap disimpan tanpa titik + client diberi tahu. */
+      var auto = null;
+      try { auto = peta_geocodeCore_({ address: address }); } catch (eAuto) { auto = null; }
+      if (auto && isFinite(Number(auto.lat)) && isFinite(Number(auto.lng)) && peta_inServiceArea_(Number(auto.lat), Number(auto.lng))) {
+        lat = Number(auto.lat);
+        lng = Number(auto.lng);
+        presisi = String(auto.presisi || 'OTOMATIS').slice(0, 60);
+        sumber = auto.sumber === 'google' ? 'google' : (auto.sumber === 'osm' ? 'osm' : 'manual');
+        placeId = String(auto.placeId || '').slice(0, 300);
+        if (!kecamatan && !kota && !provinsi) {
+          kecamatan = String(auto.kecamatan || '');
+          kota = String(auto.kota || '');
+          provinsi = String(auto.provinsi || '');
+        }
+      } else {
+        lat = '';
+        lng = '';
+        presisi = '';
+        sumber = 'manual';
+        placeId = '';
+      }
+    } else if (!isFinite(lat) || !isFinite(lng) || !peta_inServiceArea_(lat, lng)) {
       throw new Error('Koordinat di luar area layanan (hanya Banten, DKI Jakarta, Jawa Barat).');
     }
 
@@ -11941,7 +12023,7 @@ function peta_saveAddress(payload, token) {
         sheet.getRange(target, 12, 1, 3).setValues([[kecamatan, kota, provinsi]]);
         savedRow = target;
       } else {
-        sheet.appendRow([marking, address, lat, lng, presisi, sumber, placeId, stamp, 'Yes', stamp, updatedBy, kecamatan, kota, provinsi]);
+        sheet.appendRow([marking, address, lat, lng, presisi, sumber, placeId, stamp, 'Yes', stamp, updatedBy, kecamatan, kota, provinsi, '']);
         savedRow = sheet.getLastRow();
       }
       peta_applyDefault_(sheet, markingKey, savedRow);
@@ -11971,10 +12053,12 @@ function peta_saveAddress(payload, token) {
         }
       }
 
+      var adaTitikSimpan = lat !== '' && lng !== '' && isFinite(Number(lat)) && isFinite(Number(lng));
       return peta_ok_({
         addressId: savedRow,
         marking: marking,
         address: address,
+        titik: adaTitikSimpan,
         lat: lat,
         lng: lng,
         presisi: presisi,
@@ -12193,8 +12277,23 @@ function peta_clientAlamat(payload, token) {
         addressId: addr.id, address: addr.address || '', lat: addr.lat, lng: addr.lng,
         presisi: addr.presisi || '', sumber: addr.sumber || '',
         kecamatan: addr.kecamatan || '', kota: addr.kota || '', provinsi: addr.provinsi || '',
-        lastUsed: String(addr.lastUsed || '')
+        lastUsed: String(addr.lastUsed || ''),
+        punyaTitik: (addr.lat !== '' && addr.lng !== '' && isFinite(Number(addr.lat)) && isFinite(Number(addr.lng))),
+        contacts: (addr.contacts instanceof Array) ? addr.contacts : []
       } : null;
+      /* F79-20261225-504: daftar SEMUA alamat marking supaya client bisa pilih
+         (alamat >1) beserta PIC masing-masing alamat. */
+      it.addresses = (listAddr || []).map(function (a) {
+        return {
+          addressId: a.id, address: a.address || '', lat: a.lat, lng: a.lng,
+          presisi: a.presisi || '', sumber: a.sumber || '',
+          kecamatan: a.kecamatan || '', kota: a.kota || '', provinsi: a.provinsi || '',
+          lastUsed: String(a.lastUsed || ''),
+          punyaTitik: (a.lat !== '' && a.lng !== '' && isFinite(Number(a.lat)) && isFinite(Number(a.lng))),
+          isDefault: (addr && a.id === addr.id),
+          contacts: (a.contacts instanceof Array) ? a.contacts : []
+        };
+      });
       it.alamatTerakhir = it.address ? String(it.address.lastUsed || '') : '';
       it.addressCount = listAddr.length;
       /* F79-20261225-499: tandai apakah marking ini ikut di keranjang Peta Pengiriman
@@ -12244,7 +12343,10 @@ function peta_clientAlamat(payload, token) {
       var bookAddr = it.address ? String(it.address.address || '') : '';
       it.addressSumber = it.address ? String(it.address.sumber || '') : '';
       it.adaAlamatBaru = Boolean(it.dbAddress && peta_normalAlamat_(it.dbAddress) !== peta_normalAlamat_(bookAddr));
-      it.contacts = contacts[peta_contactsKey_(it.marking)] || [];
+      /* F79-20261225-504: PIC ikut alamat yang dipakai; store lama (per marking)
+         tetap jadi cadangan untuk data sebelum migrasi. */
+      var kontakAlamat = (addr && addr.contacts instanceof Array) ? addr.contacts : [];
+      it.contacts = kontakAlamat.length ? kontakAlamat : (contacts[peta_contactsKey_(it.marking)] || []);
       if (!it.contacts.length && dbMap[it.markKey]) {
         var dbc = dbMap[it.markKey];
         if (dbc.pic || dbc.phone) it.contacts = [{ name: dbc.pic || '', phone: dbc.phone || '', main: true }];
@@ -12283,7 +12385,10 @@ function peta_clientSaveKirim(payload, token) {
     try {
       var map = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1');
       if (!map || typeof map !== 'object') map = {};
-      if (metode) map[key] = { metode: metode, tanggal: tanggal };
+      /* F79-20261225-505: jadwal dari client langsung tercatat (tanpa approval)
+         + cap waktu permintaan & siapa yang tau — dipakai sebagai pengingat di
+         Peta Pengiriman dan kartu Muat. */
+      if (metode) map[key] = { metode: metode, tanggal: tanggal, diminta: peta_stamp_(), oleh: String(session.role || '') };
       else delete map[key];
       peta_storeWrite_('KIRIM', map, 'PETA_KIRIM_V1');
       /* F79-20261225-492: riwayat perubahan cara kirim. */
@@ -12617,8 +12722,40 @@ function peta_saveContacts(payload, token) {
     var lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
-      var map = peta_readContacts_();
-      var oldList = map[key] || [];
+      /* F79-20261225-504: PIC disimpan PER ALAMAT di kolom 15 Address Book.
+         alamat ditentukan oleh payload.addressId; bila kosong = alamat default
+         marking. Bila marking belum punya baris alamat, pakai store lama. */
+      var ss = SpreadsheetApp.getActiveSpreadsheet();
+      var sheets = peta_ensureSheets_(ss);
+      var sh = sheets.address;
+      var addressId = Number(payload && payload.addressId) || 0;
+      var last = sh.getLastRow();
+      var rows = last >= 2 ? sh.getRange(2, 1, last - 1, PETA_ADDRESS_COLS_).getValues() : [];
+      var markUp = marking.toUpperCase();
+      var target = 0;
+      if (addressId >= 2 && (addressId - 2) < rows.length) {
+        if (String(rows[addressId - 2][0] || '').trim().toUpperCase() === markUp) target = addressId;
+      }
+      if (!target) {
+        var fallbackRow = 0;
+        for (var ri = 0; ri < rows.length; ri++) {
+          if (String(rows[ri][0] || '').trim().toUpperCase() !== markUp) continue;
+          fallbackRow = ri + 2;
+          if (String(rows[ri][8] || '').trim().toLowerCase() === 'yes') { target = ri + 2; break; }
+        }
+        if (!target) target = fallbackRow;
+      }
+      var map = {};
+      if (!target) map = peta_readContacts_();
+      var oldList = [];
+      if (target) {
+        try {
+          var picLama = rows[target - 2][14];
+          if (picLama) { var pjLama = JSON.parse(String(picLama)); if (pjLama instanceof Array) oldList = pjLama; }
+        } catch (eOldPic) { oldList = []; }
+      } else {
+        oldList = map[key] || [];
+      }
       if (clean.length && !adaMainInput) {
         var oldMain = null;
         for (var om = 0; om < oldList.length; om++) { if (oldList[om] && oldList[om].main) { oldMain = oldList[om]; break; } }
@@ -12637,10 +12774,14 @@ function peta_saveContacts(payload, token) {
       }
       if (clean.length && !adaMain) clean[0].main = true;
       var bersih = clean.map(function (c) { return { name: c.name, phone: c.phone, main: !!c.main }; });
-      if (bersih.length) map[key] = bersih;
-      else delete map[key];
-      peta_writeContacts_(map);
-      return peta_ok_({ marking: marking, contacts: bersih });
+      if (target) {
+        sh.getRange(target, 15).setValue(bersih.length ? JSON.stringify(bersih) : '');
+      } else {
+        if (bersih.length) map[key] = bersih;
+        else delete map[key];
+        peta_writeContacts_(map);
+      }
+      return peta_ok_({ marking: marking, contacts: bersih, addressId: target || 0 });
     } finally {
       try { lock.releaseLock(); } catch (e) {}
     }
@@ -13213,3 +13354,151 @@ function peta_savePlan(payload, token) {
   });
 }
 
+
+/* ===== F79-20261225-506: hitung ulang rencana kirim otomatis jam 15:00 untuk besok ===== */
+function peta_datePlusWIB_(n) {
+  var d = new Date(Date.now() + (Number(n) || 0) * 86400000);
+  return Utilities.formatDate(d, CARGO_TZ, 'yyyy-MM-dd');
+}
+
+/* Pasang trigger harian jam 15:00 (WIB) sekali saja. Dipanggil dari peta_getTujuan. */
+function peta_pastikanTriggerHarian_() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (props.getProperty('PETA_TRIGGER_HARIAN_V1') === '1') return;
+    var ada = false;
+    try {
+      ada = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'peta_recalcHarian'; });
+    } catch (eG) { ada = false; }
+    if (!ada) {
+      ScriptApp.newTrigger('peta_recalcHarian')
+        .timeBased().atHour(15).nearMinute(0).everyDays(1).inTimezone(CARGO_TZ).create();
+    }
+    props.setProperty('PETA_TRIGGER_HARIAN_V1', '1');
+  } catch (e) {}
+}
+
+function peta_recalcHarian() {
+  var lock = LockService.getScriptLock();
+  try { lock.waitLock(15000); } catch (eLk) {}
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var besok = peta_datePlusWIB_(1);
+    var master = getMasterSummary_(ss, {}) || [];
+    var stokKlop = peta_stokKlopSet_(ss) || { klop: {}, stok: {} };
+    var notes = peta_readNotes_();
+    var kirim = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1') || {};
+    var sheets = peta_ensureSheets_(ss);
+    var book = peta_readAddressBook_(sheets.address) || [];
+    var addrPerMark = {};
+    book.forEach(function (a) {
+      var k = peta_normMarkKey_(a.marking);
+      if (!k) return;
+      var cur = addrPerMark[k];
+      if (!cur || (a.isDefault && !cur.isDefault)) addrPerMark[k] = a;
+    });
+    var armadaAktif = [];
+    try { armadaAktif = getArmadaMasterList_(ss) || []; } catch (eArm) {}
+
+    var seen = {}, daftar = [];
+    master.forEach(function (m) {
+      var mk = String(m.mark || '').trim();
+      if (!mk) return;
+      var key = peta_normMarkKey_(mk);
+      if (!key) return;
+      if (!seen[key]) { seen[key] = { marking: mk, sinList: [] }; daftar.push(seen[key]); }
+      var sin = String(m.sinCode || m.sinNum || '').trim();
+      if (sin && seen[key].sinList.indexOf(sin) === -1) seen[key].sinList.push(sin);
+    });
+
+    var jadwalBesok = [], siapTanpaJadwal = [];
+    var kondisi = { klop: 0, adaStok: 0, tanpaAlamat: 0, tanpaTitik: 0, armadaKhusus: 0, jadwalBesok: 0 };
+    daftar.forEach(function (it) {
+      var k = peta_normMarkKey_(it.marking);
+      var klop = Boolean(stokKlop.klop && stokKlop.klop[k]);
+      var stok = Boolean(stokKlop.stok && stokKlop.stok[k]);
+      if (!klop && !stok) return;
+      var kk = peta_contactsKey_(it.marking);
+      var kr = kirim[kk] || {};
+      var nt = notes[kk] || {};
+      var armadaKhusus = String((nt && nt.vehicle) || '').trim();
+      var addr = addrPerMark[k] || null;
+      var rec = {
+        marking: it.marking,
+        sinList: (it.sinList || []).slice(0, 4),
+        tanggal: String(kr.tanggal || ''),
+        metode: String(kr.metode || ''),
+        klop: klop,
+        adaStok: stok,
+        armadaKhusus: armadaKhusus,
+        wilayah: addr ? [addr.kecamatan, addr.kota].filter(Boolean).join(', ') : '',
+        alamat: addr ? String(addr.address || '') : '',
+        adaTitik: Boolean(addr && addr.punyaTitik)
+      };
+      if (klop) kondisi.klop++;
+      if (stok) kondisi.adaStok++;
+      if (!rec.alamat && rec.metode !== 'pickup') kondisi.tanpaAlamat++;
+      if (!rec.adaTitik && rec.metode !== 'pickup') kondisi.tanpaTitik++;
+      if (armadaKhusus) kondisi.armadaKhusus++;
+      if (rec.tanggal === besok) { jadwalBesok.push(rec); kondisi.jadwalBesok++; }
+      else if (klop && !rec.tanggal) siapTanpaJadwal.push(rec);
+    });
+
+    /* Susun usulan trip: kelompokkan per armada khusus, atau per wilayah. */
+    var grup = {}, urutan = [];
+    jadwalBesok.forEach(function (rec) {
+      var gk = rec.armadaKhusus ? ('K:' + rec.armadaKhusus.toUpperCase()) : ('W:' + (rec.wilayah || 'Tanpa wilayah'));
+      if (!grup[gk]) {
+        grup[gk] = { armada: rec.armadaKhusus || '', wilayah: rec.wilayah || '', items: [] };
+        urutan.push(gk);
+      }
+      grup[gk].items.push(rec);
+    });
+    var trips = urutan.map(function (gk, idx) {
+      var g = grup[gk];
+      return {
+        trip: idx + 1,
+        armada: g.armada,
+        wilayah: g.wilayah,
+        jumlah: g.items.length,
+        marking: g.items.map(function (x) { return x.marking; })
+      };
+    });
+
+    var hasil = {
+      tanggal: besok,
+      dibuat: peta_stamp_(),
+      jadwalBesok: jadwalBesok,
+      siapTanpaJadwal: siapTanpaJadwal.slice(0, 60),
+      trips: trips,
+      kondisi: kondisi,
+      armadaAktif: armadaAktif.slice(0, 20).map(function (a) {
+        return { nama: a.nama, kapasitasCbm: a.kapasitasCbm || 0 };
+      })
+    };
+    var map = {};
+    map[besok] = hasil;
+    peta_storeWrite_('HARIAN', map, 'PETA_HARIAN_V1');
+    return hasil;
+  } finally {
+    try { lock.releaseLock(); } catch (eRel) {}
+  }
+}
+
+/* Jalankan manual (admin) + endpoint baca hasil untuk Peta. */
+function peta_hitungHarian(payload, token) {
+  return peta_run_(function () {
+    requireAuth_(token, 'peta_hitungHarian');
+    peta_pastikanTriggerHarian_();
+    return peta_ok_(peta_recalcHarian());
+  });
+}
+
+function peta_getHarian(payload, token) {
+  return peta_run_(function () {
+    requireAuth_(token, 'peta_getHarian');
+    var besok = peta_datePlusWIB_(1);
+    var map = peta_storeRead_('HARIAN', 'PETA_HARIAN_V1') || {};
+    return peta_ok_({ tanggal: besok, data: map[besok] || null });
+  });
+}

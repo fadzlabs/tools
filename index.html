@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-503';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-504';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -2872,6 +2872,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     border-radius: 12px; padding: 7px; display: flex; flex-direction: column; gap: 6px;
     max-height: min(72vh, 720px); overflow: auto;
   }
+  #peta-root .peta-harian { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; margin-bottom: 6px; background: var(--surface-2); font-size: var(--peta-fs-sm); }
+  #peta-root .peta-harian-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+  #peta-root .peta-harian-head span { color: var(--muted); }
+  #peta-root .peta-harian-trips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+  #peta-root .peta-harian-waktu { color: var(--muted); font-size: var(--peta-fs-xs); margin-top: 3px; }
   #peta-root .peta-legend { display: flex; flex-wrap: wrap; gap: 4px; }
   #peta-root .peta-legend-chip {
     display: inline-flex; align-items: center; gap: 4px; font-size: var(--peta-fs-xs); font-weight: 700;
@@ -4166,6 +4171,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       <div class="peta-map-status" id="peta-map-status"></div>
     </div>
     <aside class="peta-sidebar">
+      <div class="peta-harian" id="peta-harian" hidden></div>
       <div class="peta-legend" id="peta-legend"></div>
       <div class="peta-list" id="peta-list"></div>
     </aside>
@@ -5303,6 +5309,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function contactsFor(dest) {
     if (!dest) return [];
+    /* F79-20261225-504: PIC per alamat — pakai kontak alamat default bila ada. */
+    var da = dest.defaultAddress;
+    if (da && da.contacts && da.contacts.length) return da.contacts;
     var list = contactsIndex()[markKey(dest.marking)] || [];
     if (list.length) return list;
     if (dest.pic || dest.phone) return [{ name: dest.pic || '', phone: dest.phone || '' }];
@@ -6456,6 +6465,28 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return b;
   }
 
+  function muatHarianPeta() {
+    var box = document.getElementById('peta-harian');
+    if (!box) return;
+    api('peta_getHarian').then(function (d) {
+      var h = d && d.data;
+      if (!h) { box.hidden = true; box.innerHTML = ''; return; }
+      var k = h.kondisi || {};
+      var tgl = String(h.tanggal || '').split('-');
+      var tglTxt = tgl.length === 3 ? tgl[2] + '/' + tgl[1] + '/' + tgl[0] : String(h.tanggal || '');
+      var html = '<div class="peta-harian-head"><b>Usulan rencana besok (' + esc(tglTxt) + ')</b>'
+        + '<span>' + ((h.jadwalBesok || []).length) + ' jadwal • ' + ((h.trips || []).length) + ' trip • ' + (k.armadaKhusus || 0) + ' armada khusus</span></div>';
+      if ((h.trips || []).length) {
+        html += '<div class="peta-harian-trips">' + h.trips.slice(0, 6).map(function (t) {
+          return '<span class="peta-tag">Trip ' + esc(String(t.trip)) + (t.armada ? ' • ' + esc(String(t.armada)) : '') + ' • ' + esc(String(t.jumlah)) + ' marking</span>';
+        }).join(' ') + '</div>';
+      }
+      html += '<div class="peta-harian-waktu">Dihitung otomatis ' + esc(String(h.dibuat || '').slice(0, 16)) + ' (harian jam 15:00)</div>';
+      box.innerHTML = html;
+      box.hidden = false;
+    }).catch(function () { box.hidden = true; });
+  }
+
   function renderLegend() {
     if (!el.legend) return;
     normalisasiFilterStatus();
@@ -6680,6 +6711,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         tagPic.textContent = 'PIC ' + contacts.length;
         tagrow.appendChild(tagPic);
       }
+      /* F79-20261225-505: jadwal dari client (pickup / dikirim) tampil sebagai tag pengingat. */
+      if (dest.tanggalKirim) {
+        var tagJadwal = document.createElement('span');
+        var jpT = String(dest.tanggalKirim).split('-');
+        var tglJadwalTxt = jpT.length === 3 ? jpT[2] + '/' + jpT[1] + '/' + jpT[0] : String(dest.tanggalKirim);
+        tagJadwal.className = 'peta-tag peta-tag-warn';
+        tagJadwal.textContent = (dest.metode === 'pickup' ? 'Ambil ' : 'Kirim ') + tglJadwalTxt;
+        tagJadwal.title = 'Jadwal dari client' + (dest.metode === 'pickup' ? ' (ambil sendiri)' : ' (dikirim)');
+        tagrow.appendChild(tagJadwal);
+      }
       var sub = document.createElement('div');
       sub.className = 'peta-item-sub';
       sub.appendChild(addrCompact);
@@ -6722,6 +6763,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         sinPartai.textContent = [dest.sinLabel ? 'SIN: ' + dest.sinLabel : '', dest.partaiLabel ? 'Partai: ' + dest.partaiLabel : '']
           .filter(Boolean).join(' \u2022 ');
         detail.appendChild(sinPartai);
+      }
+
+      if (dest.tanggalKirim) {
+        var jadwalLine = document.createElement('div');
+        jadwalLine.className = 'peta-item-meta';
+        var jpD = String(dest.tanggalKirim).split('-');
+        jadwalLine.innerHTML = '<b>Jadwal ' + (dest.metode === 'pickup' ? 'ambil sendiri' : 'kirim') + ':</b> '
+          + esc(jpD.length === 3 ? jpD[2] + '/' + jpD[1] + '/' + jpD[0] : String(dest.tanggalKirim));
+        detail.appendChild(jadwalLine);
       }
 
       var addrDiv = document.createElement('div');
@@ -7183,6 +7233,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     api('peta_getTujuan').then(function (data) {
       applyData(data, false);
       saveCache();
+      muatHarianPeta();
       sinkronStatusPeta();
       if (!S.infoSynced) {
         S.infoSynced = true;
@@ -22931,6 +22982,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
               <span class="ms-i">Stok: <b>${t.balanceQty}</b></span>
               <span data-role="muat-pill" class="pill-baru ${queuedQty === 0 ? 'zero' : ''}" style="${queuedQty > 0 ? `background:${col.hex};` : ''}">Muat: ${queuedQty}</span>
               <span class="ms-i">Sesi #${sesiNo}</span>
+              ${jadwalPillHtml(t.mark)}
             </div>
           </div>
           
@@ -23129,6 +23181,39 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-505: pengingat jadwal kirim/ambil dari client di kartu Muat. */
+  var _jadwalKonfirmasiMuat = {};
+  function jadwalKirimForMark(mark) {
+    try {
+      var map = (typeof APP_DATA !== 'undefined' && APP_DATA && APP_DATA.jadwalKirim) || {};
+      var k = String(mark || '').toUpperCase().replace(/[^A-Z0-9_-]+/g, '');
+      return map[k] || null;
+    } catch (e) { return null; }
+  }
+  function tglPendekJadwal(v) { var p = String(v || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : String(v || ''); }
+  function hariIniKey() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function jadwalPillHtml(mark) {
+    var j = jadwalKirimForMark(mark);
+    if (!j || !j.tanggal) return '';
+    var hariIni = hariIniKey();
+    var label = (j.metode === 'pickup' ? 'Ambil ' : 'Kirim ') + tglPendekJadwal(j.tanggal);
+    if (j.tanggal === hariIni) label += ' (hari ini)';
+    else if (j.tanggal < hariIni) label += ' (lewat)';
+    return '<span class="ms-i" style="background:#fff7e8;border:1px solid #f0c48a;border-radius:999px;padding:1px 6px;color:#8a5a12;font-weight:800;" title="Jadwal dari client">Jadwal ' + label + '</span>';
+  }
+  function konfirmasiJadwalMuat(mark) {
+    var j = jadwalKirimForMark(mark);
+    if (!j || !j.tanggal) return true;
+    if (j.tanggal === hariIniKey()) return true;
+    var k = String(mark || '').toUpperCase();
+    if (_jadwalKonfirmasiMuat[k]) return true;
+    var teks = 'Jadwal ' + mark + ': ' + (j.metode === 'pickup' ? 'Ambil sendiri ' : 'Dikirim ') + tglPendekJadwal(j.tanggal)
+      + '.\nLanjutkan muat sekarang? Perubahan mendadak tetap bisa dilanjutkan.';
+    var ok = window.confirm(teks);
+    if (ok) _jadwalKonfirmasiMuat[k] = true;
+    return ok;
+  }
+
   function adjustOutByMark(sinNum, mark, delta, isCustomInput) {
 
     const trk = getTrackingItem(sinNum, mark);
@@ -23146,6 +23231,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (actualDelta === 0) return;
 
     if (actualDelta > 0) {
+
+      if (!konfirmasiJadwalMuat(trk.mark)) return;
 
       enqueueOutItem({
 
@@ -23190,6 +23277,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     }
 
     const capped = Math.min(trk.balanceQty, Math.max(0, Number(newVal) || 0));
+
+    if (capped > getQueuedOutQty(sinNum, mark) && !konfirmasiJadwalMuat(trk.mark)) {
+
+      refreshSingleOutCard(String(sinNum) + '||' + trk.mark);
+
+      return;
+
+    }
 
     const idx = OUT_QUEUE.findIndex(q => !q.redelOf && q.sinNum === String(sinNum) && q.mark.toUpperCase() === mark.toUpperCase());
 
@@ -31412,7 +31507,25 @@ textarea::-webkit-scrollbar {
 #view-alamat { padding: 10px; }
 .al-head { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 2px 0 8px; }
 .al-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; }
-.al-search input { width: 100%; margin-top: 6px; height: 34px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font-size: 12.5px; background: var(--surface); }
+.al-search input { width: 100%; margin-top: 6px; height: 32px; border: 1px solid var(--line); border-radius: 9px; padding: 0 9px; font-size: 12px; background: var(--surface); }
+/* F79-20261225-504: panduan ringkas + tampilan lebih rapat (HP & laptop) */
+.al-guide { margin-top: 5px; font-size: 11px; color: var(--muted); }
+.al-guide summary { cursor: pointer; font-weight: 800; color: var(--text); padding: 2px 0; }
+.al-guide ol { margin: 4px 0 0; padding-left: 16px; line-height: 1.45; }
+.al-guide li { margin-bottom: 2px; }
+.al-addr-list { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.al-addr-item { border: 1px solid var(--line); border-radius: 9px; padding: 5px 7px; display: flex; align-items: center; gap: 6px; cursor: pointer; background: var(--surface); }
+.al-addr-item.sel { border-color: var(--primary); }
+.al-addr-item.pakai { background: var(--surface-2); }
+.al-addr-item .al-addr-txt { flex: 1; min-width: 0; font-size: 11.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.al-addr-item .al-addr-meta { font-size: 9.5px; color: var(--muted); margin-top: 1px; }
+.al-addr-item .al-addr-act button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-size: 10px; font-weight: 800; padding: 4px 8px; }
+.al-addr-note { font-size: 10px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+@media (min-width: 900px) {
+  #view-alamat { max-width: 980px; margin: 0 auto; }
+  #view-alamat .al-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: start; }
+  #view-alamat .al-item { margin-bottom: 0; }
+}
 .al-stat { margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap; }
 .al-chip { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
 .al-list { margin-top: 8px; }
@@ -31560,7 +31673,16 @@ textarea::-webkit-scrollbar {
       <svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
       <span>Alamat &amp; Pengiriman</span>
     </div>
-    <div class="al-search"><input id="alamatSearch" placeholder="Cari marking / SIN..." autocomplete="off" oninput="window.__alRender()"></div>
+    <div class="al-search"><input id="alamatSearch" placeholder="Cari marking / SIN / alamat..." autocomplete="off" oninput="window.__alRender()"></div>
+    <details class="al-guide">
+      <summary>Cara pakai</summary>
+      <ol>
+        <li>Ketuk kartu untuk memilih <b>Ambil sendiri</b> atau <b>Dikirim</b>, lalu isi tanggal bila perlu (jadwal langsung tercatat, admin juga melihatnya).</li>
+        <li>Ketuk tanda <b>&rsaquo;</b> di kartu untuk melihat alamat lengkap, PIC, dan tombol <b>Navigasi</b>.</li>
+        <li>Alamat bisa lebih dari satu — pilih salah satu sebagai <b>Dipakai</b>. Tiap alamat bisa punya PIC sendiri.</li>
+        <li>Titik lokasi dicari otomatis. Bila muncul <i>tanpa titik</i>, admin dapat melengkapinya. Alamat tidak bisa dihapus — hubungi admin/PIC.</li>
+      </ol>
+    </details>
     <div id="alamatStat" class="al-stat"></div>
     <div id="alamatFilters" class="al-filters"></div>
     <div class="al-hist-bar">
@@ -31591,7 +31713,14 @@ textarea::-webkit-scrollbar {
     /* F79-20261225-491: default hanya marking yang sudah siap dikirim (urgent, siap, klop).
        "Belum klop" sengaja mati — client tinggal menyalakan chipnya bila perlu melihat semua. */
     filter: { urgent: true, siap: true, klop: true, belumklop: false, pickup: true },
-    semua: false };
+    semua: false, editAddrId: 0 };
+
+  function findAddrById(it, id) {
+    var arr = (it && it.addresses) || [];
+    var n = Number(id);
+    for (var i = 0; i < arr.length; i++) { if (Number(arr[i].addressId) === n) return arr[i]; }
+    return null;
+  }
 
   function el(id) { return document.getElementById(id); }
   function esc(v) {
@@ -31833,13 +31962,13 @@ textarea::-webkit-scrollbar {
     var kirimAktif = A.metode === 'kirim';
     var terkunci = !A.metode;
     var html = '';
-    html += '<div class="al-sec"><h4>1. Cara pengiriman</h4><div class="al-metode">'
+    html += '<div class="al-sec"><h4>1. Cara pengiriman &amp; jadwal</h4><div class="al-metode">'
       + '<button type="button" class="al-mbtn' + (pickAktif ? ' aktif' : '') + '" onclick="window.__alMetode(\'pickup\')">Ambil sendiri<small>Client ambil di gudang</small></button>'
       + '<button type="button" class="al-mbtn' + (kirimAktif ? ' aktif' : '') + '" onclick="window.__alMetode(\'kirim\')">Dikirim<small>Kirim ke alamat</small></button>'
       + '</div>'
       + '<label class="al-lbl">' + (A.metode === 'pickup' ? 'Tanggal ambil (opsional)' : (A.metode === 'kirim' ? 'Tanggal kirim (opsional)' : 'Tanggal (opsional)')) + '</label>'
       + '<input type="date" class="al-date" value="' + esc(A.tanggal || '') + '" onchange="window.__alTanggal(this.value)">'
-      + '<div class="al-hint">Kosongkan = ikut jadwal standar operasional.</div>'
+      + '<div class="al-hint">Jadwal langsung tercatat dan terlihat admin (pengingat di Peta Pengiriman &amp; kartu Muat). Kosongkan = ikut jadwal standar.</div>'
       + '<div class="al-tools"><button type="button" class="al-btn primary" onclick="window.__alSimpanKirim()"' + (terkunci ? ' disabled' : '') + '>Simpan cara kirim</button></div>'
       + '</div>';
 
@@ -31847,18 +31976,39 @@ textarea::-webkit-scrollbar {
       html += '<div class="al-sec" style="opacity:.6;"><h4>2. Alamat</h4><div class="al-hint">Pilih cara pengiriman dulu.</div></div>';
       html += '<div class="al-sec" style="opacity:.6;"><h4>3. PIC / Kontak</h4><div class="al-hint">Pilih cara pengiriman dulu.</div></div>';
     } else {
-      var addrTxt = it.address ? (it.address.address || '') : '';
-      html += '<div class="al-sec"><h4>2. Alamat</h4>'
-        + '<textarea class="al-textarea" id="alAddrInput" placeholder="Tulis alamat lengkap (jalan, no, kelurahan, kecamatan, kota)" oninput="window.__alAddrTeks(this.value)">' + esc(A.addrDraft != null ? A.addrDraft : addrTxt) + '</textarea>'
+      /* F79-20261225-504: alamat bisa >1 + pilih alamat + PIC per alamat. */
+      var addrs = (it.addresses || []).slice();
+      var aktifId = it.address ? (Number(it.address.addressId) || 0) : 0;
+      var editId = (A.editAddrId != null) ? (Number(A.editAddrId) || 0) : aktifId;
+      var baru = editId === 0;
+      html += '<div class="al-sec"><h4>2. Alamat <span style="font-weight:600;text-transform:none;">(' + (addrs.length ? addrs.length + ' tersimpan' : 'belum ada') + ')</span></h4>';
+      if (addrs.length) {
+        html += '<div class="al-addr-list">' + addrs.map(function (a) {
+          var dipakai = (Number(a.addressId) || 0) === aktifId;
+          var sel = (Number(a.addressId) || 0) === editId;
+          var wl = [a.kecamatan, a.kota].filter(Boolean).join(', ');
+          return '<div class="al-addr-item' + (sel ? ' sel' : '') + (dipakai ? ' pakai' : '') + '" onclick="window.__alPilihEdit(' + a.addressId + ')">'
+            + '<div style="flex:1;min-width:0;">'
+            + '<div class="al-addr-txt">' + esc(a.address || '') + '</div>'
+            + '<div class="al-addr-meta">' + esc([wl, a.punyaTitik ? 'titik ada' : 'tanpa titik'].filter(Boolean).join(' • ')) + '</div>'
+            + '</div>'
+            + (dipakai ? '<span class="al-tag al-tag-ok">Dipakai</span>'
+              : '<div class="al-addr-act"><button type="button" onclick="event.stopPropagation();window.__alPakaiById(' + a.addressId + ')">Pakai</button></div>')
+            + '</div>';
+        }).join('') + '</div>';
+      }
+      var isiAddr = A.addrDraft != null ? A.addrDraft : (baru ? '' : ((findAddrById(it, editId) || {}).address || ''));
+      html += '<label class="al-lbl">' + (baru ? 'Tambah alamat baru' : 'Ubah alamat terpilih') + '</label>'
+        + '<textarea class="al-textarea" id="alAddrInput" placeholder="Tulis alamat lengkap (jalan, no, kelurahan, kecamatan, kota)" oninput="window.__alAddrTeks(this.value)">' + esc(isiAddr) + '</textarea>'
         + '<div class="al-tools">'
-        + '<button type="button" class="al-btn" onclick="window.__alCari()"' + (A.busy ? ' disabled' : '') + '>' + (A.busy ? 'Mencari...' : 'Cari lokasi') + '</button>'
-        + '<button type="button" class="al-btn primary" onclick="window.__alSimpanAlamat()"' + ((A.geo || (it.address && isFinite(Number(it.address.lat)) && isFinite(Number(it.address.lng)) && it.address.lat !== '' && it.address.lng !== '')) && !A.busy ? '' : ' disabled') + '>Simpan alamat</button>'
+        + '<button type="button" class="al-btn primary" onclick="window.__alSimpanAlamat()"' + (A.busy ? ' disabled' : '') + '>' + (baru ? 'Simpan alamat baru' : 'Simpan alamat') + '</button>'
+        + (baru ? '' : '<button type="button" class="al-btn" onclick="window.__alTambahAlamat()"' + (A.busy ? ' disabled' : '') + '>+ Alamat baru</button>')
         + '</div>'
-        + (A.geo ? '<div class="al-geo">&#10003; ' + esc([A.geo.kecamatan, A.geo.kota, A.geo.provinsi].filter(Boolean).join(', ') || A.geo.label || '') + ' — titik siap disimpan</div>'
-          : (it.address ? '<div class="al-geo">Tersimpan: ' + esc([it.address.kecamatan, it.address.kota].filter(Boolean).join(', ') || it.address.address) + '</div>' : ''))
+        + '<div class="al-addr-note">Titik lokasi dicari otomatis sekali saat disimpan (tidak bisa dicari ulang dari sini). Alamat tidak bisa dihapus — untuk menghapus, hubungi admin/PIC terkait.</div>'
+
         + '</div>';
 
-      html += '<div class="al-sec"><h4>3. PIC / Kontak <span style="font-weight:600;text-transform:none;">(bisa lebih dari 1)</span></h4>';
+      html += '<div class="al-sec"><h4>3. PIC / Kontak alamat ini <span style="font-weight:600;text-transform:none;">(bisa lebih dari 2)</span></h4>';
       A.pic.forEach(function (p, i) {
         html += '<div class="al-row">'
           + '<input class="al-input" placeholder="Nama" value="' + esc(p.name || '') + '" oninput="window.__alPicSet(' + i + ',\'name\',this.value)">'
@@ -31894,6 +32044,7 @@ textarea::-webkit-scrollbar {
     A.tanggal = it.tanggal || '';
     A.geo = null;
     A.addrDraft = null;
+    A.editAddrId = it.address ? (Number(it.address.addressId) || 0) : 0;
     A.msg = '';
     A.msgType = '';
     A.busy = false;
@@ -32046,6 +32197,54 @@ textarea::-webkit-scrollbar {
   };
   window.__alTanggal = function (v) { A.tanggal = String(v || '').trim(); };
   window.__alAddrTeks = function (v) { A.addrDraft = String(v || ''); A.geo = null; };
+  window.__alPilihEdit = function (id) {
+    if (!A.cur) return;
+    var a = findAddrById(A.cur, id);
+    if (!a) return;
+    A.editAddrId = Number(a.addressId) || 0;
+    A.addrDraft = null;
+    A.msg = ''; A.msgType = '';
+    A.pic = (a.contacts || []).map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; });
+    if (!A.pic.length) A.pic = [{ name: '', phone: '', main: true }];
+    if (!A.pic.some(function (p) { return p.main; })) A.pic[0].main = true;
+    renderSheet();
+  };
+  window.__alTambahAlamat = function () {
+    A.editAddrId = 0;
+    A.addrDraft = '';
+    A.msg = ''; A.msgType = '';
+    A.pic = [{ name: '', phone: '', main: true }];
+    renderSheet();
+  };
+  window.__alPakaiById = function (id) {
+    if (!A.cur || A.busy) return;
+    var it = A.cur;
+    var a = findAddrById(it, id);
+    if (!a || !a.address) return;
+    A.busy = true; setMsg('Memakai alamat ini...', ''); renderSheet();
+    callApi('peta_clientPilihAlamat', { marking: it.marking, address: a.address }).then(function (d) {
+      A.busy = false;
+      (it.addresses || []).forEach(function (x) { x.isDefault = (Number(x.addressId) === Number(a.addressId)); });
+      it.address = {
+        addressId: a.addressId, address: a.address, lat: a.lat, lng: a.lng,
+        presisi: a.presisi || '', sumber: a.sumber || '',
+        kecamatan: a.kecamatan || '', kota: a.kota || '', provinsi: a.provinsi || '',
+        lastUsed: (d && d.lastUsed) || a.lastUsed || '',
+        punyaTitik: a.punyaTitik === true, contacts: (a.contacts || [])
+      };
+      it.contacts = (a.contacts || []);
+      A.editAddrId = Number(a.addressId) || 0;
+      A.addrDraft = null;
+      A.pic = (a.contacts || []).map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; });
+      if (!A.pic.length) A.pic = [{ name: '', phone: '', main: true }];
+      setMsg('Alamat ini sekarang dipakai.', 'ok');
+      renderSheet(); render();
+    }).catch(function (e) {
+      A.busy = false;
+      setMsg(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, ''), 'err');
+      renderSheet();
+    });
+  };
 
   window.__alSimpanKirim = function () {
     if (!A.cur || A.busy) return;
@@ -32083,26 +32282,43 @@ textarea::-webkit-scrollbar {
 
   window.__alSimpanAlamat = function () {
     if (!A.cur || A.busy) return;
-    var teks = String(A.addrDraft != null ? A.addrDraft : (A.cur.address ? A.cur.address.address : '')).trim();
+    var baru = !(Number(A.editAddrId) || 0);
+    var isi = A.addrDraft != null ? A.addrDraft : (baru ? '' : ((findAddrById(A.cur, A.editAddrId) || {}).address || ''));
+    var teks = String(isi).trim();
     if (teks.length < 5) { setMsg('Alamat terlalu pendek.', 'err'); renderSheet(); return; }
-    var src = A.geo || A.cur.address;
-    if (!src || !isFinite(Number(src.lat)) || !isFinite(Number(src.lng))) { setMsg('Tekan Cari lokasi dulu.', 'err'); renderSheet(); return; }
-    A.busy = true; setMsg('Menyimpan alamat...', ''); renderSheet();
-    callApi('peta_saveAddress', {
-      marking: A.cur.marking, address: teks,
-      lat: Number(src.lat), lng: Number(src.lng),
-      presisi: src.presisi || 'MANUAL', sumber: src.sumber || 'manual',
-      placeId: src.placeId || '',
-      kecamatan: src.kecamatan || '', kota: src.kota || '', provinsi: src.provinsi || ''
-    }).then(function (d) {
+    A.busy = true; setMsg('Menyimpan alamat (titik dicari otomatis)...', ''); renderSheet();
+    var payload = { marking: A.cur.marking, address: teks };
+    if (!baru) payload.addressId = Number(A.editAddrId);
+    /* F79-20261225-504: client tidak mengirim koordinat & tidak memanggil geocode;
+       server mencari titik sekali secara otomatis. */
+    callApi('peta_saveAddress', payload).then(function (d) {
       A.busy = false;
-      A.cur.address = {
-        addressId: d.addressId, address: d.address || teks, lat: d.lat, lng: d.lng,
-        presisi: d.presisi || '', sumber: d.sumber || '',
-        kecamatan: d.kecamatan || '', kota: d.kota || '', provinsi: d.provinsi || ''
+      var res = d || {};
+      var idBaru = Number(res.addressId) || Number(A.editAddrId) || 0;
+      var daftar = A.cur.addresses || (A.cur.addresses = []);
+      var ada = findAddrById(A.cur, idBaru);
+      var kontak = ada && ada.contacts ? ada.contacts : [];
+      var obj = {
+        addressId: idBaru, address: res.address || teks,
+        lat: res.lat, lng: res.lng, presisi: res.presisi || '', sumber: res.sumber || '',
+        kecamatan: res.kecamatan || '', kota: res.kota || '', provinsi: res.provinsi || '',
+        lastUsed: res.lastUsed || '', punyaTitik: res.titik === true, isDefault: true,
+        contacts: kontak
       };
-      A.geo = null; A.addrDraft = null;
-      setMsg('Alamat tersimpan.', 'ok');
+      daftar.forEach(function (a) { a.isDefault = (Number(a.addressId) === idBaru); });
+      if (ada) { for (var kk in obj) ada[kk] = obj[kk]; }
+      else daftar.push(obj);
+      A.cur.address = obj;
+      A.cur.addressCount = daftar.length;
+      A.cur.adaAlamatBaru = false;
+      A.editAddrId = idBaru;
+      A.addrDraft = null;
+      A.cur.contacts = kontak;
+      if (!kontak.length) A.pic = [{ name: '', phone: '', main: true }];
+      else { A.pic = kontak.map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; }); }
+      setMsg(res.titik === true
+        ? 'Alamat tersimpan. Titik lokasi ditemukan otomatis.'
+        : 'Alamat tersimpan, tetapi titik lokasi tidak terdeteksi. Admin/PIC dapat melengkapinya.', res.titik === true ? 'ok' : 'err');
       renderSheet(); render();
     }).catch(function (e) {
       A.busy = false; setMsg(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, ''), 'err'); renderSheet();
@@ -32139,9 +32355,13 @@ textarea::-webkit-scrollbar {
     });
     if (clean.length && !clean.some(function (c) { return c.main; })) clean[0].main = true;
     A.busy = true; setMsg('Menyimpan PIC...', ''); renderSheet();
-    callApi('peta_saveContacts', { marking: A.cur.marking, contacts: clean }).then(function (d) {
+    var addrIdPIC = A.cur.address ? (Number(A.cur.address.addressId) || 0) : 0;
+    callApi('peta_saveContacts', { marking: A.cur.marking, contacts: clean, addressId: addrIdPIC }).then(function (d) {
       A.busy = false;
       A.cur.contacts = (d && d.contacts) || [];
+      var aEdit = findAddrById(A.cur, addrIdPIC);
+      if (aEdit) aEdit.contacts = A.cur.contacts;
+      if (A.cur.address) A.cur.address.contacts = A.cur.contacts;
       A.pic = A.cur.contacts.map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; });
       if (!A.pic.length) A.pic = [{ name: '', phone: '', main: true }];
       setMsg('PIC tersimpan.', 'ok');
