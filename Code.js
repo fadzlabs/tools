@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-497';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-502';
 
 
 
@@ -12210,6 +12210,15 @@ function peta_clientAlamat(payload, token) {
          memakai marking yang ada di Peta supaya angkanya sama; marking di luar
          keranjang itu hanya muncul saat chip "Semua" dinyalakan. */
       it.diDb = Object.prototype.hasOwnProperty.call(dbMap, it.markKey);
+      /* F79-20261225-502: metode/tanggal/pickup HARUS dibaca SEBELUM statusPeta
+         dihitung. Dulu blok ini ada di bawah, sehingga penanda "Ambil sendiri"
+         tidak pernah terbaca: marking pickup yang belum klop jatuh ke 'luar'
+         (tersembunyi dari filter default) dan urutan kartunya salah. */
+      var kr = kirimMap[peta_contactsKey_(it.marking)] || {};
+      it.metode = String(kr.metode || '');
+      it.tanggal = String(kr.tanggal || '');
+      it.pickup = it.metode === 'pickup';
+      it.kirim = it.metode === 'kirim';
       /* F79-20261225-500: status memakai SATU sumber dengan Peta Pengiriman.
          klop  = qty masuk == manifest dan sisa > 0 (siap kirim)
          belumklop = ADA STOK di gudang tetapi belum klop DAN marking-nya ikut
@@ -12248,12 +12257,6 @@ function peta_clientAlamat(payload, token) {
         var dbc = dbMap[it.markKey];
         if (dbc.pic || dbc.phone) it.contacts = [{ name: dbc.pic || '', phone: dbc.phone || '', main: true }];
       }
-      var kr = kirimMap[peta_contactsKey_(it.marking)] || {};
-      it.metode = String(kr.metode || '');
-      it.tanggal = String(kr.tanggal || '');
-      /* F79-20261225-495: kategori pickup — sama seperti di Peta Pengiriman. */
-      it.pickup = it.metode === 'pickup';
-      it.kirim = it.metode === 'kirim';
     });
     /* F79-20261225-491: urutan mengikuti kepentingan operasional —
        urgent dulu, lalu siap (sudah ditandai), lalu klop, terakhir belum klop. */
