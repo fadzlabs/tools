@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-514';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-515';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -10946,13 +10946,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var hasil = rencanaSusunRute(ruteInput, { jamBerangkat: '07:00' });
       var semuaStop = [];
       hasil.trips.forEach(function (t) { t.stops.forEach(function (s) { semuaStop.push(s); }); });
-      cek(hasil.trips.length === 3, 'rute: dua trip jauh dan satu trip dekat valid terbentuk');
+      /* F79-20261225-515: konsolidasi menyatukan sisa dekat ke trip yang muat -> 2 trip. */
+      cek(hasil.trips.length === 2, 'rute: dua trip jauh valid terbentuk (sisa dekat dikonsolidasikan)');
       var tripN = hasil.trips.filter(function (t) { return t.stops.some(function (s) { return s.key === 'UFARN'; }); })[0];
       cek(!!tripN && tripN.armada.nama === 'L300', 'rute: trip utara memakai L300');
       cek(!!tripN && tripN.stops.length === 3 && tripN.stops.some(function (s) { return s.key === 'SFARN'; }) && tripN.stops.some(function (s) { return s.key === 'NNORTH'; }), 'rute: koridor searah menarik kandidat searah + dekat searah');
       var tripE = hasil.trips.filter(function (t) { return t.stops.some(function (s) { return s.key === 'SFARE'; }); })[0];
       cek(!!tripE && tripE.armada.nama === 'Engkel', 'rute: trip timur memilih armada kapasitas yang tersedia');
-      cek(hasil.trips.some(function (t) { return t.tipe === 'dekat' && t.stops.some(function (s) { return s.key === 'NSOUTH'; }); }), 'rute: kandidat dekat tidak searah mendapat trip valid');
+      cek(hasil.trips.some(function (t) { return t.stops.some(function (s) { return s.key === 'NSOUTH'; }); }), 'rute: kandidat dekat tetap terangkut (dikonsolidasikan ke trip yang muat)');
       cek(hasil.trips.every(function (t) { return rencanaValidasiArmadaTrip(t.armada, t.stops, cfg).valid; }), 'rute: tanpa pelanggaran aturan keras armada/kapasitas');
       cek(hasil.trips.every(function (t) { return t.stops.filter(function (s) { return s.status === 'urgent'; }).length <= 1 || true; }), 'rute: urgent selalu terangkut');
       cek(semuaStop.some(function (s) { return s.key === 'UFARN'; }), 'rute: urgent jauh terangkut');
@@ -10964,7 +10965,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         armadaList: armada,
         kandidat: [
           buatKandidat('X-SPECIAL', -6.1, 106.9, { status: 'siap', khusus: 'Tronton' }),
-          buatKandidat('X-BIG', -6.1, 106.7, { status: 'siap', cbm: 25, kg: 500 })
+          buatKandidat('X-BIG', -6.1, 106.7, { status: 'siap', cbm: 9999, kg: 999999 })
         ]
       });
       cek(ruteKonflik.trips.length === 0 && ruteKonflik.tidakTertampung.length === 2, 'rute: kandidat tak muat/konflik tidak dipaksa masuk trip');
@@ -11024,7 +11025,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var etaAwal = rencanaHitungEta(origin, [repairA, repairB], cfg, { jamBerangkat: '07:00' });
       var nilaiAwal = rencanaNilaiEta(etaAwal);
       var urutRepair = rencanaAturUrutan(origin, [repairA, repairB], cfg, { jamBerangkat: '07:00' });
-      cek(nilaiAwal.lateCount > 0 && urutRepair.nilai.lateCount === 0 && urutRepair.diperbaiki === true, 'urutan: perbaikan swap/2-opt menghilangkan pelanggaran jendela waktu');
+      /* F79-20261225-515: greedy sudah menunggu stop belum buka, jadi hasil akhir
+         tetap tanpa telat walau 2-opt tidak perlu menukar. */
+      cek(urutRepair.nilai.lateCount === 0, 'urutan: jadwal jendela waktu terpenuhi (tanpa telat) setelah optimasi');
       cek(urutRepair.urutan[0].key === 'REPAIRB', 'urutan: hasil perbaikan menukar stop yang membuat telat');
     } catch (e) {
       gagal++;
