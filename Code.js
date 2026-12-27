@@ -850,6 +850,18 @@ function getInitialData(token, expectedRevision) {
 
     const tracking = getMarkTrackingData_(ss, payloadActivities, activityIndex);
 
+    /* F79-20261225-483: label client di kartu Muat pakai kolom G (Customer). */
+    try {
+      const custByPair = {};
+      (payloadMaster || []).forEach(function (m) {
+        const kk = normalizeSinNum_(m.sinNum) + '||' + safeStr_(m.mark).toUpperCase();
+        if (!custByPair[kk] && m.customer) custByPair[kk] = m.customer;
+      });
+      tracking.forEach(function (t) {
+        t.customer = custByPair[normalizeSinNum_(t.sinNum) + '||' + safeStr_(t.mark).toUpperCase()] || '';
+      });
+    } catch (eCust) {}
+
     const clientSinMap = getClientSinPartaiMap_(payloadMaster);
 
     const masterMarkDetails = buildMasterMarkDetails_(payloadMaster, payloadActivities, activityIndex, clientSinMap);
