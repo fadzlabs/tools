@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-512';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-513';
 
 
 
@@ -12539,6 +12539,7 @@ function peta_confirmToday(payload, token) {
           chosenAddress = String(sheet.getRange(addressId, 2).getValue() || '').trim();
           sheet.getRange(addressId, 8).setValue(stamp);
           peta_applyDefault_(sheet, markingKey, addressId);
+          peta_alamatVerBump_();
         } else {
           addressId = 0;
         }
@@ -12719,6 +12720,7 @@ function peta_clientPilihAlamat(payload, token) {
       sheet.getRange(target, 8).setValue(stamp);
       sheet.getRange(target, 11).setValue(oleh);
       peta_applyDefault_(sheet, markingKey, target);
+      peta_alamatVerBump_();
       var row = rows[target - 2];
       if (peta_normalAlamat_(lama) !== peta_normalAlamat(teks)) {
         peta_logTulis_({

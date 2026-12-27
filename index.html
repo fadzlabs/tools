@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-512';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-513';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -31833,7 +31833,7 @@ textarea::-webkit-scrollbar {
       <summary>Cara pakai</summary>
       <ol>
         <li>Ketuk kartu untuk memilih <b>Ambil sendiri</b> atau <b>Dikirim</b>, lalu isi tanggal bila perlu (jadwal langsung tercatat, admin juga melihatnya).</li>
-        <li>Ketuk tanda <b>&rsaquo;</b> di kartu untuk melihat alamat lengkap, PIC, dan tombol <b>Navigasi</b>.</li>
+        <li>Ketuk tanda <b>&rsaquo;</b> di kartu untuk melihat alamat lengkap dan daftar PIC.</li>
         <li>Alamat bisa lebih dari satu — pilih salah satu sebagai <b>Dipakai</b>. Tiap alamat bisa punya PIC sendiri.</li>
         <li>Titik lokasi dicari otomatis. Bila muncul <i>tanpa titik</i>, admin dapat melengkapinya. Alamat bisa diedit atau dihapus (tanda × di daftar alamat).</li>
       </ol>
@@ -32025,7 +32025,7 @@ textarea::-webkit-scrollbar {
             ? '<div class="al-item-meta">PIC: ' + esc(pics.slice(0, 3).map(function (p) { return (p.name || '') + (p.phone ? ' (' + p.phone + ')' : ''); }).join(' / ')) + (pics.length > 3 ? ' +' + (pics.length - 3) : '') + '</div>'
             : '<div class="al-item-meta">PIC belum ada</div>')
         + '<div class="al-item-tools">'
-        + (adaTitik ? '<a class="al-btn" href="https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">Navigasi</a>' : '')
+        /* F79-20261225-513: tombol Navigasi dihapus dari client (tidak perlu). */
         + (mainPic && mainPic.phone ? '<a class="al-btn" href="tel:' + esc(mainPic.phone) + '" onclick="event.stopPropagation()">Telepon PIC</a>' : '')
         + '<button type="button" class="al-btn primary" onclick="event.stopPropagation();window.__alOpen(this.dataset.mark)" data-mark="' + esc(it.marking) + '">Ubah alamat &amp; cara kirim</button>'
         + '</div>';
@@ -32590,18 +32590,38 @@ textarea::-webkit-scrollbar {
     });
   };
 
+  /* F79-20261225-513: buka halaman Alamat instan — data terakhir disimpan di
+     perangkat (localStorage) dan langsung ditampilkan, lalu disegarkan di latar. */
+  function snapAlamatKey() { return 'CARGO_ALAMAT_SNAP_V1_' + String((window.__cargoClientLabel || 'client')); }
+  function bacaSnapshotAlamat() {
+    try {
+      var s = JSON.parse(localStorage.getItem(snapAlamatKey()) || 'null');
+      if (s && s.items && s.items.length) return s;
+    } catch (e) {}
+    return null;
+  }
+  function simpanSnapshotAlamat(items) {
+    try { localStorage.setItem(snapAlamatKey(), JSON.stringify({ t: Date.now(), items: items || [] })); } catch (e) {}
+  }
   window.__cargoAlamatLoad = function (force) {
     if (A.loading) return;
-    if (A.loaded && !force) { render(); return; }
+    var pakaiSnapshot = false;
+    if (!A.loaded) {
+      var snap = bacaSnapshotAlamat();
+      if (snap) { A.items = snap.items || []; A.loaded = true; pakaiSnapshot = true; render(); }
+    }
+    if (A.loaded && !force && !pakaiSnapshot) { render(); return; }
     A.loading = true;
     var box = el('alamatList');
     if (box && !A.loaded) box.innerHTML = '<div class="al-empty">Memuat data alamat...</div>';
     callApi('peta_clientAlamat', {}).then(function (d) {
       A.loading = false; A.loaded = true;
       A.items = (d && d.items) || [];
+      simpanSnapshotAlamat(A.items);
       render();
     }).catch(function (e) {
       A.loading = false;
+      if (A.loaded && A.items && A.items.length) { if (window.showToast) window.showToast('Gagal memuat data alamat.'); return; }
       var m = String(e && e.message ? e.message : e);
       if (box) box.innerHTML = '<div class="al-empty">' + esc(m.replace(/^[A-Z_]+:\s*/, '')) + '</div>';
     });
