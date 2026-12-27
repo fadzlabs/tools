@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-513';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-514';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -4333,6 +4333,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       </div>
       <div class="peta-modal-body">
         <div class="peta-note">Bisa lebih dari satu PIC/nomor sebagai alternatif. Kontak pertama menjadi utama.</div>
+        <label class="peta-field" id="peta-contacts-addr-wrap" hidden>PIC untuk alamat
+          <select id="peta-contacts-addr" class="peta-input"></select>
+        </label>
         <div class="peta-confirm-list" id="peta-contacts-list"></div>
         <div><button type="button" class="peta-btn peta-btn-sm" id="peta-contact-add" title="Tambah PIC"><svg class="peta-ico"><use href="#peta-i-plus"/></svg><span class="peta-label">Tambah PIC</span></button></div>
         <div class="peta-msg" id="peta-contacts-msg" hidden></div>
@@ -7538,15 +7541,37 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     el.contactsList.appendChild(row);
   }
 
+  /* F79-20261225-514: PIC per alamat — modal kontak admin pilih alamat dulu. */
+  function kontakUntukAlamat(dest, addrId) {
+    var arr = (dest && dest.addresses) || [];
+    var n = Number(addrId);
+    for (var i = 0; i < arr.length; i++) {
+      if (Number(arr[i].id) === n) return (arr[i].contacts || []).slice();
+    }
+    return contactsFor(dest);
+  }
+  function isiKontakModal(dest, addrId) {
+    if (el.contactsList) el.contactsList.innerHTML = '';
+    var list = kontakUntukAlamat(dest, addrId);
+    list.forEach(function (c) { addContactRow(c.name, c.phone); });
+    if (!el.contactsList || !el.contactsList.children.length) addContactRow('', '');
+  }
   function openContacts(dest) {
     if (!dest) return;
     S.contactsDest = dest;
     if (el.contactsTitle) el.contactsTitle.textContent = 'Kontak / PIC — ' + dest.marking;
-    if (el.contactsList) el.contactsList.innerHTML = '';
     if (el.contactsMsg) { el.contactsMsg.textContent = ''; el.contactsMsg.hidden = true; }
-    var list = contactsFor(dest);
-    list.forEach(function (c) { addContactRow(c.name, c.phone); });
-    if (!el.contactsList || !el.contactsList.children.length) addContactRow('', '');
+    var arr = dest.addresses || [];
+    var defId = dest.defaultAddress ? Number(dest.defaultAddress.id) : (arr[0] ? Number(arr[0].id) : 0);
+    S.contactsAddrId = defId || 0;
+    if (el.contactsAddr) {
+      el.contactsAddr.innerHTML = arr.map(function (a) {
+        return '<option value="' + a.id + '">' + esc(String(a.address || '').slice(0, 70)) + '</option>';
+      }).join('');
+      if (defId) el.contactsAddr.value = String(defId);
+    }
+    if (el.contactsAddrWrap) el.contactsAddrWrap.hidden = !arr.length;
+    isiKontakModal(dest, S.contactsAddrId);
     setModal('contacts');
     setTimeout(function () {
       var inp = el.contactsList && el.contactsList.querySelector('input');
@@ -7574,12 +7599,19 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var payload = collectContacts();
     S.busy = true;
     if (el.contactsSave) el.contactsSave.disabled = true;
-    petaTulis_('peta_saveContacts', { marking: dest.marking, contacts: payload }).then(function (res) {
+    petaTulis_('peta_saveContacts', { marking: dest.marking, contacts: payload, addressId: S.contactsAddrId || 0 }).then(function (res) {
       if (!S.data) S.data = {};
       if (!S.data.contacts) S.data.contacts = {};
       var key = markKey(dest.marking);
-      if (res && res.contacts && res.contacts.length) S.data.contacts[key] = res.contacts;
-      else delete S.data.contacts[key];
+      var daftarA = dest.addresses || [];
+      for (var i = 0; i < daftarA.length; i++) {
+        if (Number(daftarA[i].id) === Number(S.contactsAddrId)) { daftarA[i].contacts = (res && res.contacts) || []; break; }
+      }
+      if (dest.defaultAddress && Number(dest.defaultAddress.id) === Number(S.contactsAddrId)) {
+        dest.defaultAddress.contacts = (res && res.contacts) || [];
+        if (res && res.contacts && res.contacts.length) S.data.contacts[key] = res.contacts;
+        else delete S.data.contacts[key];
+      }
       saveCache();
       closeContacts();
       renderAll();
@@ -8514,6 +8546,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     el.noteClear = $('peta-note-clear');
     el.contactsTitle = $('peta-contacts-title');
     el.contactsList = $('peta-contacts-list');
+    el.contactsAddr = $('peta-contacts-addr');
+    el.contactsAddrWrap = $('peta-contacts-addr-wrap');
     el.contactsMsg = $('peta-contacts-msg');
     el.contactsSave = $('peta-contacts-save');
     el.contactAdd = $('peta-contact-add');
@@ -8987,6 +9021,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (el.contactsSave) el.contactsSave.addEventListener('click', saveContacts);
     var contactsCancel = $('peta-contacts-cancel');
     if (contactsCancel) contactsCancel.addEventListener('click', closeContacts);
+    if (el.contactsAddr) el.contactsAddr.addEventListener('change', function () {
+      S.contactsAddrId = Number(el.contactsAddr.value) || 0;
+      isiKontakModal(S.contactsDest, S.contactsAddrId);
+    });
     if (el.jadwalSave) el.jadwalSave.addEventListener('click', saveJadwalModal);
     if (el.jadwalClear) el.jadwalClear.addEventListener('click', clearJadwalModal);
     var jadwalClose = $('peta-jadwal-close');
@@ -10868,7 +10906,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var eta = rencanaHitungEta(origin, etaStops, cfg, { jamBerangkat: '07:00' });
       cek(eta.stop.length === 2 && eta.stop[0].bongkarMenit === 20 && eta.stop[1].bongkarMenit === 30, 'ETA: bongkar 20 menit, +10 menit bila muatan > 1 CBM');
       cek(eta.stop[1].statusEta === 'tunggu' && eta.stop[1].tungguSampaiMenit === 960, 'ETA: tiba sebelum buka 16:00 -> status tunggu sampai 16:00');
-      cek(eta.eta === undefined && eta.stop[0].eta === eta.stop[0].tiba && eta.kembaliMenit > eta.selesaiMenit, 'ETA: hitung tiba, selesai, kembali ke gudang');
+      /* F79-20261225-371: leg pulang tidak dihitung default -> kembaliMenit = selesai stop terakhir.
+         Dengan opsi denganPulang, kembali harus lebih besar dari selesai. */
+      var etaPulang = rencanaHitungEta(origin, etaStops, cfg, { jamBerangkat: '07:00', denganPulang: true });
+      cek(eta.eta === undefined && eta.stop[0].eta === eta.stop[0].tiba && etaPulang.kembaliMenit > etaPulang.selesaiMenit, 'ETA: hitung tiba, selesai, kembali ke gudang');
       var etaTelat = rencanaHitungEta(origin, [{
         marking: 'L', key: 'L', status: 'siap', cbm: 0.5, kg: 10, qty: 1,
         titik: { lat: -6.15, lng: 106.8 },
@@ -10960,6 +11001,21 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var closeNear = buatKandidat('CLOSE-NEAR', -6.185, 106.8, { jam: { raw: '-16:00', buka: null, tutup: 960, tutupKetat: true, valid: true } });
       var urutPrior = rencanaAturUrutan(origin, [farN, closeNear], cfg, { modeUrutan: 'deadline' });
       cek(urutPrior.urutan[0].key === 'CLOSENEAR', 'urutan: batas tutup ketat (-HH:MM) didahulukan hampir seperti urgent');
+
+      /* F79-20261225-514: URGENT bukan otomatis urutan pertama — rute tetap terdekat,
+         dan stop hanya naik kalau kalau tidak didahulukan jadi lewat jam tutup. */
+      var urgentDekat = buatKandidat('URG-NEAR', -6.185, 106.8, { status: 'urgent' });
+      var biasaJauh = buatKandidat('BIASA-FAR', -6.1, 106.8, { status: 'siap' });
+      var urutUrgent = rencanaAturUrutan(origin, [biasaJauh, urgentDekat], cfg, { jamBerangkat: '07:00' });
+      cek(urutUrgent.urutan[0].key === 'URGNEAR' && urutUrgent.urutan[1].key === 'BIASAFAR', 'urutan: urgent terdekat tetap di depan karena jarak, bukan status');
+      var urgentJauh = buatKandidat('URG-FAR', -6.1, 106.8, { status: 'urgent' });
+      var siapDekat = buatKandidat('SIAP-NEAR', -6.215, 106.8, { status: 'siap' });
+      var urutUrgent2 = rencanaAturUrutan(origin, [urgentJauh, siapDekat], cfg, { jamBerangkat: '07:00' });
+      cek(urutUrgent2.urutan[0].key === 'SIAPNEAR', 'urutan: urgent yang jauh TIDAK dipaksa jadi urutan pertama');
+      var urgentTutup = buatKandidat('URG-CLOSING', -6.1, 106.8, { status: 'urgent', jam: { raw: '-08:00', buka: null, tutup: 480, tutupKetat: true, valid: true } });
+      var dekatBebas = buatKandidat('BEBAS-NEAR', -6.215, 106.8, { status: 'siap' });
+      var urutUrgent3 = rencanaAturUrutan(origin, [dekatBebas, urgentTutup], cfg, { jamBerangkat: '07:00' });
+      cek(urutUrgent3.urutan[0].key === 'URGCLOSING', 'urutan: urgent dengan jam tutup ketat naik bila perlu (deadline-aware)');
 
       var dLatA = 2000 / (1.3 * 111194.93);
       var dLatB = 15000 / (1.3 * 111194.93);
@@ -31828,7 +31884,7 @@ textarea::-webkit-scrollbar {
       <svg class="ico" viewBox="0 0 24 24" style="width:16px;height:16px;"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
       <span>Alamat &amp; Pengiriman</span>
     </div>
-    <div class="al-search"><input id="alamatSearch" placeholder="Cari marking / SIN / alamat..." autocomplete="off" oninput="window.__alRender()"></div>
+    <div class="al-search"><input id="alamatSearch" placeholder="Cari marking / SIN / alamat..." autocomplete="off" oninput="window.__alCariUbah()"></div>
     <details class="al-guide">
       <summary>Cara pakai</summary>
       <ol>
@@ -32241,6 +32297,30 @@ textarea::-webkit-scrollbar {
 
   /* F79-20261225-491: chip filter status — default Urgent/Siap/Klop aktif. */
   /* F79-20261225-496: chip filter + "Semua", persis legenda Peta Pengiriman. */
+  /* F79-20261225-514: filter & teks pencarian Alamat terakhir disimpan per client. */
+  function uiAlamatKey() { return 'CARGO_ALAMAT_UI_V1_' + String(window.__cargoClientLabel || 'client'); }
+  function pulihkanUIAlamat() {
+    try {
+      var u = JSON.parse(localStorage.getItem(uiAlamatKey()) || 'null');
+      if (!u) return;
+      if (u.filter && typeof u.filter === 'object') {
+        ['urgent', 'siap', 'klop', 'belumklop', 'pickup'].forEach(function (k) {
+          if (typeof u.filter[k] === 'boolean') A.filter[k] = u.filter[k];
+        });
+      }
+      if (typeof u.semua === 'boolean') A.semua = u.semua;
+      var s = el('alamatSearch');
+      if (s && typeof u.q === 'string' && u.q) s.value = u.q;
+    } catch (e) {}
+  }
+  function simpanUIAlamat() {
+    try {
+      var s = el('alamatSearch');
+      localStorage.setItem(uiAlamatKey(), JSON.stringify({ filter: A.filter, semua: A.semua, q: s ? String(s.value || '') : '' }));
+    } catch (e) {}
+  }
+  window.__alCariUbah = function () { simpanUIAlamat(); render(); };
+
   window.__alFilter = function (nama) {
     if (nama === 'semua') {
       if (A.semua) {
@@ -32250,12 +32330,14 @@ textarea::-webkit-scrollbar {
         A.semua = true;
         A.filter = { urgent: true, siap: true, klop: true, belumklop: true, pickup: true };
       }
+      simpanUIAlamat();
       render();
       return;
     }
     if (A.filter[nama] == null) return;
     A.semua = false;
     A.filter[nama] = !A.filter[nama];
+    simpanUIAlamat();
     render();
   };
 
@@ -32605,6 +32687,7 @@ textarea::-webkit-scrollbar {
   }
   window.__cargoAlamatLoad = function (force) {
     if (A.loading) return;
+    pulihkanUIAlamat();
     var pakaiSnapshot = false;
     if (!A.loaded) {
       var snap = bacaSnapshotAlamat();
