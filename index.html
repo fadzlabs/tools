@@ -21953,7 +21953,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           <div class="tally-top-main">
 
             <div class="mark-name mark-name-lg">
-              <span class="mk-mark">${escapeHtml(item.mark)}</span> <span class="mk-cli">(${escapeHtml(item.customer || item.client || '-')})</span>
+              <span class="mk-mark">${escapeHtml(item.mark)}</span> <span class="mk-cli">(${escapeHtml(item.client || '-')})</span>
               <span class="badge" style="background:${col.bg}; color:${col.hex}; border:1px solid ${col.hex}; margin-right:4px; vertical-align:middle;">${escapeHtml(itemSinCode)}</span>
               <span class="tn-focus-pill" data-role="item-tn-pill" data-sin-num="${escapeHtml(itemSinNum)}">TN: ${escapeHtml(itemTn)}</span>
               ${clientPartai ? `<span class="mk-partai">P: <b>${escapeHtml(clientPartai)}</b></span>` : ''}
@@ -22880,7 +22880,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           <div class="tally-top-main">
 
             <div class="mark-name mark-name-lg">
-              <span class="mk-mark">${escapeHtml(t.mark)}</span> <span class="mk-cli">(${escapeHtml(t.customer || t.client || '-')})</span>
+              <span class="mk-mark">${escapeHtml(t.mark)}</span> <span class="mk-cli">(${escapeHtml(t.client || '-')})</span>
               <span class="badge" style="background:${col.bg}; color:${col.hex}; border:1px solid ${col.hex}; margin-right:4px; vertical-align:middle;">${escapeHtml(sinCode)}</span>
               <span class="tn-focus-pill" data-role="item-tn-pill" data-sin-num="${escapeHtml(t.sinNum)}">TN: ${escapeHtml(itemTn)}</span>
               ${meta.partai ? `<span class="mk-partai">P: <b>${escapeHtml(meta.partai)}</b></span>` : ''}
