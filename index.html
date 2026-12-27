@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-488';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-497';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -4453,10 +4453,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   /* F79-20261225-315: warna status dibuat kalem (tidak menyilaukan) — tetap
      bisa dibedakan: merah bata lembut = urgent, hijau lembut = siap,
      biru lembut = klop, abu = belum klop. */
-  var STATUS_COLORS = { ready: '#5f9e80', urgent: '#cf7a6b', klop: '#6b8fd6', belumklop: '#9ca6b8' };
-  var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', klop: 'Klop', belumklop: 'Belum klop' };
-  /* F79-20261225-316: urutan chip — Urgent, Siap, Klop, Belum klop. */
-  var STATUS_ORDER = ['urgent', 'ready', 'klop', 'belumklop'];
+  var STATUS_COLORS = { ready: '#5f9e80', urgent: '#cf7a6b', klop: '#6b8fd6', belumklop: '#9ca6b8', pickup: '#a78bfa' };
+  var STATUS_TEXT = { ready: '\u2713 Siap', urgent: '\u26a0 Urgent', klop: 'Klop', belumklop: 'Belum klop', pickup: 'Ambil sendiri' };
+  /* F79-20261225-316: urutan chip — Urgent, Siap, Klop, Belum klop.
+     F79-20261225-493: + Pickup (client ambil sendiri di gudang). */
+  var STATUS_ORDER = ['urgent', 'ready', 'klop', 'belumklop', 'pickup'];
   var ORIGIN_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8"/><path d="M7 16.5h10"/></svg>';
   var RENCANA_CONFIG = {
     cbmPerKoliTanpaDimensi: 0.05,
@@ -5188,6 +5189,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
        selalu tersaring diam-diam), dan belum klop default mati. */
     if (typeof S.filter.status.klop !== 'boolean') S.filter.status.klop = true;
     if (typeof S.filter.status.belumklop !== 'boolean') S.filter.status.belumklop = false;
+    /* F79-20261225-493: chip "Ambil sendiri" default MENYALA — marking pickup tetap
+       tampil di Peta (dengan label), dan chip ini bisa dimatikan bila ingin
+       menyembunyikannya dari daftar/rute. */
+    if (typeof S.filter.status.pickup !== 'boolean') S.filter.status.pickup = true;
     if (typeof S.filter.semua !== 'boolean') S.filter.semua = false;
     delete S.filter.status.none;
   }
@@ -5930,6 +5935,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   // (divalidasi juga di server lewat peta_setDispatch).
   function destStatus(dest) {
     var d = (dest && dest.dispatch && dest.dispatch.status) || '';
+    /* F79-20261225-493/498: marking "Ambil sendiri" tidak butuh alamat kirim, jadi
+       tampil sebagai tier sendiri dan bisa difilter terpisah di legenda Peta.
+       Sumbernya dua: penanda cara kirim dari client, atau status hasil ketukan
+       siklus di Peta (dispatch = 'pickup'). */
+    if (d === 'pickup') return 'pickup';
+    if (dest && (dest.pickup === true || String(dest.metode || '').toLowerCase() === 'pickup')) return 'pickup';
     var klop = readyMarkSet();
     if (klop && !klop[markKey(dest && dest.marking)]) return 'belumklop';
     if (d === 'urgent') return 'urgent';
@@ -5939,9 +5950,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return 'klop';
   }
 
+  /* F79-20261225-498: siklus status di Peta Pengiriman —
+     kosong → klop → siap → urgent → ambil sendiri → (kosong lagi).
+     "Ambil sendiri" = client mengambil di gudang, kartunya tidak butuh alamat kirim. */
   function nextStatus(status) {
+    if (status === 'klop') return 'ready';
     if (status === 'ready') return 'urgent';
-    if (status === 'urgent') return 'none';
+    if (status === 'urgent') return 'pickup';
+    if (status === 'pickup') return 'none';
     if (status === 'belumklop') return 'belumklop';
     return 'ready';
   }
@@ -6541,7 +6557,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         var dk = Object.keys(detailKeys);
         fullDone = dk.length > 0 && dk.every(function (k) { return doneSet[k]; });
       }
-      var anyStatus = S.filter.status.ready || S.filter.status.urgent || S.filter.status.klop || S.filter.status.belumklop;
+      var anyStatus = S.filter.status.ready || S.filter.status.urgent || S.filter.status.klop || S.filter.status.belumklop || S.filter.status.pickup;
       if (fullDone) empty.textContent = 'Semua kiriman sudah selesai — titik disembunyikan. Kiriman baru akan muncul otomatis.';
       else if (!anyStatus) empty.textContent = 'Semua status disembunyikan. Klik legenda untuk mengaktifkan minimal satu status.';
       else if (readyList && readyList.length) empty.textContent = 'Tidak ada MARKING yang cocok dengan filter.';
@@ -6570,6 +6586,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       dot.style.backgroundColor = statusColor(st);
       if (st === 'urgent') { dot.textContent = '!'; dot.title = 'Urgent — prioritas, ambil duluan'; }
       else if (st === 'ready') { dot.textContent = '\u2713'; dot.title = 'Siap Kirim — sudah terkonfirmasi bisa dikirim'; }
+      else if (st === 'pickup') { dot.textContent = '\u21a4'; dot.title = 'Ambil sendiri — client mengambil di gudang, tidak butuh alamat kirim'; }
       else if (st === 'klop') { dot.title = 'Klop — alamat sudah ada, belum ditandai siap'; }
       else { dot.title = 'Belum klop — alamat belum ada di Customer Database'; }
       var name = document.createElement('b');
@@ -6629,6 +6646,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       /* Baris tag ringkas: rute, titik, catatan, PIC */
       var tagrow = document.createElement('div');
       tagrow.className = 'peta-item-tagrow';
+      if (st === 'pickup') tagrow.innerHTML = '<span class="peta-tag-pickup" title="Client mengambil sendiri di gudang">Ambil sendiri</span>';
       if (rute) tagrow.innerHTML = ruteTagHtml(rute);
       if (!addr) {
         var tagNo = document.createElement('span');
@@ -6946,7 +6964,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var st = statusTarget_(dest); /* F79-20261225-474 */
     if (st === 'belumklop') { toast('Belum klop, tidak bisa ditandai Siap/Urgent.'); return; }
     var next = nextStatus(st);
-    if (next === 'urgent' || next === 'none') {
+    /* F79-20261225-498: "Ambil sendiri" tidak butuh titik/alamat — langsung disimpan. */
+    if (next === 'urgent' || next === 'none' || next === 'pickup') {
       setDispatch(dest, next);
       return;
     }
@@ -31394,6 +31413,53 @@ textarea::-webkit-scrollbar {
 .al-card:active { border-color: var(--accent); }
 .al-r1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .al-mark { font-weight: 800; font-size: 12.5px; }
+/* F79-20261225-491: chip filter status (default: Urgent + Siap + Klop aktif) */
+.al-filters { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+.al-fchip { font-size: 10px; font-weight: 800; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.al-fchip.on { color: #fff; border-color: transparent; }
+.al-fchip.on.f-urgent { background: #cf7a6b; }
+.al-fchip.on.f-siap { background: #5f9e80; }
+.al-fchip.on.f-klop { background: #6b8fd6; }
+.al-fchip.on.f-belumklop { background: #9ca6b8; }
+.al-fchip.on.f-pickup { background: #a78bfa; }
+.al-fdot { display: inline-block; width: 7px; height: 7px; border-radius: 999px; margin-right: 3px; background: var(--muted); }
+.al-fchip.f-urgent .al-fdot { background: #cf7a6b; }
+.al-fchip.f-siap .al-fdot { background: #5f9e80; }
+.al-fchip.f-klop .al-fdot { background: #6b8fd6; }
+.al-fchip.f-belumklop .al-fdot { background: #9ca6b8; }
+.al-fchip.f-pickup .al-fdot { background: #a78bfa; }
+.al-fchip.on .al-fdot { background: #fff; }
+.al-st.st-pickup { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
+.al-pill.pickup { background: #ede9fe; color: #5b21b6; border-color: #ddd6fe; }
+/* F79-20261225-496: bulatan status kartu Alamat — sama dengan bulatan di Peta */
+.al-dot { flex: 0 0 auto; width: 18px; height: 18px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; color: #fff; background: #9ca6b8; }
+.al-dot-urgent { background: #cf7a6b; }
+.al-dot-siap { background: #5f9e80; }
+.al-dot-klop { background: #6b8fd6; }
+.al-dot-belumklop { background: #9ca6b8; }
+.al-dot-pickup { background: #a78bfa; }
+.al-dot-luar { background: #cbd5e1; color: #475569; }
+.al-st.st-luar { background: var(--surface-2); color: var(--muted); border-color: var(--line); }
+.al-card-luar { border-left: 3px solid #cbd5e1; }
+.al-card-urgent { border-left: 3px solid #cf7a6b; }
+.al-card-siap { border-left: 3px solid #5f9e80; }
+.al-card-klop { border-left: 3px solid #6b8fd6; }
+.al-card-pickup { border-left: 3px solid #a78bfa; }
+.al-card-belumklop { border-left: 3px solid #cbd5e1; }
+.al-fchip.on.f-semua { background: var(--primary); }
+/* badge status kartu — warna sama dengan Peta Pengiriman */
+.al-st { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.al-st.st-urgent { background: #fdecea; color: #b4341f; border-color: #f7c7bd; }
+.al-st.st-siap { background: #e7f6ee; color: #1d6b46; border-color: #bfe8d1; }
+.al-st.st-klop { background: #e8effb; color: #2c4f8f; border-color: #c5d7f2; }
+.al-st.st-belumklop { background: var(--surface-2); color: var(--muted); border-color: var(--line); }
+/* F79-20261225-493: label "Ambil sendiri" di kartu Peta Pengiriman */
+.peta-tag-pickup { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; color: #5b21b6; background: #ede9fe; border: 1px solid #ddd6fe; border-radius: 999px; padding: 1px 7px; }
+/* penanda alamat berbeda: Database vs Address Book */
+.al-addr-beda { margin-top: 5px; border: 1px dashed #f0c48a; background: #fff7e8; border-radius: 9px; padding: 6px 8px; font-size: 10.5px; color: #8a5a12; line-height: 1.35; }
+.al-addr-beda b { font-weight: 800; }
+.al-addr-beda .al-addr-pilih { display: flex; gap: 5px; margin-top: 5px; }
+.al-addr-beda .al-addr-pilih button { flex: 1; border: 1px solid #e0b478; background: #fff; border-radius: 8px; font-size: 10px; font-weight: 800; padding: 4px 6px; color: #8a5a12; }
 .al-sin { font-size: 10px; font-weight: 700; color: var(--muted); background: var(--surface-2); padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); }
 .al-pill { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-left: auto; border: 1px solid var(--line); color: var(--muted); }
 .al-pill.pickup { background: var(--ok-bg); color: var(--ok-text); border-color: #bbf7d0; }
@@ -31437,6 +31503,15 @@ textarea::-webkit-scrollbar {
 .al-geo { margin-top: 6px; font-size: 10.5px; color: var(--muted); }
 .al-tools { display: flex; gap: 6px; margin-top: 7px; }
 .al-tools .al-btn { flex: 1; }
+/* F79-20261225-492: riwayat perubahan + unduh CSV */
+.al-hist-bar { display: flex; gap: 6px; margin-top: 6px; }
+.al-hist-bar .al-btn { flex: 1; height: 30px; font-size: 11px; }
+.al-hist-box { margin-top: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 8px 9px; }
+.al-hist-box h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .2px; color: var(--muted); }
+.al-hist-row { font-size: 10.5px; line-height: 1.35; padding: 5px 0; border-top: 1px dashed var(--line); }
+.al-hist-row:first-of-type { border-top: 0; }
+.al-hist-row b { font-weight: 800; }
+.al-hist-row .al-hist-waktu { color: var(--muted); }
 @media (min-width: 1100px) {
   .al-panel { left: 50%; right: auto; width: 560px; transform: translateX(-50%); bottom: 18px; border-radius: 16px; }
 }
@@ -31450,8 +31525,14 @@ textarea::-webkit-scrollbar {
     </div>
     <div class="al-search"><input id="alamatSearch" placeholder="Cari marking / SIN..." autocomplete="off" oninput="window.__alRender()"></div>
     <div id="alamatStat" class="al-stat"></div>
+    <div id="alamatFilters" class="al-filters"></div>
+    <div class="al-hist-bar">
+      <button type="button" class="al-btn" onclick="window.__alRiwayat()">Riwayat perubahan</button>
+      <button type="button" class="al-btn" onclick="window.__alUnduhCsv()">Unduh CSV</button>
+    </div>
   </div>
   <div id="alamatList" class="al-list"></div>
+  <div id="alamatRiwayat" class="al-hist-box" style="display:none;"></div>
 </div>
 
 <div id="alSheet" class="al-sheet" aria-hidden="true">
@@ -31469,7 +31550,11 @@ textarea::-webkit-scrollbar {
 /* F79-20261225-486: halaman Alamat untuk login client (per marking):
    pilih Ambil sendiri / Dikirim + tanggal opsional, alamat (geocode), PIC banyak + PIC utama. */
 (function () {
-  var A = { items: [], loaded: false, loading: false, cur: null, metode: '', tanggal: '', geo: null, pic: [], busy: false, msg: '', msgType: '' };
+  var A = { items: [], loaded: false, loading: false, cur: null, metode: '', tanggal: '', geo: null, pic: [], busy: false, msg: '', msgType: '',
+    /* F79-20261225-491: default hanya marking yang sudah siap dikirim (urgent, siap, klop).
+       "Belum klop" sengaja mati — client tinggal menyalakan chipnya bila perlu melihat semua. */
+    filter: { urgent: true, siap: true, klop: true, belumklop: false, pickup: true },
+    semua: false };
 
   function el(id) { return document.getElementById(id); }
   function esc(v) {
@@ -31515,16 +31600,34 @@ textarea::-webkit-scrollbar {
     if (!listBox) return;
     var q = String((el('alamatSearch') || {}).value || '').trim().toUpperCase();
     var items = A.items || [];
-    var belum = 0, noAddr = 0, sudah = 0;
-    items.forEach(function (it) { if (!it.metode) belum++; if (!it.address) noAddr++; if (it.metode) sudah++; });
+    var hitung = { urgent: 0, siap: 0, klop: 0, belumklop: 0, pickup: 0, luar: 0 };
+    items.forEach(function (it) { var s = statusOf(it); if (hitung[s] != null) hitung[s]++; });
     var stat = el('alamatStat');
     if (stat) {
       stat.innerHTML = '<span class="al-chip">' + items.length + ' marking</span>'
-        + '<span class="al-chip">' + sudah + ' cara kirim diatur</span>'
-        + '<span class="al-chip">' + noAddr + ' belum ada alamat</span>'
-        + (belum ? '<span class="al-chip" style="color:#92400e;background:#fef3c7;border-color:#fde68a;">' + belum + ' belum dipilih</span>' : '');
+        + '<span class="al-chip">' + (items.filter(function (it) { return it.address; }).length) + ' ber-alamat</span>'
+        + '<span class="al-chip">' + (items.filter(function (it) { return it.metode; }).length) + ' cara kirim diatur</span>';
+    }
+    var chips = el('alamatFilters');
+    if (chips) {
+      /* F79-20261225-496: chip SAMA dengan legenda Peta Pengiriman
+         (Urgent, Siap, Klop, Belum klop, Semua) + satu tambahan "Ambil sendiri". */
+      var urut = [['urgent', 'Urgent', '!'], ['siap', 'Siap', '\u2713'], ['klop', 'Klop', ''], ['belumklop', 'Belum klop', ''], ['pickup', 'Ambil sendiri', '\u21a4']];
+      var html = urut.map(function (f) {
+        var on = A.filter[f[0]] === true;
+        return '<button type="button" class="al-fchip f-' + f[0] + (on ? ' on' : '') + '" onclick="window.__alFilter(\'' + f[0] + '\')" aria-pressed="' + (on ? 'true' : 'false') + '" title="Tampilkan/sembunyikan ' + f[1] + '">'
+          + '<span class="al-fdot"></span>' + f[1] + ' (' + hitung[f[0]] + ')</button>';
+      }).join('');
+      /* F79-20261225-501: "Semua" = seluruh marking milik client, termasuk yang
+         hanya ada di database client (belum masuk keranjang Peta). */
+      html += '<button type="button" class="al-fchip f-semua' + (A.semua ? ' on' : '') + '" onclick="window.__alFilter(\'semua\')" aria-pressed="' + (A.semua ? 'true' : 'false') + '" title="Tampilkan semua marking milik client">Semua (' + items.length + ')</button>';
+      chips.innerHTML = html;
     }
     var list = items.filter(function (it) {
+      var st = statusOf(it);
+      /* kategori 'luar' hanya ikut saat "Semua" dinyalakan. */
+      if (st === 'luar') { if (!A.semua && !A.filter.luar) return false; }
+      else if (A.filter[st] !== true) return false;
       if (!q) return true;
       return String(it.marking || '').toUpperCase().indexOf(q) !== -1 || String(it.sinList || []).join(' ').toUpperCase().indexOf(q) !== -1;
     });
@@ -31533,12 +31636,12 @@ textarea::-webkit-scrollbar {
       return;
     }
     if (!list.length) {
-      listBox.innerHTML = '<div class="al-empty">Marking tidak ditemukan.</div>';
+      listBox.innerHTML = '<div class="al-empty">Tidak ada marking pada filter ini. Nyalakan chip lain untuk melihat kartu tambahan.</div>';
       return;
     }
     listBox.innerHTML = list.map(function (it) {
-      var pill = it.metode === 'pickup' ? '<span class="al-pill pickup">Ambil sendiri</span>'
-        : (it.metode === 'kirim' ? '<span class="al-pill kirim">Dikirim</span>' : '<span class="al-pill">Belum dipilih</span>');
+      var st = statusOf(it);
+      var stTxt = st === 'urgent' ? 'Urgent' : (st === 'siap' ? 'Siap' : (st === 'klop' ? 'Klop' : (st === 'pickup' ? 'Ambil sendiri' : (st === 'luar' ? 'Di luar Peta' : 'Belum klop'))));
       var addrTxt = it.address ? (it.address.address || wilayah(it)) : '';
       var wl = wilayah(it);
       var pics = it.contacts || [];
@@ -31546,17 +31649,96 @@ textarea::-webkit-scrollbar {
       for (var i = 0; i < pics.length; i++) { if (pics[i].main) { mainPic = pics[i]; break; } }
       if (!mainPic && pics.length) mainPic = pics[0];
       var tglTxt = it.metode === 'pickup' ? 'Ambil ' : (it.metode === 'kirim' ? 'Kirim ' : '');
-      return '<div class="al-card" data-mark="' + esc(it.marking) + '" onclick="window.__alOpen(this.dataset.mark)">'
-        + '<div class="al-r1"><span class="al-mark">' + esc(it.marking) + '</span>'
+      var baruHtml = it.adaAlamatBaru
+        ? '<div class="al-addr-beda">Alamat baru dari Database: <b>' + esc(String(it.dbAddress || '').slice(0, 90)) + '</b>'
+          + '<div class="al-addr-pilih">'
+          + '<button type="button" onclick="event.stopPropagation();window.__alPakaiBaru(this)" data-mark="' + esc(it.marking) + '">Pakai alamat baru</button>'
+          + '<button type="button" onclick="event.stopPropagation();window.__alAbaikanBaru(this)" data-mark="' + esc(it.marking) + '">Tetap alamat lama</button>'
+          + '</div></div>'
+        : '';
+      /* F79-20261225-496: kartu disamakan dengan kartu Peta Pengiriman —
+         bulatan status berwarna + tanda, nama marking tebal, SIN kecil,
+         lalu baris alamat, tag pickup, dan baris meta. */
+      var tanda = st === 'urgent' ? '!' : (st === 'siap' ? '\u2713' : (st === 'pickup' ? '\u21a4' : ''));
+      var kelasKartu = 'al-card al-card-' + st;
+      var pill = it.metode === 'pickup' ? '<span class="al-pill pickup">Ambil sendiri</span>'
+        : (it.metode === 'kirim' ? '<span class="al-pill kirim">Dikirim</span>' : '<span class="al-pill">Belum dipilih</span>');
+      return '<div class="' + kelasKartu + '" data-mark="' + esc(it.marking) + '" onclick="window.__alOpen(this.dataset.mark)">'
+        + '<div class="al-r1">'
+        + '<span class="al-dot al-dot-' + st + '">' + tanda + '</span>'
+        + '<span class="al-mark">' + esc(it.marking) + '</span>'
         + (it.sinList || []).slice(0, 2).map(function (s) { return '<span class="al-sin">' + esc(s) + '</span>'; }).join('')
-        + pill + '</div>'
+        + '<span class="al-st st-' + st + '">' + stTxt + '</span>'
+        + '</div>'
         + '<div class="al-addr' + (addrTxt ? '' : ' kosong') + '">' + esc(addrTxt || 'Alamat belum diisi') + '</div>'
+        + baruHtml
         + '<div class="al-r3">'
+        + pill
         + (wl ? '<span>' + esc(wl) + '</span>' : '')
+        + (it.alamatTerakhir ? '<span>Terakhir dipakai ' + esc(String(it.alamatTerakhir).slice(0, 16)) + '</span>' : '')
         + (it.tanggal ? '<span>' + esc(tglTxt + fmtTgl(it.tanggal)) + '</span>' : '')
         + (mainPic ? '<span>PIC: ' + esc(mainPic.name || mainPic.phone) + (pics.length > 1 ? ' (+' + (pics.length - 1) + ')' : '') + '</span>' : '<span>PIC belum ada</span>')
         + '</div></div>';
     }).join('');
+  }
+
+  /* F79-20261225-494: status kartu tidak boleh kosong walau server lama belum
+     mengirim statusPeta. Bila field tidak ada, diturunkan dari klop/dispatch;
+     bila server juga tidak mengirim keduanya, kartu dianggap "klop" supaya tidak
+     hilang diam-diam dari filter default (Urgent + Siap + Klop). */
+  /* F79-20261225-495: chip filter disamakan dengan legenda Peta Pengiriman:
+     Urgent, Siap, Klop, Belum klop, + Ambil sendiri (pickup).
+     Sumber status sama (server peta_clientAlamat) supaya hitungannya konsisten. */
+  function kategoriOf(it) {
+    var s = statusOf(it);
+    return s;
+  }
+  function statusOf(it) {
+    var s = String((it && it.statusPeta) || '');
+    /* F79-20261225-501: server sudah menghitung status per marking.
+       'luar' = punya stok tapi tidak ada di keranjang Peta (database client saja);
+       kategori ini hanya ditampilkan saat chip "Semua" dinyalakan. */
+    if (s === 'luar') return 'luar';
+    /* Pickup jadi kategori sendiri (sama dengan Peta), dihitung dari cara kirim. */
+    if (it && (it.pickup === true || String(it.metode || '').toLowerCase() === 'pickup')) return 'pickup';
+    if (s === 'urgent' || s === 'siap' || s === 'klop' || s === 'belumklop') return s;
+    var d = String((it && it.dispatch) || '');
+    if (d === 'urgent') return 'urgent';
+    if (d === 'ready' || d === 'siap') return 'siap';
+    if (it && it.klop) return 'klop';
+    if (it && typeof it.klop === 'boolean') return 'belumklop';
+    /* F79-20261225-496: fallback terakhir — hitung klop dari masterMarkDetails
+       (sumber yang sama dengan Peta: isReadyToShip = qty masuk == manifest). */
+    try {
+      var klopSaja = klopDariAppData(it && it.marking);
+      if (klopSaja === true) return 'klop';
+      if (klopSaja === false) return 'belumklop';
+    } catch (eK) {}
+    return 'klop';
+  }
+
+  /* Cek klop langsung dari data awal (masterMarkDetails) — cadangan bila server
+     belum mengirim statusPeta. Mengembalikan true/false/null (tidak tahu). */
+  var _klopCache = null, _klopCacheSrc = null;
+  function klopDariAppData(marking) {
+    var det = null;
+    try { det = (typeof APP_DATA !== 'undefined' && APP_DATA) ? APP_DATA.masterMarkDetails : null; } catch (e) { det = null; }
+    if (!det || !det.length) return null;
+    if (_klopCacheSrc !== det) {
+      _klopCache = {};
+      for (var i = 0; i < det.length; i++) {
+        var d = det[i];
+        if (!d || !d.mark) continue;
+        var k = String(d.mark).toUpperCase().replace(/[^A-Z0-9]+/g, '');
+        if (!k) continue;
+        if (d.isReadyToShip === true) _klopCache[k] = true;
+        else if (_klopCache[k] !== true) _klopCache[k] = false;
+      }
+      _klopCacheSrc = det;
+    }
+    var key = String(marking || '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
+    if (!key) return null;
+    return Object.prototype.hasOwnProperty.call(_klopCache, key) ? _klopCache[key] : null;
   }
 
   function findItem(mark) {
@@ -31656,6 +31838,123 @@ textarea::-webkit-scrollbar {
   window.__alRender = render;
   window.__alOpen = open;
   window.__alClose = close;
+
+  /* F79-20261225-491: chip filter status — default Urgent/Siap/Klop aktif. */
+  /* F79-20261225-496: chip filter + "Semua", persis legenda Peta Pengiriman. */
+  window.__alFilter = function (nama) {
+    if (nama === 'semua') {
+      if (A.semua) {
+        A.semua = false;
+        A.filter = { urgent: true, siap: true, klop: true, belumklop: false, pickup: true };
+      } else {
+        A.semua = true;
+        A.filter = { urgent: true, siap: true, klop: true, belumklop: true, pickup: true };
+      }
+      render();
+      return;
+    }
+    if (A.filter[nama] == null) return;
+    A.semua = false;
+    A.filter[nama] = !A.filter[nama];
+    render();
+  };
+
+  /* F79-20261225-492: panel riwayat perubahan (client hanya melihat marking miliknya). */
+  window.__alRiwayat = function () {
+    var box = el('alamatRiwayat');
+    if (!box) return;
+    if (box.style.display !== 'none' && box.dataset.terbuka === '1') {
+      box.style.display = 'none';
+      box.dataset.terbuka = '';
+      return;
+    }
+    box.style.display = 'block';
+    box.dataset.terbuka = '1';
+    box.innerHTML = '<h4>Riwayat perubahan</h4><div class="al-empty">Memuat riwayat...</div>';
+    callApi('peta_clientAlamatLog', { limit: 200 }).then(function (d) {
+      var rows = (d && d.rows) || [];
+      if (!rows.length) {
+        box.innerHTML = '<h4>Riwayat perubahan</h4><div class="al-empty">Belum ada perubahan tercatat.</div>';
+        return;
+      }
+      box.innerHTML = '<h4>Riwayat perubahan (' + rows.length + ')</h4>' + rows.map(function (r) {
+        var isi = '<b>' + esc(r.marking || '') + '</b> — ' + esc(r.aksi || '');
+        if (r.alamatBaru) isi += '<br>Jadi: ' + esc(String(r.alamatBaru).slice(0, 90));
+        if (r.metode) isi += '<br>Cara kirim: ' + esc(r.metode === 'pickup' ? 'Ambil sendiri' : 'Dikirim') + (r.tanggal ? ' • ' + esc(r.tanggal) : '');
+        if (r.oleh) isi += '<br><span class="al-hist-waktu">oleh ' + esc(r.oleh) + ' • ' + esc(r.waktu || '') + '</span>';
+        return '<div class="al-hist-row">' + isi + '</div>';
+      }).join('');
+    }).catch(function (e) {
+      box.innerHTML = '<h4>Riwayat perubahan</h4><div class="al-empty">' + esc(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, '')) + '</div>';
+    });
+  };
+
+  /* F79-20261225-492: unduh riwayat sebagai CSV (dibuat di browser dari data server). */
+  window.__alUnduhCsv = function () {
+    callApi('peta_clientAlamatLogCsv', { limit: 2000 }).then(function (d) {
+      var csv = (d && d.csv) || '';
+      var nama = (d && d.nama) || 'riwayat-alamat.csv';
+      if (!csv) { if (window.showToast) window.showToast('Riwayat masih kosong.'); return; }
+      try {
+        var blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = nama;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 1500);
+        if (window.showToast) window.showToast('CSV diunduh: ' + nama);
+      } catch (e) {
+        if (window.showToast) window.showToast('Gagal membuat berkas CSV.');
+      }
+    }).catch(function (e) {
+      var m = String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, '');
+      if (window.showToast) window.showToast(m || 'Gagal memuat riwayat.');
+      else alert(m || 'Gagal memuat riwayat.');
+    });
+  };
+
+  /* F79-20261225-491: pilih alamat yang dipakai. Alamat yang dipilih menjadi
+     "terakhir dipakai" sehingga otomatis jadi default berikutnya.
+     "Tetap alamat lama" = sentuh alamat lama supaya tetap jadi yang terakhir dipakai. */
+  function pilihAlamat(mark, teks) {
+    var it = findItem(mark);
+    if (!it || !teks) return;
+    callApi('peta_clientPilihAlamat', { marking: it.marking, address: teks }).then(function (d) {
+      if (d && d.address) {
+        it.address = {
+          addressId: d.addressId, address: d.address, lat: d.lat, lng: d.lng,
+          presisi: d.presisi || '', sumber: d.sumber || '',
+          kecamatan: d.kecamatan || '', kota: d.kota || '', provinsi: d.provinsi || '',
+          lastUsed: d.lastUsed || ''
+        };
+        it.alamatTerakhir = String(d.lastUsed || '');
+      }
+      it.adaAlamatBaru = false;
+      if (d && d.dbAddress) it.dbAddress = String(d.dbAddress);
+      render();
+    }).catch(function (e) {
+      var m = String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, '');
+      if (window.showToast) window.showToast(m || 'Gagal memilih alamat.');
+      else alert(m || 'Gagal memilih alamat.');
+    });
+  }
+  window.__alPakaiBaru = function (el) {
+    var mark = el && el.getAttribute ? el.getAttribute('data-mark') : '';
+    var it = findItem(mark);
+    if (!it || !it.dbAddress) return;
+    pilihAlamat(mark, it.dbAddress);
+  };
+  window.__alAbaikanBaru = function (el) {
+    var mark = el && el.getAttribute ? el.getAttribute('data-mark') : '';
+    var it = findItem(mark);
+    if (!it) return;
+    var teks = it.address && it.address.address ? it.address.address : it.dbAddress;
+    if (!teks) { it.adaAlamatBaru = false; render(); return; }
+    pilihAlamat(mark, teks);
+  };
 
   window.__alMetode = function (m) {
     if (A.busy) return;

@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-488';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-497';
 
 
 
@@ -146,7 +146,7 @@ var CARGO_AUTH_POLICY_ = {
   saveAiSettings: ['admin'],
   clearAiKey: ['admin'],
   testAiConnection: ['admin'],
-  peta_getTujuan: ['admin'],
+  peta_getTujuan: ['admin', 'client'],
   peta_getRoute: ['admin'],
   peta_getPlan: ['admin'],
   peta_savePlan: ['admin'],
@@ -160,6 +160,9 @@ var CARGO_AUTH_POLICY_ = {
   peta_saveContacts: ['admin', 'client'],
   peta_clientAlamat: ['admin', 'client'],
   peta_clientSaveKirim: ['admin', 'client'],
+  peta_clientPilihAlamat: ['admin', 'client'],
+  peta_clientAlamatLog: ['admin', 'client'],
+  peta_clientAlamatLogCsv: ['admin', 'client'],
   peta_saveNote: ['admin'],
   peta_syncInfo: ['admin'],
   ai_saranRute: ['admin'],
@@ -10083,6 +10086,7 @@ function levenshtein_(a, b) {
 // bukan google.script.run. Auth tetap per fungsi (token), sama seperti HtmlService.
 var CARGO_API_ALLOWED_ = {
   login: true,
+  authStatus: true,
   getInitialData: true,
   saveActivityBatch: true,
   editActivityRow: true,
@@ -10118,6 +10122,11 @@ var CARGO_API_ALLOWED_ = {
   peta_clearDispatches: true,
   peta_saveOrigin: true,
   peta_saveContacts: true,
+  peta_clientAlamat: true,
+  peta_clientSaveKirim: true,
+  peta_clientPilihAlamat: true,
+  peta_clientAlamatLog: true,
+  peta_clientAlamatLogCsv: true,
   peta_saveNote: true,
   peta_syncInfo: true,
   syncFloorplanItems: true,
@@ -10154,8 +10163,15 @@ var PETA_SETTINGS_SHEET_ = 'Settings';
 /* F79-20261225-320: kolom 12–14 = ringkasan wilayah (kecamatan/kota/provinsi)
    supaya kartu Peta cukup menampilkan "Kecamatan, Provinsi" dan hasil geocode
    tersimpan (hemat kuota). Kolom lama tidak digeser. */
+/* F79-20261225-491: paling banyak sekian marking dari Customer Database diisikan
+   ke Address Book setiap kali halaman Alamat dibuka (hemat kuota geocode harian). */
+var PETA_SEED_MAX_ = 10;
 var PETA_ADDRESS_HEADER_ = ['MARKING', 'Alamat', 'Lat', 'Lng', 'Presisi', 'Sumber', 'Place ID', 'Last Used', 'Is Default', 'Created At', 'Updated By', 'Kecamatan', 'Kota', 'Provinsi'];
 var PETA_ADDRESS_COLS_ = 14;
+/* F79-20261225-492: riwayat perubahan alamat/cara kirim per client (bisa diunduh CSV). */
+var PETA_LOG_SHEET_ = 'Alamat_Log';
+var PETA_LOG_HEADER_ = ['Waktu', 'Marking', 'Aksi', 'Oleh', 'Role', 'Alamat Lama', 'Alamat Baru', 'Cara Kirim', 'Tanggal Kirim', 'Keterangan'];
+var PETA_LOG_COLS_ = 10;
 var PETA_SETTINGS_HEADER_ = ['Key', 'Value'];
 var PETA_PLAN_SHEET_ = 'Rencana_Kirim';
 var PETA_PLAN_HEADER_ = ['Tanggal', 'Trip', 'Armada', 'Urutan', 'Marking', 'Qty', 'CBM', 'Kg', 'ETA', 'Status', 'SumberRute', 'UpdatedBy', 'UpdatedAt'];
@@ -10218,6 +10234,48 @@ function peta_stampOf_(val) {
     return Utilities.formatDate(val, CARGO_TZ, 'yyyy-MM-dd HH:mm:ss');
   }
   return safeStr_(val, CARGO_TZ);
+}
+
+/* F79-20261225-495: normalisasi kunci marking — SATU sumber untuk semua
+   perbandingan status (klop set, dispatch, halaman Alamat). Semua karakter
+   selain A-Z dan 0-9 dibuang, jadi "C99-HALLO-ANDREW" == "C99HALLOANDREW". */
+function peta_normMarkKey_(val) {
+  return String(val == null ? '' : val).toUpperCase().replace(/[^A-Z0-9]+/g, '');
+}
+
+/* F79-20261225-500: SATU sumber status untuk Peta & halaman Alamat.
+   "Klop"      = qty masuk == manifest DAN sisa (balance) > 0  → siap kirim.
+   "Belum klop"= ADA STOK di gudang (balance > 0) tetapi qty masuk belum == manifest.
+   "Selesai"   = sudah terkirim penuh (balance 0) → bukan belum klop.
+   Mengembalikan { klop: {KEY:true}, stok: {KEY:true} } dengan KEY = peta_normMarkKey_(). */
+function peta_stokKlopSet_(ss) {
+  var cacheKey = 'PETA_STOK_KLOP_SET_V2';
+  try {
+    var cached = CacheService.getScriptCache().get(cacheKey);
+    if (cached) {
+      var parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === 'object' && parsed.klop && parsed.stok) return parsed;
+    }
+  } catch (e) {}
+  var out = { klop: {}, stok: {} };
+  try {
+    var masterList = getMasterSummary_(ss);
+    var activities = getActivitiesData_(ss);
+    var activityIndex = buildActivityIndex_(activities);
+    var details = buildMasterMarkDetails_(masterList, activities, activityIndex);
+    (details || []).forEach(function (d) {
+      if (!d || !d.mark) return;
+      var k = peta_normMarkKey_(d.mark);
+      if (!k) return;
+      if (d.isReadyToShip === true) out.klop[k] = true;
+      /* stok gudang = sisa koli masih ada (dipakai untuk bucket "Belum klop"). */
+      if (Number(d.balanceQty) > 0) out.stok[k] = true;
+    });
+  } catch (e2) {
+    throw new Error('Gagal membaca stok Master Data/Activity Entri: ' + (e2 && e2.message ? e2.message : e2));
+  }
+  try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(out), 600); } catch (e3) {}
+  return out;
 }
 
 function peta_normAddress_(val) {
@@ -10534,7 +10592,7 @@ function peta_readDispatch_(optRows) {
   var out = {};
   Object.keys(raw).forEach(function (k) {
     var rec = raw[k];
-    if (!rec || (rec.status !== 'ready' && rec.status !== 'urgent')) return;
+    if (!rec || (rec.status !== 'ready' && rec.status !== 'urgent' && rec.status !== 'siap' && rec.status !== 'pickup')) return;
     out[k] = { status: rec.status, at: String(rec.at || '') };
   });
   return out;
@@ -10607,7 +10665,10 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(atDate) || atDate < today) buang = true;
     }
     if (buang) changed = true;
-    else out[k] = { status: rec.status === 'urgent' ? 'urgent' : 'ready', at: String(rec.at || '') };
+    else out[k] = {
+      status: (rec.status === 'urgent' || rec.status === 'pickup') ? rec.status : 'ready',
+      at: String(rec.at || '')
+    };
   });
   return { map: out, changed: changed };
 }
@@ -11089,7 +11150,7 @@ function peta_parseJamOperasional_(raw) {
 
 function peta_getTujuan(token) {
   return peta_run_(function () {
-    requireAuth_(token, 'peta_getTujuan');
+    var sessionPeta = requireAuth_(token, 'peta_getTujuan');
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheets = peta_ensureSheets_(ss);
     var book = peta_readAddressBook_(sheets.address);
@@ -11126,6 +11187,10 @@ function peta_getTujuan(token) {
     dispatchData = dispSaring.map;
     var contactsData = peta_readContacts_(storeRows);
     var notesData = peta_readNotes_(storeRows);
+    /* F79-20261225-493: cara kirim (Ambil sendiri / Dikirim) ikut dikirim ke Peta
+       supaya marking pickup bisa tampil dengan penanda + chip filter sendiri. */
+    var kirimData = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
+    if (!kirimData || typeof kirimData !== 'object') kirimData = {};
 
     var custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMER);
     if (!custSheet) throw new Error('Sheet "Customer Database" tidak ditemukan.');
@@ -11197,7 +11262,27 @@ function peta_getTujuan(token) {
       d.defaultAddress = def || list[0] || null;
       d.confirmedToday = confirmData.map[d.marking.toUpperCase()] || null;
       d.dispatch = dispatchData[d.marking.toUpperCase()] || null;
+      var krP = kirimData[peta_contactsKey_(d.marking)] || {};
+      d.metode = String(krP.metode || '');
+      d.tanggalKirim = String(krP.tanggal || '');
+      d.pickup = d.metode === 'pickup';
     });
+
+    /* F79-20261225-497: client boleh membaca Peta, tetapi hanya marking miliknya
+       (lingkup kolom G 'Customer' di Master, alias dipisah ";"). Tujuannya supaya
+       halaman Alamat dan Peta memakai keranjang yang sama persis. */
+    if (sessionPeta && sessionPeta.role === 'client') {
+      var scopePeta = buildClientScope_(sessionPeta.client, getMasterSummary_(ss, {}));
+      destinations = destinations.filter(function (d) {
+        if (!d || !d.marking) return false;
+        var norm = peta_normMarkKey_(d.marking);
+        return Boolean(scopePeta.pairs && Object.keys(scopePeta.pairs).some(function (pk) {
+          var bagian = String(pk).split('||');
+          var markPair = peta_normMarkKey_(bagian[1] || '');
+          return markPair === norm;
+        }));
+      });
+    }
 
     destinations.sort(function (a, b) {
       return a.marking.toUpperCase() < b.marking.toUpperCase() ? -1 : 1;
@@ -11841,6 +11926,14 @@ function peta_saveAddress(payload, token) {
 
       stamp = peta_stamp_();
       var updatedBy = String((session && (session.name || session.role)) || 'admin');
+      /* F79-20261225-492: simpan alamat default sebelum ditimpa, untuk riwayat. */
+      var praAlamat = '';
+      try {
+        for (var pi = 0; pi < rows.length; pi++) {
+          if (String(rows[pi][0] || '').trim().toUpperCase() !== markingKey) continue;
+          if (String(rows[pi][8] || '').trim().toLowerCase() === 'yes') { praAlamat = String(rows[pi][1] || ''); break; }
+        }
+      } catch (ePra) {}
       if (target) {
         sheet.getRange(target, 2, 1, 6).setValues([[address, lat, lng, presisi, sumber, placeId]]);
         sheet.getRange(target, 8).setValue(stamp);
@@ -11852,6 +11945,15 @@ function peta_saveAddress(payload, token) {
         savedRow = sheet.getLastRow();
       }
       peta_applyDefault_(sheet, markingKey, savedRow);
+
+      /* F79-20261225-492: riwayat simpan alamat baru. */
+      peta_logTulis_({
+        marking: marking, aksi: 'Simpan alamat',
+        oleh: String((session && (session.name || session.role)) || 'admin'),
+        role: session.role || '',
+        alamatBaru: address,
+        keterangan: praAlamat ? ('Sebelumnya: ' + praAlamat) : 'Alamat baru'
+      });
 
       var filled = false;
       if (fillCustomerDb) {
@@ -11904,6 +12006,86 @@ function peta_markMilikClient_(session, marking) {
   });
 }
 
+/* F79-20261225-491: normalisasi teks alamat untuk membandingkan alamat
+   Customer Database (kolom D) dengan Address Book — hanya untuk deteksi "beda",
+   bukan pengganti data. Spasi ganda, tanda baca, dan huruf besar/kecil diabaikan. */
+function peta_normalAlamat_(val) {
+  return String(val == null ? '' : val)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/* F79-20261225-491: inti geocode yang bisa dipakai ulang di dalam server
+   (tanpa requireAuth_) — cache Address Book -> Google -> OSM.
+   Mengembalikan titik siap simpan, atau null bila tidak ada yang valid.
+   Catatan: pemakaian kuota Google tetap dihitung lewat peta_googleGeocode_. */
+function peta_geocodeCore_(payload) {
+  var address = String((payload && payload.address) || '').replace(/\s+/g, ' ').trim();
+  if (address.length < 5) return null;
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheets = peta_ensureSheets_(ss);
+  var book = peta_readAddressBook_(sheets.address);
+  var cached = peta_findAddressByText_(book, address);
+  if (cached && peta_inServiceArea_(cached.lat, cached.lng)) {
+    var wC = peta_lengkapiWilayah_({ kecamatan: cached.kecamatan, kota: cached.kota, provinsi: cached.provinsi }, cached.address, 'cache');
+    return {
+      lat: cached.lat, lng: cached.lng, presisi: cached.presisi,
+      sumber: cached.sumber || 'manual', placeId: cached.placeId, address: cached.address,
+      kecamatan: wC.kecamatan || '', kota: wC.kota || '', provinsi: wC.provinsi || ''
+    };
+  }
+  var variasi = peta_variasiAlamat_(address, payload && payload.parts);
+  var g = peta_googleGeocode_(variasi[0] || address, variasi);
+  if (g.status === 'ok') {
+    var wG = peta_lengkapiWilayah_(g, address, 'google');
+    return {
+      lat: g.lat, lng: g.lng, presisi: g.presisi, sumber: 'google',
+      placeId: g.placeId, address: address,
+      kecamatan: wG.kecamatan || '', kota: wG.kota || '', provinsi: wG.provinsi || ''
+    };
+  }
+  var o = peta_osmGeocode_(address);
+  if (o.status === 'ok') {
+    var wO = peta_lengkapiWilayah_(o, address, 'osm');
+    return {
+      lat: o.lat, lng: o.lng, presisi: o.presisi, sumber: 'osm',
+      placeId: o.placeId, address: address,
+      kecamatan: wO.kecamatan || '', kota: wO.kota || '', provinsi: wO.provinsi || ''
+    };
+  }
+  return null;
+}
+
+/* F79-20261225-491: gabungkan alamat Customer Database ke Address Book.
+   Address Book = satu-satunya sumber titik (lat/lng) untuk rute; Customer Database
+   hanya teks. Karena itu marking yang punya teks alamat di Database tetapi belum
+   punya titik di Address Book diisi otomatis di sini (sumber 'db').
+   Dibatasi `batas` marking per panggilan supaya kuota Google tidak habis sekaligus. */
+function peta_seedAddressBookDariDb_(sheet, daftar, batas) {
+  var hasil = 0;
+  var limit = Math.max(0, Number(batas) || 0);
+  if (!limit) return 0;
+  for (var i = 0; i < daftar.length && hasil < limit; i++) {
+    var it = daftar[i];
+    var titik = null;
+    try { titik = peta_geocodeCore_({ address: it.address }); } catch (eGeo) { titik = null; }
+    if (!titik || !isFinite(Number(titik.lat)) || !isFinite(Number(titik.lng))) continue;
+    var stamp = peta_stamp_();
+    var markingKey = String(it.marking || '').toUpperCase();
+    sheet.appendRow([
+      it.marking, String(titik.address || it.address), Number(titik.lat), Number(titik.lng),
+      String(titik.presisi || ''), String(titik.sumber || 'db'), String(titik.placeId || ''),
+      stamp, 'Yes', stamp, 'auto-db',
+      String(titik.kecamatan || ''), String(titik.kota || ''), String(titik.provinsi || '')
+    ]);
+    try { peta_applyDefault_(sheet, markingKey, sheet.getLastRow()); } catch (eDef) {}
+    hasil++;
+  }
+  return hasil;
+}
+
 /* F79-20261225-486: data halaman Alamat untuk client (alamat, PIC, cara kirim). */
 function peta_clientAlamat(payload, token) {
   return peta_run_(function () {
@@ -11912,10 +12094,11 @@ function peta_clientAlamat(payload, token) {
     var sheets = peta_ensureSheets_(ss);
     var master = getMasterSummary_(ss, {});
     var rows = master;
+    var scopeKlien = null;
     if (session.role === 'client') {
-      var scope = buildClientScope_(session.client, master);
+      scopeKlien = buildClientScope_(session.client, master);
       rows = (master || []).filter(function (m) {
-        return clientPairInScope_(scope, m.sinNum, m.mark) && clientAliasMatch_(scope, m.customer);
+        return clientPairInScope_(scopeKlien, m.sinNum, m.mark) && clientAliasMatch_(scopeKlien, m.customer);
       });
     }
     var book = peta_readAddressBook_(sheets.address);
@@ -11923,6 +12106,25 @@ function peta_clientAlamat(payload, token) {
     var contacts = peta_readContacts_(storeRows);
     var kirimMap = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
     if (!kirimMap || typeof kirimMap !== 'object') kirimMap = {};
+    /* F79-20261225-491: halaman Alamat memakai sumber status yang sama dengan Peta:
+       klop = masterMarkDetails.isReadyToShip, siap/urgent = peta_readDispatch_.
+       Dengan begitu client melihat marking "klop / siap" lebih dulu. */
+    var dispatchMap = {};
+    try { dispatchMap = peta_readDispatch_(storeRows) || {}; } catch (eDispAl) { dispatchMap = {}; }
+    var dispatchNorm = {};
+    Object.keys(dispatchMap).forEach(function (kD) {
+      /* F79-20261225-495: normalisasi DISAMAKAN dengan peta_klopMarkSet_/peta_setDispatch
+         (semua karakter selain A-Z0-9 dibuang). Dulu tanda hubung dipertahankan,
+         sehingga marking seperti "C99-HALLO-ANDREW" tidak pernah cocok dan selalu
+         dianggap "Belum klop" -> hilang dari filter default halaman Alamat. */
+      var nD = peta_normMarkKey_(kD);
+      if (nD) dispatchNorm[nD] = dispatchMap[kD];
+    });
+    var klopSetAlamat = {};
+    try { klopSetAlamat = peta_klopMarkSet_(ss) || {}; } catch (eKlopAl) { klopSetAlamat = {}; }
+    /* F79-20261225-500: stok + klop dari sumber yang sama dengan Peta. */
+    var stokKlopSet = { klop: {}, stok: {} };
+    try { stokKlopSet = peta_stokKlopSet_(ss) || stokKlopSet; } catch (eStokAl) { stokKlopSet = { klop: {}, stok: {} }; }
     /* F79-20261225-487: alamat & PIC awal dari sheet Customer Database bila Address Book belum ada. */
     var dbMap = {};
     try {
@@ -11959,20 +12161,88 @@ function peta_clientAlamat(payload, token) {
       var sin = String(m.sinCode || m.sinNum || '').trim();
       if (sin && seen[markUp].sinList.indexOf(sin) === -1) seen[markUp].sinList.push(sin);
     });
+    /* F79-20261225-491: Address Book = satu-satunya sumber titik. Alamat dari
+       Customer Database yang belum punya titik di Address Book diisikan otomatis
+       (paling banyak PETA_SEED_MAX_ marking per pembukaan) dan DISIMPAN permanen,
+       jadi kedua sumber menyatu dan kuota geocode tidak habis sekaligus. */
+    var kandidatSeed = [];
+    items.forEach(function (it) {
+      if ((book && book[it.markKey] && book[it.markKey].length)) return;
+      var dbRec0 = dbMap[it.markKey];
+      if (!dbRec0 || !dbRec0.address) return;
+      kandidatSeed.push({ marking: it.marking, address: dbRec0.address });
+    });
+    if (kandidatSeed.length) {
+      var sudahSeed = 0;
+      try {
+        sudahSeed = peta_seedAddressBookDariDb_(sheets.address, kandidatSeed, PETA_SEED_MAX_);
+      } catch (eSeed) { sudahSeed = 0; }
+      if (sudahSeed > 0) {
+        book = peta_readAddressBook_(sheets.address);
+      }
+    }
     items.forEach(function (it) {
       var listAddr = (book && book[it.markKey]) ? book[it.markKey] : [];
+      /* F79-20261225-491: SATU sumber alamat = Address Book (sudah digabung dengan
+         Customer Database). Default = alamat yang PALING TERAKHIR dipakai.
+         Alamat baru tidak pernah menimpa pilihan sebelumnya. */
       var addr = null;
-      for (var i = 0; i < listAddr.length; i++) { if (listAddr[i].isDefault) { addr = listAddr[i]; break; } }
+      listAddr.forEach(function (a) {
+        if (!addr) { addr = a; return; }
+        var sA = String(a.lastUsed || '');
+        var sB = String(addr.lastUsed || '');
+        if (sA > sB || (sA === sB && a.isDefault && !addr.isDefault)) addr = a;
+      });
       if (!addr && listAddr.length) addr = listAddr[0];
       if (!addr && dbMap[it.markKey] && dbMap[it.markKey].address) {
-        addr = { id: 0, address: dbMap[it.markKey].address, lat: '', lng: '', presisi: '', sumber: 'db', kecamatan: '', kota: '', provinsi: '' };
+        addr = { id: 0, address: dbMap[it.markKey].address, lat: '', lng: '', presisi: '', sumber: 'db', lastUsed: '', kecamatan: '', kota: '', provinsi: '' };
       }
       it.address = addr ? {
         addressId: addr.id, address: addr.address || '', lat: addr.lat, lng: addr.lng,
         presisi: addr.presisi || '', sumber: addr.sumber || '',
-        kecamatan: addr.kecamatan || '', kota: addr.kota || '', provinsi: addr.provinsi || ''
+        kecamatan: addr.kecamatan || '', kota: addr.kota || '', provinsi: addr.provinsi || '',
+        lastUsed: String(addr.lastUsed || '')
       } : null;
+      it.alamatTerakhir = it.address ? String(it.address.lastUsed || '') : '';
       it.addressCount = listAddr.length;
+      /* F79-20261225-499: tandai apakah marking ini ikut di keranjang Peta Pengiriman
+         (Customer Database dengan Confirm Need = Yes). Bucket "Belum klop" hanya
+         memakai marking yang ada di Peta supaya angkanya sama; marking di luar
+         keranjang itu hanya muncul saat chip "Semua" dinyalakan. */
+      it.diDb = Object.prototype.hasOwnProperty.call(dbMap, it.markKey);
+      /* F79-20261225-500: status memakai SATU sumber dengan Peta Pengiriman.
+         klop  = qty masuk == manifest dan sisa > 0 (siap kirim)
+         belumklop = ADA STOK di gudang tetapi belum klop DAN marking-nya ikut
+                     keranjang Peta (Customer Database Confirm Need = Yes)
+         luar  = punya stok tapi tidak ada di keranjang Peta -> hanya tampil
+                 saat chip "Semua" dinyalakan. */
+      var normAl = peta_normMarkKey_(it.markKey);
+      var dispRec = dispatchNorm[normAl] || null;
+      var adaStok = Boolean(stokKlopSet.stok[normAl]);
+      it.klop = Boolean(stokKlopSet.klop[normAl]);
+      it.stok = adaStok;
+      it.dispatch = dispRec ? String(dispRec.status || '') : '';
+      it.dispatchAt = dispRec ? String(dispRec.at || '') : '';
+      if (it.klop) {
+        it.statusPeta = it.dispatch === 'urgent' ? 'urgent'
+          : (it.dispatch === 'pickup' ? 'pickup'
+            : (it.dispatch === 'ready' || it.dispatch === 'siap' ? 'siap' : 'klop'));
+      } else if (it.pickup || String(it.metode || '').toLowerCase() === 'pickup') {
+        it.statusPeta = 'pickup';
+      } else if (it.diDb && adaStok) {
+        it.statusPeta = 'belumklop';
+      } else {
+        it.statusPeta = 'luar';
+      }
+      /* F79-20261225-491: teks alamat Customer Database hanya dipakai untuk memberi
+         tahu "ada alamat baru". Alamat lama TETAP dipakai sampai client memilih ganti. */
+      var dbRec = dbMap[it.markKey] || null;
+      it.dbAddress = dbRec ? String(dbRec.address || '') : '';
+      it.dbPic = dbRec ? String(dbRec.pic || '') : '';
+      it.dbPhone = dbRec ? String(dbRec.phone || '') : '';
+      var bookAddr = it.address ? String(it.address.address || '') : '';
+      it.addressSumber = it.address ? String(it.address.sumber || '') : '';
+      it.adaAlamatBaru = Boolean(it.dbAddress && peta_normalAlamat_(it.dbAddress) !== peta_normalAlamat_(bookAddr));
       it.contacts = contacts[peta_contactsKey_(it.marking)] || [];
       if (!it.contacts.length && dbMap[it.markKey]) {
         var dbc = dbMap[it.markKey];
@@ -11981,8 +12251,19 @@ function peta_clientAlamat(payload, token) {
       var kr = kirimMap[peta_contactsKey_(it.marking)] || {};
       it.metode = String(kr.metode || '');
       it.tanggal = String(kr.tanggal || '');
+      /* F79-20261225-495: kategori pickup — sama seperti di Peta Pengiriman. */
+      it.pickup = it.metode === 'pickup';
+      it.kirim = it.metode === 'kirim';
     });
-    items.sort(function (a, b) { return String(a.marking).localeCompare(String(b.marking)); });
+    /* F79-20261225-491: urutan mengikuti kepentingan operasional —
+       urgent dulu, lalu siap (sudah ditandai), lalu klop, terakhir belum klop. */
+    var bobotStatus = { urgent: 0, siap: 1, klop: 2, pickup: 3, belumklop: 4 };
+    items.sort(function (a, b) {
+      var wa = bobotStatus[a.statusPeta] == null ? 9 : bobotStatus[a.statusPeta];
+      var wb = bobotStatus[b.statusPeta] == null ? 9 : bobotStatus[b.statusPeta];
+      if (wa !== wb) return wa - wb;
+      return String(a.marking).localeCompare(String(b.marking));
+    });
     return peta_ok_({ items: items, role: session.role, client: session.client || '' });
   });
 }
@@ -12010,6 +12291,17 @@ function peta_clientSaveKirim(payload, token) {
       if (metode) map[key] = { metode: metode, tanggal: tanggal };
       else delete map[key];
       peta_storeWrite_('KIRIM', map, 'PETA_KIRIM_V1');
+      /* F79-20261225-492: riwayat perubahan cara kirim. */
+      var lamaKirim = '';
+      try {
+        var lamaRec = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', peta_readStoreRows_())[key];
+        lamaKirim = lamaRec ? String(lamaRec.metode || '') : '';
+      } catch (eLama) {}
+      peta_logTulis_({
+        marking: marking, aksi: 'Cara kirim', oleh: String((session && (session.name || session.role)) || 'client'),
+        role: session.role || '', metode: metode, tanggal: tanggal,
+        keterangan: lamaKirim ? ('Sebelumnya: ' + lamaKirim) : ''
+      });
       return peta_ok_({ marking: marking, metode: metode, tanggal: tanggal });
     } finally {
       try { lock.releaseLock(); } catch (e) {}
@@ -12083,19 +12375,168 @@ function peta_confirmToday(payload, token) {
   });
 }
 
+/* F79-20261225-492: catat satu baris riwayat perubahan Alamat (sheet Alamat_Log).
+   Dipanggil dari aksi client (pilih alamat, simpan alamat, PIC, cara kirim) supaya
+   client punya jejak perubahan yang bisa diunduh CSV. */
+function peta_logTulis_(rec) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (!ss) return;
+    var sheet = peta_ensureSheet_(ss, PETA_LOG_SHEET_, PETA_LOG_HEADER_);
+    var r = rec || {};
+    sheet.appendRow([
+      peta_stamp_(),
+      String(r.marking || ''),
+      String(r.aksi || ''),
+      String(r.oleh || ''),
+      String(r.role || ''),
+      String(r.alamatLama || '').slice(0, 400),
+      String(r.alamatBaru || '').slice(0, 400),
+      String(r.metode || ''),
+      String(r.tanggal || ''),
+      String(r.keterangan || '').slice(0, 300)
+    ]);
+  } catch (e) {}
+}
+
+/* F79-20261225-492: baca riwayat terbaru (urut baru -> lama). */
+function peta_logBaca_(limit) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(PETA_LOG_SHEET_);
+  if (!sheet) return [];
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  var max = Math.max(1, Number(limit) || 500);
+  var mulai = Math.max(2, last - max + 1);
+  var rows = sheet.getRange(mulai, 1, last - mulai + 1, PETA_LOG_COLS_).getDisplayValues();
+  var out = [];
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i];
+    if (!String(r[0] || '').trim() && !String(r[1] || '').trim()) continue;
+    out.push({
+      waktu: String(r[0] || ''),
+      marking: String(r[1] || ''),
+      aksi: String(r[2] || ''),
+      oleh: String(r[3] || ''),
+      role: String(r[4] || ''),
+      alamatLama: String(r[5] || ''),
+      alamatBaru: String(r[6] || ''),
+      metode: String(r[7] || ''),
+      tanggal: String(r[8] || ''),
+      keterangan: String(r[9] || '')
+    });
+  }
+  return out;
+}
+
+/* F79-20261225-492: saring riwayat agar client hanya melihat marking miliknya. */
+function peta_logMilikClient_(session, rows) {
+  if (!session || session.role !== 'client') return rows;
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var master = getMasterSummary_(ss, {});
+  var scope = buildClientScope_(session.client, master);
+  var milik = {};
+  (master || []).forEach(function (m) {
+    if (!clientPairInScope_(scope, m.sinNum, m.mark)) return;
+    if (!clientAliasMatch_(scope, m.customer)) return;
+    var k = String(m.mark || '').trim().toUpperCase();
+    if (k) milik[k] = true;
+  });
+  return rows.filter(function (r) { return milik[String(r.marking || '').trim().toUpperCase()]; });
+}
+
+/* F79-20261225-492: pilih alamat yang dipakai sebuah marking.
+   Alamat terpilih ditandai "terakhir dipakai" + Is Default sehingga otomatis
+   menjadi default pada pembukaan berikutnya; alamat lain tetap tersimpan. */
+function peta_clientPilihAlamat(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'peta_clientPilihAlamat');
+    var marking = String((payload && payload.marking) || '').trim();
+    var teks = String((payload && payload.address) || '').replace(/\s+/g, ' ').trim();
+    if (!marking) throw new Error('MARKING wajib diisi.');
+    if (teks.length < 5) throw new Error('Alamat terlalu pendek.');
+    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
+      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
+    }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheets = peta_ensureSheets_(ss);
+    var sheet = sheets.address;
+    var lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+    try {
+      var last = sheet.getLastRow();
+      var rows = last >= 2 ? sheet.getRange(2, 1, last - 1, PETA_ADDRESS_COLS_).getValues() : [];
+      var markingKey = marking.toUpperCase();
+      var norm = peta_normAddress_(teks);
+      var target = 0;
+      var lama = '';
+      for (var i = 0; i < rows.length; i++) {
+        if (String(rows[i][0] || '').trim().toUpperCase() !== markingKey) continue;
+        var isi = String(rows[i][1] || '');
+        if (String(rows[i][8] || '').trim().toLowerCase() === 'yes') lama = isi;
+        if (peta_normAddress_(isi) === norm) target = i + 2;
+      }
+      if (!target) throw new Error('Alamat itu tidak ada di Address Book marking ini.');
+      var stamp = peta_stamp_();
+      var oleh = String((session && (session.name || session.role)) || 'client');
+      sheet.getRange(target, 8).setValue(stamp);
+      sheet.getRange(target, 11).setValue(oleh);
+      peta_applyDefault_(sheet, markingKey, target);
+      var row = rows[target - 2];
+      if (peta_normalAlamat_(lama) !== peta_normalAlamat(teks)) {
+        peta_logTulis_({
+          marking: marking, aksi: 'Pilih alamat', oleh: oleh, role: session.role || '',
+          alamatLama: lama, alamatBaru: String(row[1] || teks),
+          keterangan: 'Alamat yang dipakai diganti'
+        });
+      }
+      var dbText = '';
+      try {
+        var custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMER);
+        if (custSheet && custSheet.getLastRow() >= 2) {
+          var cData = custSheet.getRange(2, 1, custSheet.getLastRow() - 1, 4).getValues();
+          for (var j = 0; j < cData.length; j++) {
+            if (String(cData[j][0] || '').trim().toUpperCase() !== markingKey) continue;
+            dbText = String(cData[j][3] || '');
+            break;
+          }
+        }
+      } catch (eDb2) {}
+      return peta_ok_({
+        marking: marking,
+        addressId: target,
+        address: String(row[1] || teks),
+        lat: Number(row[2]),
+        lng: Number(row[3]),
+        presisi: String(row[4] || ''),
+        sumber: String(row[5] || ''),
+        kecamatan: String(row[11] || ''),
+        kota: String(row[12] || ''),
+        provinsi: String(row[13] || ''),
+        lastUsed: stamp,
+        dbAddress: dbText
+      });
+    } finally {
+      try { lock.releaseLock(); } catch (e) {}
+    }
+  });
+}
+
 function peta_setDispatch(payload, token) {
   return peta_run_(function () {
     requireAuth_(token, 'peta_setDispatch');
     var marking = String((payload && payload.marking) || '').trim();
     var status = String((payload && payload.status) || '').trim().toLowerCase();
     if (!marking) throw new Error('MARKING wajib diisi.');
-    if (status !== 'none' && status !== 'ready' && status !== 'urgent') throw new Error('Status tidak valid.');
+    if (status !== 'none' && status !== 'ready' && status !== 'urgent' && status !== 'pickup') throw new Error('Status tidak valid.');
 
     var key = marking.toUpperCase();
 
     // F79-192: Siap/Urgent hanya untuk marking klop (isReadyToShip: inQty == manifestQty
     // dan balanceQty > 0). Marking belum klop ditolak dengan pesan yang jelas.
-    if (status === 'ready' || status === 'urgent') {
+    /* F79-20261225-498: 'pickup' (ambil sendiri) ikut disimpan seperti siap/urgent;
+       hanya berlaku untuk marking klop karena alurnya klop → siap → urgent → pickup. */
+    if (status === 'ready' || status === 'urgent' || status === 'pickup') {
       var klopSet = peta_klopMarkSet_(SpreadsheetApp.getActiveSpreadsheet());
       var normKey = key.replace(/[^A-Z0-9]+/g, '');
       if (!klopSet[normKey]) {

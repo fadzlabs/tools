@@ -1,0 +1,14 @@
+# Folder kerja agen / uji lokal
+.freepi/
+.kilo/
+node_modules/
+
+# Laporan lokal
+artifacts/
+
+# Backup & log deploy
+Code.bak-*
+*.log
+
+# lockfile kosong dari npx
+package-lock.json
