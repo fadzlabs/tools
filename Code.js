@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-507';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-508';
 
 
 
@@ -12562,6 +12562,37 @@ function peta_logMilikClient_(session, rows) {
 /* F79-20261225-492: pilih alamat yang dipakai sebuah marking.
    Alamat terpilih ditandai "terakhir dipakai" + Is Default sehingga otomatis
    menjadi default pada pembukaan berikutnya; alamat lain tetap tersimpan. */
+/* F79-20261225-508: endpoint riwayat & CSV yang dipanggil tombol halaman Alamat.
+   Sebelumnya hanya terdaftar di whitelist tetapi fungsinya belum ada, sehingga
+   tombol "Riwayat perubahan" dan "Unduh CSV" gagal (is not a function). */
+function peta_clientAlamatLog(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'peta_clientAlamatLog');
+    var limit = Math.max(1, Math.min(1000, Number((payload && payload.limit) || 200) || 200));
+    var rows = peta_logMilikClient_(session, peta_logBaca_(limit));
+    return peta_ok_({ rows: rows, role: session.role || '' });
+  });
+}
+
+function peta_clientAlamatLogCsv(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'peta_clientAlamatLogCsv');
+    var limit = Math.max(1, Math.min(5000, Number((payload && payload.limit) || 2000) || 2000));
+    var rows = peta_logMilikClient_(session, peta_logBaca_(limit));
+    var escCsv = function (v) {
+      var t = String(v == null ? '' : v);
+      var perlu = t.indexOf(',') !== -1 || t.indexOf('"') !== -1 || t.indexOf('\n') !== -1 || t.indexOf('\r') !== -1;
+      return perlu ? '"' + t.replace(/"/g, '""') + '"' : t;
+    };
+    var head = ['Waktu', 'Marking', 'Aksi', 'Oleh', 'Role', 'Alamat Lama', 'Alamat Baru', 'Cara Kirim', 'Tanggal', 'Keterangan'];
+    var lines = [head.join(',')];
+    rows.forEach(function (r) {
+      lines.push([r.waktu, r.marking, r.aksi, r.oleh, r.role, r.alamatLama, r.alamatBaru, r.metode, r.tanggal, r.keterangan].map(escCsv).join(','));
+    });
+    return peta_ok_({ csv: lines.join('\r\n'), nama: 'riwayat-alamat-' + peta_dateKey_() + '.csv' });
+  });
+}
+
 function peta_clientPilihAlamat(payload, token) {
   return peta_run_(function () {
     var session = requireAuth_(token, 'peta_clientPilihAlamat');
