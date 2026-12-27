@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-515';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-516';
 
 
 
@@ -155,6 +155,7 @@ var CARGO_AUTH_POLICY_ = {
   peta_geocode: ['admin'],
   peta_saveAddress: ['admin', 'client'],
   peta_deleteAddress: ['admin', 'client'],
+  peta_dismissAlamatDb: ['admin', 'client'],
   peta_rapikanAlamat: ['admin'],
   peta_backfillWilayah: ['admin'],
   peta_confirmToday: ['admin'],
@@ -10138,6 +10139,7 @@ var CARGO_API_ALLOWED_ = {
   peta_geocode: true,
   peta_saveAddress: true,
   peta_deleteAddress: true,
+  peta_dismissAlamatDb: true,
   peta_rapikanAlamat: true,
   peta_backfillWilayah: true,
   peta_confirmToday: true,
@@ -12237,6 +12239,9 @@ function peta_clientAlamat(payload, token) {
     var contacts = peta_readContacts_(storeRows);
     var kirimMap = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
     if (!kirimMap || typeof kirimMap !== 'object') kirimMap = {};
+    /* F79-20261225-516: teks alamat DB yang sudah diabaikan client (tidak diminta lagi). */
+    var dismissMap = {};
+    try { dismissMap = peta_storeRead_('DBDISMISS', 'PETA_DBDISMISS_V1', storeRows) || {}; } catch (eDm) { dismissMap = {}; }
     /* F79-20261225-491: halaman Alamat memakai sumber status yang sama dengan Peta:
        klop = masterMarkDetails.isReadyToShip, siap/urgent = peta_readDispatch_.
        Dengan begitu client melihat marking "klop / siap" lebih dulu. */
@@ -12399,7 +12404,9 @@ function peta_clientAlamat(payload, token) {
       it.dbPhone = dbRec ? String(dbRec.phone || '') : '';
       var bookAddr = it.address ? String(it.address.address || '') : '';
       it.addressSumber = it.address ? String(it.address.sumber || '') : '';
-      it.adaAlamatBaru = Boolean(it.dbAddress && peta_normalAlamat_(it.dbAddress) !== peta_normalAlamat_(bookAddr));
+      var dbTeksNorm = peta_normalAlamat_(it.dbAddress);
+      var dismissTeks = dismissMap[peta_contactsKey_(it.marking)] || '';
+      it.adaAlamatBaru = Boolean(it.dbAddress && dbTeksNorm !== peta_normalAlamat_(bookAddr) && dismissTeks !== dbTeksNorm);
       /* F79-20261225-504: PIC ikut alamat yang dipakai; store lama (per marking)
          tetap jadi cadangan untuk data sebelum migrasi. */
       var kontakAlamat = (addr && addr.contacts instanceof Array) ? addr.contacts : [];
@@ -13824,4 +13831,31 @@ function peta_rapikanAlamatOnce_() {
     } catch (eLogR) {}
     return hasilR;
   } catch (eR) { return null; }
+}
+
+/* F79-20261225-516: client menandai "alamat baru dari Database" untuk marking ini
+   sudah diabaikan / dipakai alamat lain — supaya banner itu tidak muncul terus. */
+function peta_dismissAlamatDb(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'peta_dismissAlamatDb');
+    var marking = String((payload && payload.marking) || '').trim();
+    var teks = String((payload && payload.teks) || '').trim();
+    if (!marking) throw new Error('MARKING wajib diisi.');
+    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
+      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
+    }
+    var lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+    try {
+      var map = peta_storeRead_('DBDISMISS', 'PETA_DBDISMISS_V1') || {};
+      if (!map || typeof map !== 'object') map = {};
+      var key = peta_contactsKey_(marking);
+      var norm = peta_normalAlamat_(teks);
+      if (norm) map[key] = norm; else delete map[key];
+      peta_storeWrite_('DBDISMISS', map, 'PETA_DBDISMISS_V1');
+      return peta_ok_({ marking: marking, diabaikan: true });
+    } finally {
+      try { lock.releaseLock(); } catch (e) {}
+    }
+  });
 }

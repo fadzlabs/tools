@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-515';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-516';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -32417,7 +32417,7 @@ textarea::-webkit-scrollbar {
         };
         it.alamatTerakhir = String(d.lastUsed || '');
       }
-      it.adaAlamatBaru = false;
+      abaikanPromptAlamatDb(it);
       if (d && d.dbAddress) it.dbAddress = String(d.dbAddress);
       render();
     }).catch(function (e) {
@@ -32432,13 +32432,21 @@ textarea::-webkit-scrollbar {
     if (!it || !it.dbAddress) return;
     pilihAlamat(mark, it.dbAddress);
   };
+  /* F79-20261225-516: "Tetap alamat lama" menandai peringatan alamat-baru-dari-DB
+     sudah dilihat/diabaikan supaya tidak muncul terus walau alamat sudah dihapus. */
+  function abaikanPromptAlamatDb(it) {
+    if (!it) return;
+    if (it.dbAddress) {
+      try { callApi('peta_dismissAlamatDb', { marking: it.marking, teks: it.dbAddress }).catch(function () {}); } catch (e) {}
+    }
+    it.adaAlamatBaru = false;
+  }
   window.__alAbaikanBaru = function (el) {
     var mark = el && el.getAttribute ? el.getAttribute('data-mark') : '';
     var it = findItem(mark);
     if (!it) return;
-    var teks = it.address && it.address.address ? it.address.address : it.dbAddress;
-    if (!teks) { it.adaAlamatBaru = false; render(); return; }
-    pilihAlamat(mark, teks);
+    abaikanPromptAlamatDb(it);
+    renderSheet(); render();
   };
 
   window.__alHapusAlamat = function (id) {
@@ -32464,6 +32472,7 @@ textarea::-webkit-scrollbar {
         A.editAddrId = it.address ? Number(it.address.addressId) : 0;
       }
       A.addrDraft = null;
+      if (it.dbAddress) abaikanPromptAlamatDb(it);
       setMsg('Alamat dihapus.', 'ok');
       renderSheet(); render();
     }).catch(function (e) {
@@ -32614,6 +32623,7 @@ textarea::-webkit-scrollbar {
       else daftar.push(obj);
       A.cur.address = obj;
       A.cur.addressCount = daftar.length;
+      if (A.cur.adaAlamatBaru) abaikanPromptAlamatDb(A.cur);
       A.cur.adaAlamatBaru = false;
       A.editAddrId = idBaru;
       A.addrDraft = null;
