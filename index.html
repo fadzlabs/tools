@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-517';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-518';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -32050,9 +32050,9 @@ textarea::-webkit-scrollbar {
       var wl = wilayah(it);
       /* F79-20261225-517: kartu menampilkan ALAMAT LENGKAP; kecamatan/kota/provinsi
          dipisah dengan label supaya jelas dibaca client. */
-      var kecT = addrObj && addrObj.kecamatan ? String(addrObj.kecamatan) : '';
-      var kotaT = addrObj && addrObj.kota ? String(addrObj.kota) : '';
-      var provT = addrObj && addrObj.provinsi ? String(addrObj.provinsi) : '';
+      var kecT = addrObj && addrObj.kecamatan ? String(addrObj.kecamatan).replace(/^kecamatans+/i, '') : '';
+      var kotaT = addrObj && addrObj.kota ? String(addrObj.kota).replace(/^(kota|kabupaten)s+/i, '') : '';
+      var provT = addrObj && addrObj.provinsi ? String(addrObj.provinsi).replace(/^provinsis+/i, '') : '';
       var wilayahKartu = [
         kecT ? 'Kec. ' + kecT : '',
         kotaT ? 'Kota/Kab. ' + kotaT : '',
