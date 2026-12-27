@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-505';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-506';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -4378,6 +4378,34 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     </div>
   </div>
 
+  <!-- F79-20261225-506: admin atur jadwal kirim/ambil per marking -->
+  <div class="peta-overlay" id="peta-modal-jadwal" hidden>
+    <div class="peta-modal" role="dialog" aria-modal="true" aria-labelledby="peta-jadwal-title">
+      <div class="peta-modal-head">
+        <b id="peta-jadwal-title"><svg class="peta-ico"><use href="#peta-i-calendar"/></svg>Jadwal kirim / ambil</b>
+        <button type="button" class="peta-btn peta-btn-sm peta-btn-icon" id="peta-jadwal-close" title="Tutup" aria-label="Tutup"><svg class="peta-ico"><use href="#peta-i-close"/></svg></button>
+      </div>
+      <div class="peta-modal-body">
+        <div class="peta-note">Jadwal ini sama dengan yang dipilih client: tampil sebagai tag di kartu Peta, pil pengingat di kartu Muat, dan ikut dihitung saat hitung ulang harian jam 15:00.</div>
+        <label class="peta-field">Cara kirim
+          <select id="peta-jadwal-metode" class="peta-input">
+            <option value="kirim">Dikirim ke alamat</option>
+            <option value="pickup">Ambil sendiri di gudang</option>
+          </select>
+        </label>
+        <label class="peta-field">Tanggal jadwal (opsional)
+          <input type="date" id="peta-jadwal-date" class="peta-input">
+        </label>
+        <div class="peta-msg" id="peta-jadwal-msg" hidden></div>
+      </div>
+      <div class="peta-modal-foot">
+        <button type="button" class="peta-btn peta-btn-ghost" id="peta-jadwal-clear" title="Kosongkan jadwal"><svg class="peta-ico"><use href="#peta-i-trash"/></svg><span class="peta-label">Kosongkan</span></button>
+        <button type="button" class="peta-btn peta-btn-ghost" id="peta-jadwal-cancel">Tutup</button>
+        <button type="button" class="peta-btn peta-btn-primary" id="peta-jadwal-save" title="Simpan jadwal"><svg class="peta-ico"><use href="#peta-i-save"/></svg><span class="peta-label">Simpan jadwal</span></button>
+      </div>
+    </div>
+  </div>
+
   <div class="peta-overlay" id="peta-modal-rencana" hidden>
     <div class="peta-modal peta-modal-rencana" role="dialog" aria-modal="true" aria-labelledby="peta-rencana-title">
       <!-- F79-20261222-226: header Rencana 1 baris + chip tipis; peta tunggal dengan tab trip melayang di atas peta -->
@@ -6811,6 +6839,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       var btnCatatan = petaIcoBtn(infoParts.length ? 'Ubah catatan' : 'Tambah catatan', 'note');
       btnCatatan.addEventListener('click', function (e) { e.stopPropagation(); openNote(dest); });
       tools.appendChild(btnCatatan);
+      var btnJadwal = petaIcoBtn(dest.tanggalKirim ? 'Ubah jadwal kirim/ambil' : 'Atur jadwal kirim/ambil', 'calendar');
+      btnJadwal.addEventListener('click', function (e) { e.stopPropagation(); openJadwal(dest); });
+      tools.appendChild(btnJadwal);
       if (contacts.length) {
         var btnKontak = petaIcoBtn('Kontak / PIC (' + contacts.length + ')', 'phone');
         btnKontak.addEventListener('click', function (e) { e.stopPropagation(); openContacts(dest); });
@@ -7272,6 +7303,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (el.modalOrigin) el.modalOrigin.hidden = name !== 'origin';
     if (el.modalContacts) el.modalContacts.hidden = name !== 'contacts';
     if (el.modalNote) el.modalNote.hidden = name !== 'note';
+    if (el.modalJadwal) el.modalJadwal.hidden = name !== 'jadwal';
     if (el.modalArmada) el.modalArmada.hidden = name !== 'armada';
     if (el.modalRencana) el.modalRencana.hidden = name !== 'rencana';
     /* Kelas diletakkan pada elemen overlay itu sendiri (yang memang punya
@@ -7572,6 +7604,62 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     setTimeout(function () {
       if (el.noteInput) { try { el.noteInput.focus(); } catch (e) {} }
     }, 80);
+  }
+
+  /* F79-20261225-506: admin atur jadwal kirim/ambil (sama dengan pilihan client). */
+  function openJadwal(dest) {
+    if (!dest) return;
+    S.jadwalDest = dest;
+    if (el.jadwalTitle) el.jadwalTitle.innerHTML = '<svg class="peta-ico"><use href="#peta-i-calendar"/></svg>Jadwal — ' + esc(dest.marking);
+    if (el.jadwalMetode) el.jadwalMetode.value = dest.metode === 'pickup' ? 'pickup' : 'kirim';
+    if (el.jadwalDate) el.jadwalDate.value = dest.tanggalKirim || '';
+    if (el.jadwalMsg) { el.jadwalMsg.hidden = true; el.jadwalMsg.textContent = ''; }
+    setModal('jadwal');
+  }
+
+  function closeJadwal() {
+    S.jadwalDest = null;
+    if (S.modal === 'jadwal') setModal(null);
+  }
+
+  function simpanJadwal(payload) {
+    var dest = S.jadwalDest;
+    if (!dest || S.jadwalBusy) return;
+    S.jadwalBusy = true;
+    if (el.jadwalSave) el.jadwalSave.disabled = true;
+    api('peta_clientSaveKirim', payload).then(function (res) {
+      S.jadwalBusy = false;
+      if (el.jadwalSave) el.jadwalSave.disabled = false;
+      dest.metode = String((res && res.metode) || '');
+      dest.tanggalKirim = String((res && res.tanggal) || '');
+      dest.pickup = dest.metode === 'pickup';
+      closeJadwal();
+      toast(dest.tanggalKirim ? 'Jadwal disimpan.' : 'Jadwal dikosongkan.');
+      renderLegend();
+      var daftar = visibleDests();
+      renderMarkers(daftar);
+      renderList(daftar);
+    }).catch(function (err) {
+      S.jadwalBusy = false;
+      if (el.jadwalSave) el.jadwalSave.disabled = false;
+      if (el.jadwalMsg) { el.jadwalMsg.hidden = false; el.jadwalMsg.textContent = (err && err.message) ? err.message : String(err); }
+    });
+  }
+
+  function saveJadwalModal() {
+    var dest = S.jadwalDest;
+    if (!dest) return;
+    simpanJadwal({
+      marking: dest.marking,
+      metode: el.jadwalMetode ? el.jadwalMetode.value : 'kirim',
+      tanggal: el.jadwalDate ? String(el.jadwalDate.value || '').trim() : ''
+    });
+  }
+
+  function clearJadwalModal() {
+    var dest = S.jadwalDest;
+    if (!dest) return;
+    simpanJadwal({ marking: dest.marking, metode: '', tanggal: '' });
   }
 
   function closeNote() {
@@ -8385,6 +8473,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     el.modalQuick = $('peta-modal-quick');
     el.modalOrigin = $('peta-modal-origin');
     el.modalContacts = $('peta-modal-contacts');
+    el.modalJadwal = $('peta-modal-jadwal');
+    el.jadwalTitle = $('peta-jadwal-title');
+    el.jadwalMetode = $('peta-jadwal-metode');
+    el.jadwalDate = $('peta-jadwal-date');
+    el.jadwalMsg = $('peta-jadwal-msg');
+    el.jadwalSave = $('peta-jadwal-save');
+    el.jadwalClear = $('peta-jadwal-clear');
     el.modalNote = $('peta-modal-note');
     el.noteTitle = $('peta-note-title');
     el.noteInput = $('peta-note-input');
@@ -8867,6 +8962,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (el.contactsSave) el.contactsSave.addEventListener('click', saveContacts);
     var contactsCancel = $('peta-contacts-cancel');
     if (contactsCancel) contactsCancel.addEventListener('click', closeContacts);
+    if (el.jadwalSave) el.jadwalSave.addEventListener('click', saveJadwalModal);
+    if (el.jadwalClear) el.jadwalClear.addEventListener('click', clearJadwalModal);
+    var jadwalClose = $('peta-jadwal-close');
+    if (jadwalClose) jadwalClose.addEventListener('click', closeJadwal);
+    var jadwalCancel = $('peta-jadwal-cancel');
+    if (jadwalCancel) jadwalCancel.addEventListener('click', closeJadwal);
     if (el.noteSave) el.noteSave.addEventListener('click', saveNoteModal);
     if (el.noteClear) el.noteClear.addEventListener('click', function () {
       if (el.noteInput) el.noteInput.value = '';
