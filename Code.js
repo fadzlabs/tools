@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-506';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-507';
 
 
 
@@ -12185,7 +12185,21 @@ function peta_clientAlamat(payload, token) {
         return clientPairInScope_(scopeKlien, m.sinNum, m.mark) && clientAliasMatch_(scopeKlien, m.customer);
       });
     }
-    var book = peta_readAddressBook_(sheets.address);
+    /* F79-20261225-507: peta_readAddressBook_ mengembalikan ARRAY alamat, bukan
+       map per marking. Dulu hasilnya diakses langsung `book[markKey]` sehingga
+       selalu kosong: alamat & titik yang sudah ada di Peta Pengiriman tidak
+       pernah terbaca di halaman Alamat client (semua jatuh ke teks Customer
+       Database tanpa titik). Sekarang dikelompokkan per marking dulu. */
+    var bookList = peta_readAddressBook_(sheets.address) || [];
+    var book = {};
+    bookList.forEach(function (a) {
+      var kb = String(a.marking || '').trim().toUpperCase();
+      if (!kb) return;
+      if (!book[kb]) book[kb] = [];
+      book[kb].push(a);
+      var kn = peta_normMarkKey_(kb);
+      if (kn && kn !== kb && !book[kn]) book[kn] = book[kb];
+    });
     var storeRows = peta_readStoreRows_();
     var contacts = peta_readContacts_(storeRows);
     var kirimMap = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
@@ -12258,7 +12272,7 @@ function peta_clientAlamat(payload, token) {
        bawah (tanpa titik), jadi data yang tampil tetap sama. Titik bisa dilengkapi
        lewat form alamat (Cari lokasi) saat diperlukan. */
     items.forEach(function (it) {
-      var listAddr = (book && book[it.markKey]) ? book[it.markKey] : [];
+      var listAddr = (book && (book[it.markKey] || book[peta_normMarkKey_(it.markKey)])) ? (book[it.markKey] || book[peta_normMarkKey_(it.markKey)]) : [];
       /* F79-20261225-491: SATU sumber alamat = Address Book (sudah digabung dengan
          Customer Database). Default = alamat yang PALING TERAKHIR dipakai.
          Alamat baru tidak pernah menimpa pilihan sebelumnya. */
