@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-502';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-503';
 
 
 
@@ -12120,8 +12120,9 @@ function peta_clientAlamat(payload, token) {
       var nD = peta_normMarkKey_(kD);
       if (nD) dispatchNorm[nD] = dispatchMap[kD];
     });
-    var klopSetAlamat = {};
-    try { klopSetAlamat = peta_klopMarkSet_(ss) || {}; } catch (eKlopAl) { klopSetAlamat = {}; }
+    /* F79-20261225-503: peta_klopMarkSet_(ss) dihapus dari sini — hasilnya tidak
+       pernah dipakai (klop sudah diambil dari peta_stokKlopSet_ di bawah), padahal
+       saat cache kosong fungsi itu menghitung ulang Master Data + Activity (~5 dtk). */
     /* F79-20261225-500: stok + klop dari sumber yang sama dengan Peta. */
     var stokKlopSet = { klop: {}, stok: {} };
     try { stokKlopSet = peta_stokKlopSet_(ss) || stokKlopSet; } catch (eStokAl) { stokKlopSet = { klop: {}, stok: {} }; }
@@ -12165,22 +12166,13 @@ function peta_clientAlamat(payload, token) {
        Customer Database yang belum punya titik di Address Book diisikan otomatis
        (paling banyak PETA_SEED_MAX_ marking per pembukaan) dan DISIMPAN permanen,
        jadi kedua sumber menyatu dan kuota geocode tidak habis sekaligus. */
-    var kandidatSeed = [];
-    items.forEach(function (it) {
-      if ((book && book[it.markKey] && book[it.markKey].length)) return;
-      var dbRec0 = dbMap[it.markKey];
-      if (!dbRec0 || !dbRec0.address) return;
-      kandidatSeed.push({ marking: it.marking, address: dbRec0.address });
-    });
-    if (kandidatSeed.length) {
-      var sudahSeed = 0;
-      try {
-        sudahSeed = peta_seedAddressBookDariDb_(sheets.address, kandidatSeed, PETA_SEED_MAX_);
-      } catch (eSeed) { sudahSeed = 0; }
-      if (sudahSeed > 0) {
-        book = peta_readAddressBook_(sheets.address);
-      }
-    }
+    /* F79-20261225-503: seeding Address Book DIHENTIKAN di sini. Dulu setiap buka
+       halaman Alamat meng-geocode sampai 10 alamat dari Customer Database secara
+       sinkron (UrlFetch berurutan) — peta_clientAlamat jadi 17–29 detik dan itu
+       terjadi di setiap pembukaan karena marking berikutnya terus menyusul.
+       Alamat dari Customer Database sudah dipakai langsung oleh fallback dbMap di
+       bawah (tanpa titik), jadi data yang tampil tetap sama. Titik bisa dilengkapi
+       lewat form alamat (Cari lokasi) saat diperlukan. */
     items.forEach(function (it) {
       var listAddr = (book && book[it.markKey]) ? book[it.markKey] : [];
       /* F79-20261225-491: SATU sumber alamat = Address Book (sudah digabung dengan
