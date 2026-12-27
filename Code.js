@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-484';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-486';
 
 
 
@@ -126,6 +126,7 @@ var CARGO_ACTIVE_SESSION_ = null;
 // Satu tabel izin: fungsi publik -> role yang boleh. Tambah 'staff' di sini bila perlu.
 var CARGO_AUTH_POLICY_ = {
   getInitialData: ['admin', 'client'],
+  authStatus: ['admin', 'client'], /* F79-20261225-485: cek sesi masih sah (PIN berubah = keluar) */
   saveActivityBatch: ['admin'],
   editActivityRow: ['admin'],
   voidActivityRow: ['admin'],
@@ -149,14 +150,16 @@ var CARGO_AUTH_POLICY_ = {
   peta_getRoute: ['admin'],
   peta_getPlan: ['admin'],
   peta_savePlan: ['admin'],
-  peta_geocode: ['admin'],
-  peta_saveAddress: ['admin'],
+  peta_geocode: ['admin', 'client'],
+  peta_saveAddress: ['admin', 'client'],
   peta_backfillWilayah: ['admin'],
   peta_confirmToday: ['admin'],
   peta_setDispatch: ['admin'],
   peta_clearDispatches: ['admin'],
   peta_saveOrigin: ['admin'],
-  peta_saveContacts: ['admin'],
+  peta_saveContacts: ['admin', 'client'],
+  peta_clientAlamat: ['admin', 'client'],
+  peta_clientSaveKirim: ['admin', 'client'],
   peta_saveNote: ['admin'],
   peta_syncInfo: ['admin'],
   ai_saranRute: ['admin'],
@@ -431,6 +434,25 @@ function requireAuth_(token, fnName) {
   }
   CARGO_ACTIVE_SESSION_ = session;
   return session;
+}
+
+/* F79-20261225-485: cek sesi langsung dari sheet Users (tanpa cache).
+   Dipakai klien untuk tahu kalau PIN sudah diganti / akun dinonaktifkan. */
+function authStatus(token) {
+  var t = normalizeAuthText_(token);
+  if (!t) throw new Error('AUTH_REQUIRED: Sesi tidak ditemukan. Silakan login.');
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var users = readUsersRows_(ss, false);
+  var secret = getAuthSecret_();
+  var map = {};
+  (users.rows || []).forEach(function (r) {
+    if (!r.pin || r.duplicate || r.status !== 'aktif' || !r.role) return;
+    map[hmacHex_(r.pin, secret)] = { name: r.name || '', role: r.role, client: r.client || '' };
+  });
+  var session = map[t];
+  if (!session) throw new Error('AUTH_REQUIRED: PIN atau sesi sudah tidak berlaku. Silakan login lagi.');
+  CARGO_ACTIVE_SESSION_ = session;
+  return { ok: true, name: session.name, role: session.role, client: session.client };
 }
 
 function login(pinInput) {
@@ -10609,9 +10631,16 @@ function peta_readContacts_(optRows) {
       var name = String((list[i] && list[i].name) || '').trim().slice(0, 80);
       var phone = String((list[i] && list[i].phone) || '').replace(/\s+/g, ' ').trim().slice(0, 30);
       if (!name && !phone) continue;
-      clean.push({ name: name, phone: phone });
+      clean.push({ name: name, phone: phone, main: !!(list[i] && list[i].main === true) });
     }
-    if (clean.length) out[key] = clean;
+    if (clean.length) {
+      var adaUtama = false;
+      for (var cj = 0; cj < clean.length; cj++) {
+        if (clean[cj].main) { if (adaUtama) clean[cj].main = false; else adaUtama = true; }
+      }
+      if (!adaUtama) clean[0].main = true;
+      out[key] = clean;
+    }
   });
   return out;
 }
@@ -11777,6 +11806,9 @@ function peta_saveAddress(payload, token) {
     }
 
     if (!marking) throw new Error('MARKING wajib diisi.');
+    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
+      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
+    }
     if (address.length < 5) throw new Error('Alamat terlalu pendek.');
     if (!isFinite(lat) || !isFinite(lng) || !peta_inServiceArea_(lat, lng)) {
       throw new Error('Koordinat di luar area layanan (hanya Banten, DKI Jakarta, Jawa Barat).');
@@ -11854,6 +11886,101 @@ function peta_saveAddress(payload, token) {
         sumberWilayah: sumberWilayah,
         filledCustomerDb: filled
       });
+    } finally {
+      try { lock.releaseLock(); } catch (e) {}
+    }
+  });
+}
+
+/* F79-20261225-486: cek marking milik client (lingkup kolom G 'Customer' di Master). */
+function peta_markMilikClient_(session, marking) {
+  var target = String(marking || '').trim().toUpperCase();
+  if (!target) return false;
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var master = getMasterSummary_(ss, {});
+  var scope = buildClientScope_(session.client, master);
+  return master.some(function (m) {
+    return String(m.mark || '').trim().toUpperCase() === target && clientPairInScope_(scope, m.sinNum, m.mark) && clientAliasMatch_(scope, m.customer);
+  });
+}
+
+/* F79-20261225-486: data halaman Alamat untuk client (alamat, PIC, cara kirim). */
+function peta_clientAlamat(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'peta_clientAlamat');
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheets = peta_ensureSheets_(ss);
+    var master = getMasterSummary_(ss, {});
+    var rows = master;
+    if (session.role === 'client') {
+      var scope = buildClientScope_(session.client, master);
+      rows = (master || []).filter(function (m) {
+        return clientPairInScope_(scope, m.sinNum, m.mark) && clientAliasMatch_(scope, m.customer);
+      });
+    }
+    var book = peta_readAddressBook_(sheets.address);
+    var storeRows = peta_readStoreRows_();
+    var contacts = peta_readContacts_(storeRows);
+    var kirimMap = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
+    if (!kirimMap || typeof kirimMap !== 'object') kirimMap = {};
+    var items = [];
+    var seen = {};
+    (rows || []).forEach(function (m) {
+      var mark = String(m.mark || '').trim();
+      var markUp = mark.toUpperCase();
+      if (!markUp) return;
+      if (!seen[markUp]) {
+        seen[markUp] = { marking: mark, sinList: [], customer: m.customer || '', markKey: markUp };
+        items.push(seen[markUp]);
+      }
+      var sin = String(m.sinCode || m.sinNum || '').trim();
+      if (sin && seen[markUp].sinList.indexOf(sin) === -1) seen[markUp].sinList.push(sin);
+    });
+    items.forEach(function (it) {
+      var listAddr = (book && book[it.markKey]) ? book[it.markKey] : [];
+      var addr = null;
+      for (var i = 0; i < listAddr.length; i++) { if (listAddr[i].isDefault) { addr = listAddr[i]; break; } }
+      if (!addr && listAddr.length) addr = listAddr[0];
+      it.address = addr ? {
+        addressId: addr.id, address: addr.address || '', lat: addr.lat, lng: addr.lng,
+        presisi: addr.presisi || '', sumber: addr.sumber || '',
+        kecamatan: addr.kecamatan || '', kota: addr.kota || '', provinsi: addr.provinsi || ''
+      } : null;
+      it.addressCount = listAddr.length;
+      it.contacts = contacts[peta_contactsKey_(it.marking)] || [];
+      var kr = kirimMap[peta_contactsKey_(it.marking)] || {};
+      it.metode = String(kr.metode || '');
+      it.tanggal = String(kr.tanggal || '');
+    });
+    items.sort(function (a, b) { return String(a.marking).localeCompare(String(b.marking)); });
+    return peta_ok_({ items: items, role: session.role, client: session.client || '' });
+  });
+}
+
+/* F79-20261225-486: simpan pilihan ambil sendiri / dikirim + tanggal opsional. */
+function peta_clientSaveKirim(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'peta_clientSaveKirim');
+    var marking = String((payload && payload.marking) || '').trim();
+    if (!marking) throw new Error('MARKING wajib diisi.');
+    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
+      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
+    }
+    var metode = String((payload && payload.metode) || '').toLowerCase();
+    if (['pickup', 'kirim', ''].indexOf(metode) === -1) metode = '';
+    var tanggal = String((payload && payload.tanggal) || '').trim().slice(0, 10);
+    if (tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal tidak valid.');
+    if (metode === '' && tanggal) tanggal = '';
+    var key = peta_contactsKey_(marking);
+    var lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+    try {
+      var map = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1');
+      if (!map || typeof map !== 'object') map = {};
+      if (metode) map[key] = { metode: metode, tanggal: tanggal };
+      else delete map[key];
+      peta_storeWrite_('KIRIM', map, 'PETA_KIRIM_V1');
+      return peta_ok_({ marking: marking, metode: metode, tanggal: tanggal });
     } finally {
       try { lock.releaseLock(); } catch (e) {}
     }
@@ -12000,7 +12127,7 @@ function peta_clearDispatches(payload, token) {
 
 function peta_saveContacts(payload, token) {
   return peta_run_(function () {
-    requireAuth_(token, 'peta_saveContacts');
+    var session = requireAuth_(token, 'peta_saveContacts');
     var marking = String((payload && payload.marking) || '').trim();
     if (!marking) throw new Error('MARKING wajib diisi.');
     var raw = (payload && payload.contacts) || [];
@@ -12010,18 +12137,44 @@ function peta_saveContacts(payload, token) {
       var name = String((raw[i] && raw[i].name) || '').trim().slice(0, 80);
       var phone = String((raw[i] && raw[i].phone) || '').replace(/\s+/g, ' ').trim().slice(0, 30);
       if (!name && !phone) continue;
-      clean.push({ name: name, phone: phone });
+      var mainFlag = null;
+      try { if (raw[i] && Object.prototype.hasOwnProperty.call(raw[i], 'main')) mainFlag = (raw[i].main === true); } catch (eM) {}
+      clean.push({ name: name, phone: phone, main: mainFlag === true, _adaFlag: mainFlag !== null });
     }
+    var adaMainInput = false;
+    for (var ci = 0; ci < clean.length; ci++) { if (clean[ci]._adaFlag) adaMainInput = true; }
 
     var key = peta_contactsKey_(marking);
+    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
+      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
+    }
     var lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
       var map = peta_readContacts_();
-      if (clean.length) map[key] = clean;
+      var oldList = map[key] || [];
+      if (clean.length && !adaMainInput) {
+        var oldMain = null;
+        for (var om = 0; om < oldList.length; om++) { if (oldList[om] && oldList[om].main) { oldMain = oldList[om]; break; } }
+        if (!oldMain && oldList.length) oldMain = oldList[0];
+        var ketemu = false;
+        if (oldMain) {
+          for (var cm = 0; cm < clean.length; cm++) {
+            if (clean[cm].name === oldMain.name && clean[cm].phone === oldMain.phone) { clean[cm].main = true; ketemu = true; break; }
+          }
+        }
+        if (!ketemu) clean[0].main = true;
+      }
+      var adaMain = false;
+      for (var kM = 0; kM < clean.length; kM++) {
+        if (clean[kM].main) { if (adaMain) clean[kM].main = false; else adaMain = true; }
+      }
+      if (clean.length && !adaMain) clean[0].main = true;
+      var bersih = clean.map(function (c) { return { name: c.name, phone: c.phone, main: !!c.main }; });
+      if (bersih.length) map[key] = bersih;
       else delete map[key];
       peta_writeContacts_(map);
-      return peta_ok_({ marking: marking, contacts: clean });
+      return peta_ok_({ marking: marking, contacts: bersih });
     } finally {
       try { lock.releaseLock(); } catch (e) {}
     }
