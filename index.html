@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-511';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-512';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -9690,18 +9690,28 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var kini = origin;
     var waktuM = mulaiM;
     while (sisa.length) {
+      /* F79-20261225-512: stop yang belum buka (tiba jauh sebelum jam buka) ditunda
+         ke belakang bila masih ada kandidat lain yang bisa dilayani sekarang. */
+      var calonG = sisa.filter(function (x) {
+        var jB = (x.c && x.c.jamOperasional) || {};
+        if (jB.buka == null) return true;
+        var dX = jarakG(kini, x.c.titik);
+        var tibaX = waktuM + durasiLegG(dX, waktuM) + bongkarM;
+        return tibaX >= Number(jB.buka) - 15;
+      });
+      if (!calonG.length) calonG = sisa;
       var terdekat = null, jarakTerdekat = Infinity;
-      sisa.forEach(function (x) {
+      calonG.forEach(function (x) {
         var d = jarakG(kini, x.c.titik);
         if (d < jarakTerdekat - 1e-9 || (Math.abs(d - jarakTerdekat) <= 1e-9 && terdekat && String(x.c.marking) < String(terdekat.c.marking))) {
           jarakTerdekat = d; terdekat = x;
         }
       });
       var dipilih = terdekat;
-      if (mode !== 'searah' && terdekat && sisa.length > 1) {
+      if (mode !== 'searah' && terdekat && calonG.length > 1) {
         var tibaSetelahTerdekat = waktuM + durasiLegG(jarakTerdekat, waktuM) + bongkarM;
         var rawan = null, rawanMin = Infinity;
-        sisa.forEach(function (y) {
+        calonG.forEach(function (y) {
           if (y === terdekat) return;
           var j = (y.c && y.c.jamOperasional) || {};
           if (j.tutup == null) return;
