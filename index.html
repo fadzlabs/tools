@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-487';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-488';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15190,7 +15190,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     syncOutSessionBadge();
 
-    initMobileFloorplanInteractions();
+    /* F79-20261225-488: pemanggilan initMobileFloorplanInteractions() DIHAPUS dari sini.
+       Akar masalah: fungsi itu dideklarasikan di blok <script> denah pintar yang baru
+       dieksekusi SESUDAH blok ini, jadi memanggilnya di initializeApp selalu melempar
+       "ReferenceError: initMobileFloorplanInteractions is not defined" dan
+       startAutoRefresh() di bawahnya ikut tidak pernah jalan.
+       Inisialisasi denah sekarang hanya satu pintu: blok denah memanggilnya sendiri
+       setelah #warehouseCanvas tersedia (lihat "initMobileFloorplanInteractions();"
+       di akhir blok denah). */
 
     startAutoRefresh();
 
