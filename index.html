@@ -1080,14 +1080,24 @@
     .pill-gudang.zero { background: #f3f4f6; color: #9ca3af; font-weight: 600; }
     /* F79-20261225-460: baris 1 (SIN · TN · P · MARK), baris 2 (Man · B1/B2 · Lama · Total),
        baris 3 (Catatan · Jejak · Undo + counter) — rapat, angka tebal, label kalem. */
-    #tallyList .mark-name .mk-partai { font-size: 11px; font-weight: 700; color: var(--muted); }
-    #tallyList .mark-name .mk-mark { font-weight: 800; letter-spacing: -0.01em; }
-    #tallyList .mark-name .mk-cli { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+    #tallyList .mark-name .mk-partai, #outCardList .mark-name .mk-partai { font-size: 11px; font-weight: 700; color: var(--muted); }
+    #tallyList .mark-name .mk-mark, #outCardList .mark-name .mk-mark { font-weight: 800; letter-spacing: -0.01em; }
+    #tallyList .mark-name .mk-cli, #outCardList .mark-name .mk-cli { font-size: 11.5px; font-weight: 600; color: var(--muted); }
     /* F79-20261225-471: angka kartu Bongkar jadi pill bulat seperti kartu Muat (Stok / Muat). */
     #tallyList .mark-sub .ms-i {
       font-size: 11px; font-weight: 700; color: #374151; white-space: nowrap;
       background: #f3f4f6; border-radius: 999px; padding: 2px 8px; line-height: 1.5;
     }
+    /* F79-20261225-481: kartu Muat disamakan dengan kartu Bongkar — pill angka & rapat. */
+    #outCardList .mark-sub .ms-i {
+      font-size: 11px; font-weight: 700; color: #374151; white-space: nowrap;
+      background: #f3f4f6; border-radius: 999px; padding: 2px 8px; line-height: 1.5;
+    }
+    #outCardList .tally-item { padding: 7px 8px; margin-bottom: 5px; }
+    #outCardList .thumb-stepper-row.tally-stepper-row { margin-top: 5px; }
+    #outCardList .mark-sub { margin-top: 2px; gap: 4px; }
+    #outCardList .thumb-stepper-row .tally-quick-actions { margin-left: auto; gap: 2px; }
+    #outCardList .thumb-stepper-row .tally-icon-btn { width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; }
     #tallyList .mark-sub .ms-i b { color: var(--text); font-weight: 800; }
 
     #tallyList .mark-sub .ms-batch { display: inline-flex; flex-wrap: wrap; gap: 3px; }
@@ -22870,58 +22880,19 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           <div class="tally-top-main">
 
             <div class="mark-name mark-name-lg">
-
-              <span class="badge" style="background:${col.bg}; color:${col.hex}; border:1px solid ${col.hex}; margin-right:5px; vertical-align:middle;">${escapeHtml(sinCode)}</span>
-
-              ${escapeHtml(t.mark)}
-
+              <span class="mk-mark">${escapeHtml(t.mark)}</span> <span class="mk-cli">(${escapeHtml(t.client || '-')})</span>
+              <span class="badge" style="background:${col.bg}; color:${col.hex}; border:1px solid ${col.hex}; margin-right:4px; vertical-align:middle;">${escapeHtml(sinCode)}</span>
+              <span class="tn-focus-pill" data-role="item-tn-pill" data-sin-num="${escapeHtml(t.sinNum)}">TN: ${escapeHtml(itemTn)}</span>
+              ${meta.partai ? `<span class="mk-partai">P: <b>${escapeHtml(meta.partai)}</b></span>` : ''}
             </div>
-
-            <div class="mark-sub">
-
-              <span class="sesi-pill">Sesi #${sesiNo}</span>
-
-              <span>TN: <b>${escapeHtml(itemTn)}</b></span>
-
-              ${meta.partai ? `<span>• P: <b>${escapeHtml(meta.partai)}</b></span>` : ''}
-
+            <div class="mark-sub tally-split-tags">
+              <span class="ms-i">Stok: <b>${t.balanceQty}</b></span>
+              <span data-role="muat-pill" class="pill-baru ${queuedQty === 0 ? 'zero' : ''}" style="${queuedQty > 0 ? `background:${col.hex};` : ''}">Muat: ${queuedQty}</span>
+              <span class="ms-i">Sesi #${sesiNo}</span>
             </div>
-
-            <div class="split-qty-row tally-split-row">
-
-              <div class="tally-split-tags">
-
-                <span class="pill-lama">Stok: <b>${t.balanceQty}</b></span>
-
-                <span data-role="muat-pill" class="pill-baru ${queuedQty === 0 ? 'zero' : ''}" style="${queuedQty > 0 ? `background:${col.hex};` : ''}">Muat: ${queuedQty}</span>
-
-                <!-- F79-20261222-239: badge "Konfirmasi" dihapus dari kartu Muat — info kerjaan supir, urusan rute tetap jalan -->
-
-              </div>
-
-              <div class="tally-quick-actions">
-
-                <button type="button" data-role="note-btn" class="tally-icon-btn ${qObj && (remarkText || isTallyPopoverOpen(key, 'note', 'out')) ? 'active' : ''}" ${qObj ? '' : 'disabled'} onclick="toggleOutNotePopover(event, '${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}')" title="${qObj ? 'Catatan' : 'Tambah qty dulu'}" aria-label="Catatan">
-
-                  <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-
-                  <span data-role="note-dot" class="tally-icon-dot" style="display:${remarkText ? 'block' : 'none'};"></span>
-
-                </button>
-
-                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail', 'out') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleOutTrailPopover(event, '${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}')" title="Jejak Muat" aria-label="Jejak Muat">
-
-                  <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
-
-                </button>
-
-              </div>
-
-            </div>
-
           </div>
-
-          <div class="tally-status-badge" style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
+          
+<div class="tally-status-badge" style="display:flex; flex-direction:column; align-items:flex-end; gap:4px;">
 
             <span class="badge ${isKlop ? 'badge-klop' : 'badge-idle'}">${isKlop ? '✓ Klop' : `${t.receivedQty}/${t.manifestQty}`}</span>
 
@@ -22953,6 +22924,23 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           </div>
 
+          <div class="tally-quick-actions">
+
+                <button type="button" data-role="note-btn" class="tally-icon-btn ${qObj && (remarkText || isTallyPopoverOpen(key, 'note', 'out')) ? 'active' : ''}" ${qObj ? '' : 'disabled'} onclick="toggleOutNotePopover(event, '${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}')" title="${qObj ? 'Catatan' : 'Tambah qty dulu'}" aria-label="Catatan">
+
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+
+                  <span data-role="note-dot" class="tally-icon-dot" style="display:${remarkText ? 'block' : 'none'};"></span>
+
+                </button>
+
+                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail', 'out') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleOutTrailPopover(event, '${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}')" title="Jejak Muat" aria-label="Jejak Muat">
+
+                  <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
+
+                </button>
+
+              </div>
         </div>
 
         <div data-role="dim-est" style="font-size:10.5px; color:var(--muted); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(formatCardDimText(t.sinNum, t.mark, queuedQty))}</div>
