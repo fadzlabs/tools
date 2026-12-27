@@ -231,7 +231,7 @@ function buildClientScope_(clientRaw, masterList) {
   var pairs = {};
   var pairCount = 0;
   (masterList || []).forEach(function (m) {
-    if (!aliasKeys[normalizeClientName_(m.client)]) return;
+    if (!aliasKeys[normalizeClientName_(m.customer)]) return; /* F79-20261225-482: cocokkan ke kolom G 'Customer' */
     var key = clientPairKey_(m.sinNum, m.mark);
     if (!key) return;
     if (!pairs[key]) { pairs[key] = true; pairCount++; }
@@ -262,11 +262,11 @@ function buildClientPayload_(payload, scope, session, fullActivities) {
   Object.keys(payload || {}).forEach(function (k) { out[k] = payload[k]; });
 
   out.master = (payload.master || []).filter(function (m) {
-    return clientPairInScope_(scope, m.sinNum, m.mark) && clientAliasMatch_(scope, m.client);
+    return clientPairInScope_(scope, m.sinNum, m.mark) && clientAliasMatch_(scope, m.customer);
   });
 
   out.masterMarkDetails = (payload.masterMarkDetails || []).filter(function (d) {
-    return clientPairInScope_(scope, d.sinNum, d.mark) && clientAliasMatch_(scope, d.client);
+    return clientPairInScope_(scope, d.sinNum, d.mark) && clientAliasMatch_(scope, d.customer);
   }).map(function (d) {
     var row = {};
     Object.keys(d || {}).forEach(function (k) { row[k] = d[k]; });
@@ -539,7 +539,7 @@ function getUsersCheck(token) {
       pairCount = scope.pairCount;
       var marks = {};
       (master || []).forEach(function (m) {
-        if (!clientAliasMatch_(scope, m.client)) return;
+        if (!clientAliasMatch_(scope, m.customer)) return;
         var mk = safeStr_(m.mark).trim().toUpperCase();
         if (mk) marks[mk] = true;
       });
@@ -839,7 +839,7 @@ function getInitialData(token, expectedRevision) {
         throw new Error('Client "' + normalizeAuthText_(session.client) + '" tidak ditemukan di Master Data.');
       }
       payloadMaster = master.filter(function (m) {
-        return clientPairInScope_(scope, m.sinNum, m.mark) && clientAliasMatch_(scope, m.client);
+        return clientPairInScope_(scope, m.sinNum, m.mark) && clientAliasMatch_(scope, m.customer);
       });
       payloadActivities = activities.filter(function (a) {
         return clientPairInScope_(scope, a.sin, a.client);
@@ -1631,6 +1631,8 @@ function buildMasterMarkDetails_(masterList, activities, activityIndex, precompu
       sinNum: cleanSin,
 
       client: m.client || 'Tanpa Client',
+
+      customer: m.customer || 'Tanpa Client', /* F79-20261225-482 */
 
       mark: m.mark,
 
@@ -2856,6 +2858,11 @@ function getMasterSummary_(ss, dataCache) {
 
     ) || 'Tanpa Client';
 
+    /* F79-20261225-482: kolom G "Customer" = identitas client untuk LOGIN + FILTER.
+       Kolom D "Customer Category" tetap jadi field client untuk LAPORAN WA.
+       Kalau kolom G kosong -> 'Tanpa Client' (tidak masuk lingkup client mana pun). */
+    const customerName = safeStr_(idxCust >= 0 ? row[idxCust] : '', tz) || 'Tanpa Client';
+
 
 
     const pkgs = idxPkgs >= 0 ? safeNum_(row[idxPkgs], 0) : 0;
@@ -2870,7 +2877,7 @@ function getMasterSummary_(ss, dataCache) {
 
     const arrivalVal = idxArrival >= 0 ? safeStr_((dispRow && dispRow[idxArrival - displayMin]) || row[idxArrival], tz) : '';
 
-    const key = sinNum + '||' + clientName.toUpperCase() + '||' + mark.toUpperCase();
+    const key = sinNum + '||' + clientName.toUpperCase() + '||' + customerName.toUpperCase() + '||' + mark.toUpperCase();
 
 
 
@@ -2883,6 +2890,8 @@ function getMasterSummary_(ss, dataCache) {
         sinNum: sinNum,
 
         client: clientName,
+
+        customer: customerName, /* F79-20261225-482: kolom G */
 
         mark: mark,
 
