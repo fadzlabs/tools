@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-508';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-509';
 
 
 
@@ -162,6 +162,7 @@ var CARGO_AUTH_POLICY_ = {
   peta_saveContacts: ['admin', 'client'],
   peta_clientAlamat: ['admin', 'client'],
   peta_clientSaveKirim: ['admin', 'client'],
+  peta_clientUrgent: ['admin', 'client'],
   peta_clientPilihAlamat: ['admin', 'client'],
   peta_clientAlamatLog: ['admin', 'client'],
   peta_clientAlamatLogCsv: ['admin', 'client'],
@@ -10142,6 +10143,7 @@ var CARGO_API_ALLOWED_ = {
   peta_saveContacts: true,
   peta_clientAlamat: true,
   peta_clientSaveKirim: true,
+  peta_clientUrgent: true,
   peta_clientPilihAlamat: true,
   peta_clientAlamatLog: true,
   peta_clientAlamatLogCsv: true,
@@ -12417,6 +12419,53 @@ function peta_clientSaveKirim(payload, token) {
         keterangan: lamaKirim ? ('Sebelumnya: ' + lamaKirim) : ''
       });
       return peta_ok_({ marking: marking, metode: metode, tanggal: tanggal });
+    } finally {
+      try { lock.releaseLock(); } catch (e) {}
+    }
+  });
+}
+
+/* F79-20261225-509: client boleh menandai/membatalkan URGENT untuk marking miliknya.
+   Hanya marking klop (siap kirim) yang boleh urgent, sama seperti aturan Peta admin.
+   Status urgent dari client langsung terlihat di Peta Pengiriman (tier merah). */
+function peta_clientUrgent(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'peta_clientUrgent');
+    var marking = String((payload && payload.marking) || '').trim();
+    if (!marking) throw new Error('MARKING wajib diisi.');
+    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
+      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
+    }
+    var minta = payload && payload.urgent === true;
+    var key = marking.toUpperCase();
+    if (minta) {
+      var klopSet = peta_klopMarkSet_(SpreadsheetApp.getActiveSpreadsheet());
+      var normKey = key.replace(/[^A-Z0-9]+/g, '');
+      if (!klopSet[normKey]) {
+        throw new Error('Marking "' + marking + '" belum klop (qty masuk belum sama dengan manifest). Urgent hanya untuk marking Siap Kirim.');
+      }
+    }
+    var lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+    try {
+      var map = peta_readDispatch_();
+      var stamp = peta_stamp_();
+      var cur = map[key] ? String(map[key].status || '') : '';
+      if (minta) {
+        map[key] = { status: 'urgent', at: stamp };
+      } else if (cur === 'urgent') {
+        delete map[key];
+      }
+      peta_writeDispatch_(map);
+      try {
+        peta_logTulis_({
+          marking: marking, aksi: minta ? 'Minta Urgent' : 'Batal Urgent',
+          oleh: String((session && (session.name || session.role)) || 'client'),
+          role: session.role || '',
+          keterangan: 'Status sebelumnya: ' + (cur || '-')
+        });
+      } catch (eLog) {}
+      return peta_ok_({ marking: marking, urgent: minta, status: minta ? 'urgent' : (cur === 'urgent' ? 'none' : cur) });
     } finally {
       try { lock.releaseLock(); } catch (e) {}
     }

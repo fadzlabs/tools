@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-508';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-509';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -31951,8 +31951,11 @@ textarea::-webkit-scrollbar {
           + '</div></div>'
         : '';
       var tanda = tandaStatus(st);
-      var pill = it.metode === 'pickup' ? '<span class="al-tag al-tag-pickup">Ambil sendiri</span>'
-        : (it.metode === 'kirim' ? '<span class="al-tag al-tag-kirim">Dikirim</span>' : '<span class="al-tag">Cara kirim belum dipilih</span>');
+      /* F79-20261225-509: bila marking sudah punya alamat, default cara kirim = Dikirim
+         (bukan "belum dipilih"). Client tetap bisa ganti ke Ambil sendiri. */
+      var metodeEfektif = it.metode || (it.address && it.address.address ? 'kirim' : '');
+      var pill = metodeEfektif === 'pickup' ? '<span class="al-tag al-tag-pickup">Ambil sendiri</span>'
+        : (metodeEfektif === 'kirim' ? '<span class="al-tag al-tag-kirim">Dikirim</span>' : '<span class="al-tag">Cara kirim belum dipilih</span>');
       var tagrow = pill
         + (wl ? '<span class="al-tag">' + esc(wl) + '</span>' : '')
         + '<span class="al-tag">PIC ' + pics.length + '</span>'
@@ -32071,6 +32074,14 @@ textarea::-webkit-scrollbar {
       + '<input type="date" class="al-date" value="' + esc(A.tanggal || '') + '" onchange="window.__alTanggal(this.value)">'
       + '<div class="al-hint">Jadwal langsung tercatat dan terlihat admin (pengingat di Peta Pengiriman &amp; kartu Muat). Kosongkan = ikut jadwal standar.</div>'
       + '<div class="al-tools"><button type="button" class="al-btn primary" onclick="window.__alSimpanKirim()"' + (terkunci ? ' disabled' : '') + '>Simpan cara kirim</button></div>'
+      + (function () {
+        var stNow = statusOf(it);
+        var urgentNow = stNow === 'urgent';
+        return '<div class="al-tools"><button type="button" class="al-btn" onclick="window.__alUrgent()"' + ((A.busy || !it.klop) ? ' disabled' : '') + '>' + (urgentNow ? 'Batalkan Urgent' : 'Tandai Urgent') + '</button></div>'
+          + '<div class="al-hint">' + (it.klop
+            ? 'Urgent = prioritas. Tanda ini langsung terlihat di Peta Pengiriman admin.'
+            : 'Urgent hanya bisa dipilih setelah marking siap kirim (klop).') + '</div>';
+      })()
       + '</div>';
 
     if (terkunci) {
@@ -32141,7 +32152,7 @@ textarea::-webkit-scrollbar {
     var it = findItem(mark);
     if (!it) return;
     A.cur = it;
-    A.metode = it.metode || '';
+    A.metode = it.metode || ((it.address && it.address.address) ? 'kirim' : '');
     A.tanggal = it.tanggal || '';
     A.geo = null;
     A.addrDraft = null;
@@ -32297,6 +32308,26 @@ textarea::-webkit-scrollbar {
     renderSheet();
   };
   window.__alTanggal = function (v) { A.tanggal = String(v || '').trim(); };
+  window.__alUrgent = function () {
+    if (!A.cur || A.busy) return;
+    var minta = statusOf(A.cur) !== 'urgent';
+    A.busy = true; setMsg(minta ? 'Menandai urgent...' : 'Membatalkan urgent...', ''); renderSheet();
+    callApi('peta_clientUrgent', { marking: A.cur.marking, urgent: minta }).then(function (d) {
+      A.busy = false;
+      var it = A.cur;
+      if (d && d.urgent) { it.dispatch = 'urgent'; it.statusPeta = 'urgent'; }
+      else {
+        if (it.dispatch === 'urgent') it.dispatch = '';
+        if (it.klop) it.statusPeta = 'klop';
+      }
+      setMsg(minta ? 'Ditandai Urgent' : 'Urgent dibatalkan', 'ok');
+      renderSheet(); render();
+    }).catch(function (e) {
+      A.busy = false;
+      setMsg(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, ''), 'err');
+      renderSheet();
+    });
+  };
   window.__alAddrTeks = function (v) { A.addrDraft = String(v || ''); A.geo = null; };
   window.__alPilihEdit = function (id) {
     if (!A.cur) return;
