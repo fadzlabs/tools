@@ -3994,6 +3994,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
   /* Tab trip + tombol peta melayang di atas peta (tanpa baris toolbar terpisah) */
   #peta-root #peta-rencana-map-tabs { flex: 1 1 auto; min-width: 0; }
+  /* F79-20261225-477: kalau chip trip lebih banyak dari ruang, tepi kanan dipudarkan
+     (tanda masih bisa digeser) supaya chip yang terpotong tidak tampak menumpuk tombol. */
+  #peta-root #peta-rencana-map-tabs { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 16px), transparent); scroll-snap-type: x proximity; }
+  #peta-root #peta-rencana-map-tabs .peta-rencana-trip-tab { scroll-snap-align: start; }
   #peta-root .peta-rencana-map-overlay-top { align-items: flex-start; gap: 6px; }
   #peta-root .peta-rencana-map-actions { display: flex; gap: 5px; flex: 0 0 auto; }
   #peta-root .peta-rencana-map-actions .peta-btn-icon {
@@ -6873,6 +6877,42 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     });
   }
 
+  /* F79-20261225-478: antrean tulis peta — satu panggilan ke sheet jalan pada satu
+     waktu. Permintaan dengan kunci sama (mis. marking yang sama) digabung: yang
+     terakhir menang; semua pemanggil menerima hasil yang sama. */
+  function petaTulis_(fungsi, payload) {
+    return new Promise(function (resolve, reject) {
+      var k = fungsi + '|' + String((payload && payload.marking) || '');
+      if (!S.tulisAntre) S.tulisAntre = [];
+      if (!S.tulisJalan) S.tulisJalan = false;
+      for (var i = 0; i < S.tulisAntre.length; i++) {
+        if (S.tulisAntre[i].k === k) {
+          S.tulisAntre[i].payload = payload;
+          S.tulisAntre[i].selesai.push({ resolve: resolve, reject: reject });
+          return;
+        }
+      }
+      S.tulisAntre.push({ f: fungsi, payload: payload, k: k, selesai: [{ resolve: resolve, reject: reject }] });
+      jalanPetaTulis_();
+    });
+  }
+
+  function jalanPetaTulis_() {
+    if (S.tulisJalan) return;
+    if (!S.tulisAntre || !S.tulisAntre.length) return;
+    var j = S.tulisAntre.shift();
+    S.tulisJalan = true;
+    api(j.f, j.payload).then(function (res) {
+      S.tulisJalan = false;
+      j.selesai.forEach(function (d) { try { d.resolve(res); } catch (e) {} });
+      jalanPetaTulis_();
+    }).catch(function (err) {
+      S.tulisJalan = false;
+      j.selesai.forEach(function (d) { try { d.reject(err); } catch (e) {} });
+      jalanPetaTulis_();
+    });
+  }
+
   /* F79-20261225-358: konfirmasi alamat default dikirim diam-diam di latar supaya
      tanda Siap langsung tercatat tanpa modal pilih alamat. */
   function konfirmasiLatar_(dest) {
@@ -6880,7 +6920,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var def = dest.defaultAddress || list[0];
     if (!def || !def.id) return;
     if (dest.confirmedToday && dest.confirmedToday.addressId === def.id) return;
-    api('peta_confirmToday', { marking: dest.marking, addressId: def.id, updateDb: false }).then(function () {
+    petaTulis_('peta_confirmToday', { marking: dest.marking, addressId: def.id, updateDb: false }).then(function () {
       dest.confirmedToday = { addressId: def.id, at: '' };
       saveCache();
     }).catch(function () { /* diam saja: tanda Siap tetap tersimpan */ });
@@ -7245,7 +7285,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var updateDb = !!(dbChk && dbChk.checked);
     S.busy = true;
     if (el.confirmYes) el.confirmYes.disabled = true;
-    api('peta_confirmToday', { marking: dest.marking, addressId: id, updateDb: updateDb }).then(function (res) {
+    petaTulis_('peta_confirmToday', { marking: dest.marking, addressId: id, updateDb: updateDb }).then(function (res) {
       var list = dest.addresses || [];
       var idx = -1;
       for (var i = 0; i < list.length; i++) if (list[i].id === id) { idx = i; break; }
@@ -7390,7 +7430,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var payload = collectContacts();
     S.busy = true;
     if (el.contactsSave) el.contactsSave.disabled = true;
-    api('peta_saveContacts', { marking: dest.marking, contacts: payload }).then(function (res) {
+    petaTulis_('peta_saveContacts', { marking: dest.marking, contacts: payload }).then(function (res) {
       if (!S.data) S.data = {};
       if (!S.data.contacts) S.data.contacts = {};
       var key = markKey(dest.marking);
@@ -7463,7 +7503,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     S.noteBusy = true;
     if (el.noteSave) el.noteSave.disabled = true;
     noteMsg('info', 'Menyimpan catatan...');
-    api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, address: selectedAddressFor(dest) }).then(function (res) {
+    petaTulis_('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, address: selectedAddressFor(dest) }).then(function (res) {
       var saved = {
         note: res && res.note != null ? String(res.note) : note,
         vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
@@ -7825,7 +7865,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var list = contactsFor(dest).map(function (c) { return { name: c.name || '', phone: c.phone || '' }; });
     if (list.length) list[0] = { name: name, phone: phone };
     else list = [{ name: name, phone: phone }];
-    return api('peta_saveContacts', { marking: dest.marking, contacts: list }).then(function (res) {
+    return petaTulis_('peta_saveContacts', { marking: dest.marking, contacts: list }).then(function (res) {
       if (!S.data) S.data = {};
       if (!S.data.contacts) S.data.contacts = {};
       var key = markKey(dest.marking);
@@ -7843,7 +7883,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var vehicle = el.f_vehicle ? el.f_vehicle.value.trim().slice(0, 40) : '';
     var jam = el.f_jam ? el.f_jam.value.trim().slice(0, 40) : '';
     if (note === String(S.formNote || '') && vehicle === String(S.formVehicle || '') && jam === String(S.formJam || '')) return Promise.resolve(false);
-    return api('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, jam: jam, address: selectedAddressFor(dest) }).then(function (res) {
+    return petaTulis_('peta_saveNote', { marking: dest.marking, note: note, vehicle: vehicle, jam: jam, address: selectedAddressFor(dest) }).then(function (res) {
       var saved = {
         note: res && res.note != null ? String(res.note) : note,
         vehicle: res && res.vehicle != null ? String(res.vehicle) : vehicle
@@ -7882,7 +7922,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       replaceCustomerDb: payload.replaceCustomerDb === true
     };
     api('peta_saveAddress', body).then(function (saved) {
-      return api('peta_confirmToday', { marking: dest.marking, addressId: saved.addressId }).then(
+      return petaTulis_('peta_confirmToday', { marking: dest.marking, addressId: saved.addressId }).then(
         function () { return saved; },
         function () { return saved; }
       );
@@ -8038,7 +8078,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       fillCustomerDb: false
     }).then(function (saved) {
       applySavedAddress(dest, saved);
-      return api('peta_confirmToday', { marking: dest.marking, addressId: saved.addressId }).then(
+      return petaTulis_('peta_confirmToday', { marking: dest.marking, addressId: saved.addressId }).then(
         function () { return saved; },
         function () { return saved; }
       );
