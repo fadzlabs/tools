@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-486';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-487';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -31587,7 +31587,7 @@ textarea::-webkit-scrollbar {
         + '<textarea class="al-textarea" id="alAddrInput" placeholder="Tulis alamat lengkap (jalan, no, kelurahan, kecamatan, kota)" oninput="window.__alAddrTeks(this.value)">' + esc(A.addrDraft != null ? A.addrDraft : addrTxt) + '</textarea>'
         + '<div class="al-tools">'
         + '<button type="button" class="al-btn" onclick="window.__alCari()"' + (A.busy ? ' disabled' : '') + '>' + (A.busy ? 'Mencari...' : 'Cari lokasi') + '</button>'
-        + '<button type="button" class="al-btn primary" onclick="window.__alSimpanAlamat()"' + ((A.geo || it.address) && !A.busy ? '' : ' disabled') + '>Simpan alamat</button>'
+        + '<button type="button" class="al-btn primary" onclick="window.__alSimpanAlamat()"' + ((A.geo || (it.address && isFinite(Number(it.address.lat)) && isFinite(Number(it.address.lng)) && it.address.lat !== '' && it.address.lng !== '')) && !A.busy ? '' : ' disabled') + '>Simpan alamat</button>'
         + '</div>'
         + (A.geo ? '<div class="al-geo">&#10003; ' + esc([A.geo.kecamatan, A.geo.kota, A.geo.provinsi].filter(Boolean).join(', ') || A.geo.label || '') + ' — titik siap disimpan</div>'
           : (it.address ? '<div class="al-geo">Tersimpan: ' + esc([it.address.kecamatan, it.address.kota].filter(Boolean).join(', ') || it.address.address) + '</div>' : ''))

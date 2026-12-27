@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-486';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-487';
 
 
 
@@ -11923,6 +11923,29 @@ function peta_clientAlamat(payload, token) {
     var contacts = peta_readContacts_(storeRows);
     var kirimMap = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
     if (!kirimMap || typeof kirimMap !== 'object') kirimMap = {};
+    /* F79-20261225-487: alamat & PIC awal dari sheet Customer Database bila Address Book belum ada. */
+    var dbMap = {};
+    try {
+      var custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMER);
+      if (custSheet && custSheet.getLastRow() >= 2) {
+        var dbLastCol = Math.max(custSheet.getLastColumn(), 8);
+        var dbData = custSheet.getRange(2, 1, custSheet.getLastRow() - 1, dbLastCol).getValues();
+        for (var di = 0; di < dbData.length; di++) {
+          var dr = dbData[di];
+          var dm = safeStr_(dr[0], CARGO_TZ).trim();
+          if (!dm) continue;
+          if (!peta_isYes_(dr[2])) continue;
+          var dkey = dm.toUpperCase();
+          var drec = {
+            address: safeStr_(dr[3], CARGO_TZ),
+            pic: safeStr_(dr[4], CARGO_TZ),
+            phone: safeStr_(dr[5], CARGO_TZ).replace(/\.0$/, '')
+          };
+          if (!dbMap[dkey]) dbMap[dkey] = drec;
+          else if (!dbMap[dkey].address && drec.address) dbMap[dkey] = drec;
+        }
+      }
+    } catch (eDb) {}
     var items = [];
     var seen = {};
     (rows || []).forEach(function (m) {
@@ -11941,6 +11964,9 @@ function peta_clientAlamat(payload, token) {
       var addr = null;
       for (var i = 0; i < listAddr.length; i++) { if (listAddr[i].isDefault) { addr = listAddr[i]; break; } }
       if (!addr && listAddr.length) addr = listAddr[0];
+      if (!addr && dbMap[it.markKey] && dbMap[it.markKey].address) {
+        addr = { id: 0, address: dbMap[it.markKey].address, lat: '', lng: '', presisi: '', sumber: 'db', kecamatan: '', kota: '', provinsi: '' };
+      }
       it.address = addr ? {
         addressId: addr.id, address: addr.address || '', lat: addr.lat, lng: addr.lng,
         presisi: addr.presisi || '', sumber: addr.sumber || '',
@@ -11948,6 +11974,10 @@ function peta_clientAlamat(payload, token) {
       } : null;
       it.addressCount = listAddr.length;
       it.contacts = contacts[peta_contactsKey_(it.marking)] || [];
+      if (!it.contacts.length && dbMap[it.markKey]) {
+        var dbc = dbMap[it.markKey];
+        if (dbc.pic || dbc.phone) it.contacts = [{ name: dbc.pic || '', phone: dbc.phone || '', main: true }];
+      }
       var kr = kirimMap[peta_contactsKey_(it.marking)] || {};
       it.metode = String(kr.metode || '');
       it.tanggal = String(kr.tanggal || '');
