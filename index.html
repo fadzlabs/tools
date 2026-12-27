@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-509';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-511';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -3100,6 +3100,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
   #peta-root .peta-modal-foot { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; margin-top: 10px; }
   #peta-root .peta-modal-body { display: flex; flex-direction: column; gap: 8px; }
+  #peta-root .peta-addr-row { display: flex; align-items: center; gap: 4px; }
+  #peta-root .peta-addr-row .peta-confirm-item { flex: 1; min-width: 0; }
   #peta-root .peta-note {
     font-size: 11.5px; color: var(--text); background: var(--surface-2);
     border: 1px dashed var(--line); border-radius: 8px; padding: 7px 9px; line-height: 1.4;
@@ -7354,6 +7356,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       body.appendChild(hint);
     }
     list.forEach(function (a) {
+      var addrRow = document.createElement('div');
+      addrRow.className = 'peta-addr-row';
       var label = document.createElement('label');
       label.className = 'peta-confirm-item';
       var radio = document.createElement('input');
@@ -7368,7 +7372,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       text.appendChild(small);
       label.appendChild(radio);
       label.appendChild(text);
-      wrap.appendChild(label);
+      addrRow.appendChild(label);
+      var delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'peta-btn peta-btn-sm peta-btn-icon';
+      delBtn.title = 'Hapus alamat';
+      delBtn.setAttribute('aria-label', 'Hapus alamat');
+      delBtn.innerHTML = petaIcoSvg('trash');
+      delBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); hapusAlamatAdmin(dest, a); });
+      addrRow.appendChild(delBtn);
+      wrap.appendChild(addrRow);
     });
     body.appendChild(wrap);
     if (!dest.readyOnly) {
@@ -7383,6 +7396,18 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       body.appendChild(dbWrap);
     }
     setModal('confirm');
+  }
+
+  function hapusAlamatAdmin(dest, a) {
+    if (!dest || !a) return;
+    if (!window.confirm('Hapus alamat ini?\n' + String(a.address || '').slice(0, 100))) return;
+    api('peta_deleteAddress', { marking: dest.marking, addressId: a.id }).then(function () {
+      toast('Alamat dihapus.');
+      closeConfirm();
+      refresh();
+    }).catch(function (err) {
+      toast('Gagal hapus: ' + (err && err.message ? err.message : String(err)));
+    });
   }
 
   function closeConfirm() {
@@ -9614,7 +9639,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
   function rencanaGrupStop(c) {
-    if (c && c.status === 'urgent') return 0;
+    /* F79-20261225-511: urgent tidak lagi jadi grup tersendiri (0) — hanya jam operasional. */
     var j = (c && c.jamOperasional) || {};
     if (j.tutupKetat === true) return 1;
     if (j.buka != null && j.tutup != null) return 2;
@@ -9624,9 +9649,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   /* F79-20261222-230: prioritas tier terpisah dari grup jam operasional
      (grup memakai angka ajaib 0-4 untuk aturan tutup/buka — jangan diubah). */
   function rencanaPrioStop(c) {
-    if (c && c.status === 'urgent') return 0;
-    if (c && c.status === 'siap') return 1;
-    return 2;
+    /* F79-20261225-511: Urgent BUKAN otomatis pertama di rute. Urutan ditentukan
+       optimasi jarak & jam tutup; prioritas hanya muncul lewat risiko lewat waktu
+       (lihat rencanaUrutkanStopGreedy dan penalti telat di rencanaNilaiEta). */
+    return 0;
   }
 
   /* F79-20261225-417: urutan awal pakai NEAREST NEIGHBOUR berantai —
@@ -9640,35 +9666,58 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var sisa = (stops || []).map(function (c, idx) {
       return { c: c, idx: idx, prio: rencanaPrioStop(c), grup: rencanaGrupStop(c) };
     });
+    /* F79-20261225-511: urutan = nearest neighbour. Stop hanya "naik" kalau pergi
+       ke tetangga terdekat dulu membuat stop lain lewat jam tutup (telat).
+       Urgent TIDAK otomatis jadi urutan pertama. */
+    var bongkarM = Number(opsi.bongkarMenit != null ? opsi.bongkarMenit : config.bongkarMenitDefault);
+    if (!isFinite(bongkarM)) bongkarM = 20;
+    var mulaiM = null;
+    if (opsi.berangkatMenit != null && isFinite(Number(opsi.berangkatMenit))) mulaiM = Number(opsi.berangkatMenit);
+    else if (opsi.jamBerangkat != null) mulaiM = rencanaKeMenit(opsi.jamBerangkat);
+    if (mulaiM == null) mulaiM = rencanaKeMenit(config.jamBerangkatDefault);
+    if (mulaiM == null) mulaiM = 7 * 60;
+    function durasiLegG(meter, waktu) {
+      try {
+        var dG = rencanaDurasiLegFallback(meter, waktu, config);
+        return Number(dG && dG.durasiMenit) || 0;
+      } catch (eG) { return 0; }
+    }
+    function jarakG(ke, tujuan) {
+      var dJ = rencanaJarakJalanMeter(ke, tujuan, config);
+      return dJ == null ? 0 : dJ;
+    }
     var urut = [];
     var kini = origin;
+    var waktuM = mulaiM;
     while (sisa.length) {
-      /* kandidat: prioritas tertinggi dulu (urgent), lalu grup terdekat */
-      var prioMin = Math.min.apply(null, sisa.map(function (x) { return x.prio; }));
-      var kandidat = sisa.filter(function (x) { return x.prio === prioMin; });
-      /* kalau ada yang jam tutupnya (deadline) paling awal, itu yang diambil */
-      var adaDeadline = false, deadlineMin = Infinity;
-      kandidat.forEach(function (x) {
-        var j = (x.c && x.c.jamOperasional) || {};
-        var t = j.tutup != null ? Number(j.tutup) : (j.buka != null ? Number(j.buka) : null);
-        if (t != null && t < deadlineMin) { deadlineMin = t; adaDeadline = true; }
-      });
-      if (mode !== 'searah' && adaDeadline) {
-        kandidat = kandidat.filter(function (x) {
-          var j = (x.c && x.c.jamOperasional) || {};
-          var t = j.tutup != null ? Number(j.tutup) : (j.buka != null ? Number(j.buka) : null);
-          return t != null && t <= deadlineMin;
-        });
-      }
-      var dipilih = null, jarakMin = Infinity;
-      kandidat.forEach(function (x) {
-        var d = rencanaJarakJalanMeter(kini, x.c.titik, config);
-        if (d == null) d = 0;
-        if (d < jarakMin - 1e-9 || (Math.abs(d - jarakMin) <= 1e-9 && dipilih && String(x.c.marking) < String(dipilih.c.marking))) {
-          jarakMin = d; dipilih = x;
+      var terdekat = null, jarakTerdekat = Infinity;
+      sisa.forEach(function (x) {
+        var d = jarakG(kini, x.c.titik);
+        if (d < jarakTerdekat - 1e-9 || (Math.abs(d - jarakTerdekat) <= 1e-9 && terdekat && String(x.c.marking) < String(terdekat.c.marking))) {
+          jarakTerdekat = d; terdekat = x;
         }
       });
-      if (!dipilih) dipilih = kandidat[0];
+      var dipilih = terdekat;
+      if (mode !== 'searah' && terdekat && sisa.length > 1) {
+        var tibaSetelahTerdekat = waktuM + durasiLegG(jarakTerdekat, waktuM) + bongkarM;
+        var rawan = null, rawanMin = Infinity;
+        sisa.forEach(function (y) {
+          if (y === terdekat) return;
+          var j = (y.c && y.c.jamOperasional) || {};
+          if (j.tutup == null) return;
+          var tutupY = Number(j.tutup);
+          var dY = jarakG(kini, y.c.titik);
+          var tibaSekarang = waktuM + durasiLegG(dY, waktuM) + bongkarM;
+          if (tibaSekarang > tutupY + 1e-9) return;
+          if (tibaSetelahTerdekat > tutupY + 1e-9) {
+            if (tutupY < rawanMin) { rawanMin = tutupY; rawan = y; }
+          }
+        });
+        if (rawan) dipilih = rawan;
+      }
+      if (!dipilih) dipilih = sisa[0];
+      var jarakIni = jarakG(kini, dipilih.c.titik);
+      waktuM = waktuM + durasiLegG(jarakIni, waktuM) + bongkarM;
       urut.push(dipilih);
       kini = dipilih.c.titik || kini;
       var pos = sisa.indexOf(dipilih);
@@ -9742,12 +9791,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         if (s.status === 'urgent') urgentLateCount++;
       }
     });
+    /* F79-20261225-511: posisi urgent tidak dinilai lagi; yang penting telat/waktu. */
     return {
       lateCount: lateCount,
       lateMenit: lateMenit,
-      urgentLateCount: urgentLateCount,
+      urgentLateCount: 0,
       waitMenit: waitMenit,
-      urgentPosisi: urgentPosisi,
+      urgentPosisi: 0,
       totalMenit: (Number(eta.kembaliMenit) || 0) - (Number(eta.berangkatMenit) || 0),
       lateKeys: lateKeys
     };
@@ -9764,14 +9814,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return false;
   }
 
-  /* F79-20261225-417: urutan urgent tidak boleh tergeser oleh pencarian 2-opt. */
+  /* F79-20261225-511: 2-opt bebas mengubah urutan urgent — rute tetap dioptimalkan.
+     Penilaian cukup lewat jumlah/waktu telat (termasuk urgent yang telat). */
   function rencanaUrgentAman(urutan) {
-    var sudahNon = false;
-    for (var i = 0; i < (urutan || []).length; i++) {
-      var u = urutan[i] && urutan[i].status === 'urgent';
-      if (u && sudahNon) return false;
-      if (!u) sudahNon = true;
-    }
     return true;
   }
 
@@ -10413,11 +10458,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       tidakTertampung.push(salin);
       tambahWarn(salin.jenisAlasan, c.marking, salin.alasan, c.key);
     }
-    /* F79-20261222-230: urutan seed trip = urgent > siap (terkonfirmasi) > lainnya. */
+    /* F79-20261225-511: seed trip tidak lagi mendahulukan urgent — jarak terjauh
+       (yang paling mahal bila masuk belakangan) jadi pertimbangan utama. */
     function jangkarCmp(a, b) {
-      var pa = a.status === 'urgent' ? 0 : (a.status === 'siap' ? 1 : 2);
-      var pb = b.status === 'urgent' ? 0 : (b.status === 'siap' ? 1 : 2);
-      if (pa !== pb) return pa - pb;
       var ja = Number(a.jarakGudangMeter) || 0;
       var jb = Number(b.jarakGudangMeter) || 0;
       if (Math.abs(jb - ja) > 1e-6) return jb - ja;
@@ -31622,6 +31665,7 @@ textarea::-webkit-scrollbar {
 .al-addr-item .al-addr-meta { font-size: 9.5px; color: var(--muted); margin-top: 1px; }
 .al-addr-item .al-addr-act button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; font-size: 10px; font-weight: 800; padding: 4px 8px; }
 .al-addr-note { font-size: 10px; color: var(--muted); margin-top: 4px; line-height: 1.35; }
+.al-addr-del { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; line-height: 1; color: var(--muted); padding: 0; }
 @media (min-width: 900px) {
   #view-alamat { max-width: 980px; margin: 0 auto; }
   #view-alamat .al-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-items: start; }
@@ -31781,7 +31825,7 @@ textarea::-webkit-scrollbar {
         <li>Ketuk kartu untuk memilih <b>Ambil sendiri</b> atau <b>Dikirim</b>, lalu isi tanggal bila perlu (jadwal langsung tercatat, admin juga melihatnya).</li>
         <li>Ketuk tanda <b>&rsaquo;</b> di kartu untuk melihat alamat lengkap, PIC, dan tombol <b>Navigasi</b>.</li>
         <li>Alamat bisa lebih dari satu — pilih salah satu sebagai <b>Dipakai</b>. Tiap alamat bisa punya PIC sendiri.</li>
-        <li>Titik lokasi dicari otomatis. Bila muncul <i>tanpa titik</i>, admin dapat melengkapinya. Alamat tidak bisa dihapus — hubungi admin/PIC.</li>
+        <li>Titik lokasi dicari otomatis. Bila muncul <i>tanpa titik</i>, admin dapat melengkapinya. Alamat bisa diedit atau dihapus (tanda × di daftar alamat).</li>
       </ol>
     </details>
     <div id="alamatStat" class="al-stat"></div>
@@ -32106,6 +32150,7 @@ textarea::-webkit-scrollbar {
             + '</div>'
             + (dipakai ? '<span class="al-tag al-tag-ok">Dipakai</span>'
               : '<div class="al-addr-act"><button type="button" onclick="event.stopPropagation();window.__alPakaiById(' + a.addressId + ')">Pakai</button></div>')
+            + '<button type="button" class="al-addr-del" title="Hapus alamat" aria-label="Hapus alamat" onclick="event.stopPropagation();window.__alHapusAlamat(' + a.addressId + ')">&#215;</button>'
             + '</div>';
         }).join('') + '</div>';
       }
@@ -32116,7 +32161,7 @@ textarea::-webkit-scrollbar {
         + '<button type="button" class="al-btn primary" onclick="window.__alSimpanAlamat()"' + (A.busy ? ' disabled' : '') + '>' + (baru ? 'Simpan alamat baru' : 'Simpan alamat') + '</button>'
         + (baru ? '' : '<button type="button" class="al-btn" onclick="window.__alTambahAlamat()"' + (A.busy ? ' disabled' : '') + '>+ Alamat baru</button>')
         + '</div>'
-        + '<div class="al-addr-note">Titik lokasi dicari otomatis sekali saat disimpan (tidak bisa dicari ulang dari sini). Alamat tidak bisa dihapus — untuk menghapus, hubungi admin/PIC terkait.</div>'
+        + '<div class="al-addr-note">Titik lokasi dicari otomatis sekali saat disimpan (tidak bisa dicari ulang dari sini). Alamat bisa diedit atau dihapus; bila alamat yang dipakai dihapus, alamat lain otomatis dipakai.</div>'
 
         + '</div>';
 
@@ -32299,6 +32344,38 @@ textarea::-webkit-scrollbar {
     var teks = it.address && it.address.address ? it.address.address : it.dbAddress;
     if (!teks) { it.adaAlamatBaru = false; render(); return; }
     pilihAlamat(mark, teks);
+  };
+
+  window.__alHapusAlamat = function (id) {
+    if (!A.cur || A.busy) return;
+    var a = findAddrById(A.cur, id);
+    if (!a) return;
+    if (!window.confirm('Hapus alamat ini?\n' + String(a.address || '').slice(0, 100))) return;
+    A.busy = true; setMsg('Menghapus alamat...', ''); renderSheet();
+    callApi('peta_deleteAddress', { marking: A.cur.marking, addressId: Number(id) }).then(function () {
+      A.busy = false;
+      var it = A.cur;
+      var daftar = (it.addresses || []).filter(function (x) { return Number(x.addressId) !== Number(id); });
+      it.addresses = daftar;
+      it.addressCount = daftar.length;
+      var wasCurrent = it.address && Number(it.address.addressId) === Number(id);
+      if (wasCurrent) {
+        it.address = daftar[0] || null;
+        it.contacts = (it.address && it.address.contacts) || [];
+        A.editAddrId = it.address ? Number(it.address.addressId) : 0;
+        A.pic = (it.contacts || []).map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; });
+        if (!A.pic.length) A.pic = [{ name: '', phone: '', main: true }];
+      } else if (Number(A.editAddrId) === Number(id)) {
+        A.editAddrId = it.address ? Number(it.address.addressId) : 0;
+      }
+      A.addrDraft = null;
+      setMsg('Alamat dihapus.', 'ok');
+      renderSheet(); render();
+    }).catch(function (e) {
+      A.busy = false;
+      setMsg(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, ''), 'err');
+      renderSheet();
+    });
   };
 
   window.__alMetode = function (m) {
