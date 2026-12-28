@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-518';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-519';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1124,6 +1124,9 @@
     .badge-idle { background: var(--idle-bg); color: var(--idle-text); }
 
     .badge-accent { background: var(--info-bg); color: var(--info-text); }
+
+    /* F79-20261225-519: angka kekurangan "-XX" di pojok kartu Bongkar diperbesar sedikit supaya terbaca. */
+    #tallyList .tally-status-badge .badge-kurang { font-size: 13.5px; font-weight: 800; padding: 3px 9px; line-height: 1.25; }
 
     /* AREA COUNT LEBIH LEGA & JELAS */
 
@@ -22132,9 +22135,26 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     let sourceItems = [];
 
-    if (search) {
+    /* F79-20261225-519: chip filter SIN sekarang berlaku juga saat kotak cari ada isinya.
+       Dulu filter SIN ada di cabang `else if`, jadi kalah oleh cabang pencarian:
+       pilih 1 chip SIN tapi kartu SIN lain tetap muncul selama kolom cari berisi teks. */
+    let pool;
 
-      const pool = SEARCH_ALL_SINS ? allMaster : allMaster.filter(item => activeSinSet.has(item.sinNum));
+    if (SELECTED_CHECKED_SIN_FILTER) {
+
+      pool = allMaster.filter(item => item.sinNum === SELECTED_CHECKED_SIN_FILTER);
+
+    } else if (search) {
+
+      pool = SEARCH_ALL_SINS ? allMaster : allMaster.filter(item => activeSinSet.has(item.sinNum));
+
+    } else {
+
+      pool = allMaster.filter(item => activeSinSet.has(item.sinNum));
+
+    }
+
+    if (search) {
 
       sourceItems = pool.filter(item => {
 
@@ -22152,13 +22172,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       });
 
-    } else if (SELECTED_CHECKED_SIN_FILTER) {
-
-      sourceItems = allMaster.filter(item => item.sinNum === SELECTED_CHECKED_SIN_FILTER);
-
     } else {
 
-      sourceItems = allMaster.filter(item => activeSinSet.has(item.sinNum));
+      sourceItems = pool;
 
     }
 
@@ -31693,6 +31709,8 @@ textarea::-webkit-scrollbar {
   .stat-val { font-size: 14px !important; }
   .stat-lbl { font-size: 9.5px !important; }
   .badge { font-size: 10px !important; }
+  /* F79-20261225-519: "-XX" (kekurangan dari manifest) di kartu Bongkar jangan ikut kecil — naikkan sedikit. */
+  #tallyList .tally-status-badge .badge-kurang { font-size: 12.5px !important; padding: 3px 9px !important; font-weight: 800 !important; }
   .card table th, .card table td { font-size: 10.5px !important; }
   #dataStatusBar, .sync-line { font-size: 11px !important; }
   .chip, .sin-chip { font-size: 10px !important; }
