@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-521';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-522';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -26146,6 +26146,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-522: dulu tidak ada batas waktu unggah foto. Kalau google.script.run
+     tidak pernah menjawab (jaringan putus / Apps Script lambat), penanda "Mengunggah..."
+     nyangkut selamanya dan foto berikutnya ikut tertahan. Sekarang penanda SELALU
+     dibersihkan: saat berhasil, saat gagal, maupun saat lewat batas waktu. */
+  const POD_PHOTO_TIMEOUT_MS = 45000;
+
   function submitPodPhotoDataUrl(rowNum, dataUrl, done) {
 
     POD_PHOTO_UPLOADING[rowNum] = (POD_PHOTO_UPLOADING[rowNum] || 0) + 1;
@@ -26154,39 +26160,65 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     renderPodTable();
 
+    let sudahSelesai = false;
+
+    let timerFoto = null;
+
+    let selesaiCb = done || null;
+
+    const bersihkanUnggah = () => {
+
+      if (timerFoto) { clearTimeout(timerFoto); timerFoto = null; }
+
+      POD_PHOTO_UPLOADING[rowNum] = Math.max(0, (POD_PHOTO_UPLOADING[rowNum] || 1) - 1);
+
+      if (!POD_PHOTO_UPLOADING[rowNum]) delete POD_PHOTO_UPLOADING[rowNum];
+
+      if (POD_PHOTO_ROW === rowNum) renderPodPhotoGallery();
+
+      renderPodTable();
+
+      if (selesaiCb) { const cb = selesaiCb; selesaiCb = null; cb(); }
+
+    };
+
+    timerFoto = setTimeout(() => {
+
+      if (sudahSelesai) return;
+
+      sudahSelesai = true;
+
+      bersihkanUnggah();
+
+      showToast('Unggah foto terlalu lama. Coba lagi.');
+
+    }, POD_PHOTO_TIMEOUT_MS);
+
     google.script.run
 
       .withSuccessHandler(res => {
 
-        POD_PHOTO_UPLOADING[rowNum] = Math.max(0, (POD_PHOTO_UPLOADING[rowNum] || 1) - 1);
+        if (sudahSelesai) return;
 
-        if (!POD_PHOTO_UPLOADING[rowNum]) delete POD_PHOTO_UPLOADING[rowNum];
+        sudahSelesai = true;
 
         if (res && res.url) getPodPhotos(rowNum).push({ url: res.url, fileId: res.fileId, at: '' });
 
-        if (POD_PHOTO_ROW === rowNum) renderPodPhotoGallery();
-
-        renderPodTable();
+        bersihkanUnggah();
 
         showToast('Foto POD tersimpan (' + getPodPhotos(rowNum).length + '/' + POD_PHOTO_MAX + ')');
-
-        if (done) done();
 
       })
 
       .withFailureHandler(err => {
 
-        POD_PHOTO_UPLOADING[rowNum] = Math.max(0, (POD_PHOTO_UPLOADING[rowNum] || 1) - 1);
+        if (sudahSelesai) return;
 
-        if (!POD_PHOTO_UPLOADING[rowNum]) delete POD_PHOTO_UPLOADING[rowNum];
+        sudahSelesai = true;
 
-        if (POD_PHOTO_ROW === rowNum) renderPodPhotoGallery();
-
-        renderPodTable();
+        bersihkanUnggah();
 
         showToast('Gagal unggah foto: ' + podPhotoErrMsg(err));
-
-        if (done) done();
 
       })
 
