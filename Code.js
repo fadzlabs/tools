@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-519';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-520';
 
 
 
@@ -4130,6 +4130,8 @@ function saveActivityBatch(payload, token) {
 
       SpreadsheetApp.flush();
 
+      peta_lupakanCacheKlop_(); /* F79-20261225-520: data berubah → daftar klop Peta dihitung ulang */
+
     }
 
 
@@ -4421,6 +4423,8 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
     SpreadsheetApp.flush();
 
+    peta_lupakanCacheKlop_(); /* F79-20261225-520: qty/remark berubah → daftar klop Peta dihitung ulang */
+
 
 
     if (reqId) {
@@ -4661,6 +4665,8 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
     sheet.getRange(rNum, 10).setValue(voidedRemark);
 
     SpreadsheetApp.flush();
+
+    peta_lupakanCacheKlop_(); /* F79-20261225-520: baris di-void → daftar klop Peta dihitung ulang */
 
     const pbChildren = targetRow.activity === 'OUT'
 
@@ -4975,6 +4981,8 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
     SpreadsheetApp.flush();
 
+    peta_lupakanCacheKlop_(); /* F79-20261225-520: gagal kirim bikin marking klop lagi → cache klop dibuang */
+
     if (reqId) {
 
       reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'GAGAL', 1);
@@ -5155,6 +5163,8 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
     });
 
     SpreadsheetApp.flush();
+
+    peta_lupakanCacheKlop_(); /* F79-20261225-520: batal gagal kirim ubah klop → cache klop dibuang */
 
     if (reqId) {
 
@@ -10668,19 +10678,29 @@ function peta_writeDispatch_(map) {
   peta_storeWrite_('DISPATCH', map || {}, PETA_DISPATCH_PROP_);
 }
 
+// F79-20261225-520: daftar klop di Peta di-cache 10 menit. Setelah data berubah
+// (gagal kirim / batal gagal kirim / input IN-OUT / void / edit) cache-nya harus
+// dibuang, kalau tidak validasi "Siap Kirim" memakai daftar lama.
+function peta_lupakanCacheKlop_() {
+  try { CacheService.getScriptCache().remove('PETA_KLOP_SET_V1'); } catch (e) {}
+}
+
 // F79-192: Himpunan marking "Siap Kirim" (klop) = masterMarkDetails.isReadyToShip === true
-// (inQty == manifestQty dan balanceQty > 0). Hasil di-cache CacheService 60 detik agar
+// (inQty == manifestQty dan balanceQty > 0). Hasil di-cache CacheService agar
 // validasi dispatch tidak membaca ulang sheet Master Data & Activity Entri setiap kali.
 // Validasi setDispatch gagal bila data master tidak dapat dibaca.
-function peta_klopMarkSet_(ss) {
+// F79-20261225-520: `paksa` = true melewati cache (hitung ulang dari sheet).
+function peta_klopMarkSet_(ss, paksa) {
   var cacheKey = 'PETA_KLOP_SET_V1';
-  try {
-    var cached = CacheService.getScriptCache().get(cacheKey);
-    if (cached) {
-      var parsed = JSON.parse(cached);
-      if (parsed && typeof parsed === 'object') return parsed;
-    }
-  } catch (e) {}
+  if (!paksa) {
+    try {
+      var cached = CacheService.getScriptCache().get(cacheKey);
+      if (cached) {
+        var parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+  }
   var set = {};
   try {
     var masterList = getMasterSummary_(ss);
@@ -10697,7 +10717,7 @@ function peta_klopMarkSet_(ss) {
   } catch (e2) {
     throw new Error('Validasi klop gagal membaca Master Data/Activity Entri: ' + (e2 && e2.message ? e2.message : e2));
   }
-  try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(set), 600); } catch (e3) {}
+  try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(set), 120); } catch (e3) {}
   return set;
 }
 
@@ -12783,8 +12803,13 @@ function peta_setDispatch(payload, token) {
     /* F79-20261225-498: 'pickup' (ambil sendiri) ikut disimpan seperti siap/urgent;
        hanya berlaku untuk marking klop karena alurnya klop → siap → urgent → pickup. */
     if (status === 'ready' || status === 'urgent' || status === 'pickup') {
-      var klopSet = peta_klopMarkSet_(SpreadsheetApp.getActiveSpreadsheet());
+      var _ss = SpreadsheetApp.getActiveSpreadsheet();
+      var klopSet = peta_klopMarkSet_(_ss);
       var normKey = key.replace(/[^A-Z0-9]+/g, '');
+      /* F79-20261225-520: kalau marking tidak ada di daftar klop dari cache, hitung ulang
+         langsung dari sheet sebelum menolak — dulu daftar cache 10 menit membuat
+         marking yang baru "klop lagi" (mis. setelah tanda gagal kirim) ditolak. */
+      if (!klopSet[normKey]) klopSet = peta_klopMarkSet_(_ss, true);
       if (!klopSet[normKey]) {
         throw new Error('Marking "' + marking + '" belum klop (qty masuk belum sama dengan manifest, atau balanceQty 0). Status Siap/Urgent hanya untuk marking Siap Kirim (klop).');
       }
