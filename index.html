@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-524';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-525';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -23984,7 +23984,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   /* F79-20261225-523: jeda coba-ulang setelah 3 percobaan gagal (antrean jalan terus). */
   const POD_RETRY_LAMBAT_MS = 8000;
 
-  const POD_REQ_TIMEOUT_MS = 30000;
+  /* F79-20261225-525: panggilan simpan POD (google.script.run → Apps Script) terukur
+     18–19 dtk walau sudah hangat, dan lebih lama saat cold start. Batas 30 dtk terlalu
+     mepet → klien menganggap gagal padahal sheet sudah ditulis, baris jadi abu-abu. */
+  const POD_REQ_TIMEOUT_MS = 90000;
 
   let POD_PHOTO_ROW = 0;
 
