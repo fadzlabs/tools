@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-520';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-521';
 
 
 
@@ -10881,6 +10881,41 @@ function peta_komponenWilayahGoogle_(komponen) {
   return w;
 }
 
+/* F79-20261225-521: titik harus cocok dengan kabupaten/kota yang tertulis di teks alamat.
+   Kasus nyata: "Jalan kapten Yusuf komplek pergudangan solindo no.8 Ciomas kab Bogor
+   Jawa Barat" dipetakan Google ke Jalan Kapten Yusuf di Tarumajaya, Kota Bekasi
+   (presisi ROOFTOP) — titiknya meleset jauh walau presisinya tinggi. */
+function peta_namaIntiWilayah_(s) {
+  return String(s == null ? '' : s).toLowerCase()
+    .replace(/\b(?:kabupaten|kab|kota|kecamatan|kec|daerah|khusus|ibukota|administrative|city|regency|provinsi|prov)\b\.?/g, ' ')
+    .replace(/[^a-z]+/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+/* Nama kabupaten/kota yang disebut di teks alamat ("... Ciomas kab Bogor ..." → "bogor").
+   Kosong bila teks tidak menyebut kab/kota (mis. "Jl. Pademangan 3 gg 18"). */
+function peta_kotaDariTeks_(address) {
+  var t = String(address == null ? '' : address).toLowerCase();
+  var m = t.match(/\b(?:kabupaten|kab|kota)\s+([a-z][a-z\s]{2,24})/);
+  if (!m) return '';
+  var kata = m[1].split(/\s+/).filter(Boolean);
+  var stop = { jawa: 1, barat: 1, timur: 1, tengah: 1, utara: 1, selatan: 1, banten: 1, dki: 1, provinsi: 1, prov: 1, indonesia: 1, no: 1, nomor: 1, rt: 1, rw: 1 };
+  var ambil = [];
+  for (var i = 0; i < kata.length && ambil.length < 2; i++) {
+    if (stop[kata[i]]) break;
+    ambil.push(kata[i]);
+  }
+  return ambil.join(' ').trim();
+}
+
+function peta_wilayahCocokTeks_(hasil, kotaTeks) {
+  var mau = String(kotaTeks || '').trim();
+  if (!mau) return true;
+  var kotaHasil = peta_namaIntiWilayah_(hasil && hasil.kota);
+  if (!kotaHasil) return true; /* Google tidak memberi kota → jangan tolak */
+  return kotaHasil.indexOf(mau) !== -1 || mau.indexOf(kotaHasil) !== -1;
+}
+
 /* F79-20261225-329: pilih kandidat terbaik dari SEMUA hasil Google, bukan
    selalu results[0]. Google Maps sering menaruh hasil nomor rumah (ROOFTOP)
    di urutan berikutnya; dulu hasil pertama yang APPROXIMATE langsung dipakai. */
@@ -10943,21 +10978,26 @@ function peta_bacaHasilGoogle_(top) {
   };
 }
 
-function peta_extractGoogle_(res) {
+function peta_extractGoogle_(res, kotaTeks) {
   if (!res || String(res.status) !== 'OK' || !res.results || !res.results.length) return null;
   var terbaik = null;
   var skorTerbaik = -999;
   var adaOutside = false;
+  var adaMismatch = false;
   for (var i = 0; i < res.results.length; i++) {
     var top = res.results[i] || {};
     var baca = peta_bacaHasilGoogle_(top);
     if (!baca) continue;
     if (baca.outside) { adaOutside = true; continue; }
+    /* F79-20261225-521: hasil yang kotanya tidak sesuai teks alamat dibuang. */
+    if (!peta_wilayahCocokTeks_(baca, kotaTeks)) { adaMismatch = true; continue; }
     var skor = peta_skorHasilGoogle_(top);
     if (skor > skorTerbaik) { skorTerbaik = skor; terbaik = baca; }
   }
   if (terbaik) return terbaik;
-  return adaOutside ? { outside: true } : null;
+  if (adaOutside) return { outside: true };
+  if (adaMismatch) return { mismatch: true };
+  return null;
 }
 
 function peta_googleGeocode_(address, variasi) {
@@ -10974,6 +11014,9 @@ function peta_googleGeocode_(address, variasi) {
   var daftar = Array.isArray(variasi) && variasi.length ? variasi : [address];
   var terbaik = null;
   var adaOutside = false;
+  var adaMismatch = false;
+  /* F79-20261225-521: kota/kabupaten yang disebut di teks alamat → penyaring hasil. */
+  var kotaTeks = peta_kotaDariTeks_(address);
   for (var vi = 0; vi < daftar.length; vi++) {
     var q = String(daftar[vi] || '').trim();
     if (!q) continue;
@@ -11000,8 +11043,9 @@ function peta_googleGeocode_(address, variasi) {
     var st = String((res && res.status) || '');
     if (st === 'OVER_QUERY_LIMIT') return terbaik ? peta_tandaiOk_(terbaik) : { status: 'quota' };
     if (st === 'OK') {
-      var hit = peta_extractGoogle_(res);
+      var hit = peta_extractGoogle_(res, kotaTeks);
       if (hit && hit.outside) { adaOutside = true; continue; }
+      if (hit && hit.mismatch) { adaMismatch = true; continue; }
       if (hit) {
         if (!terbaik || peta_skorPresisi_(hit) > peta_skorPresisi_(terbaik)) terbaik = hit;
         /* F79-20261225-342: cukup 1–2 panggilan. Berhenti begitu hasil sudah
@@ -11012,6 +11056,7 @@ function peta_googleGeocode_(address, variasi) {
   }
   if (terbaik) return peta_tandaiOk_(terbaik);
   if (adaOutside) { peta_refundGeocodeSlot_(slotDate); return { status: 'outside' }; }
+  if (adaMismatch) { peta_refundGeocodeSlot_(slotDate); return { status: 'mismatch' }; }
   return { status: 'invalid' };
 }
 
@@ -11770,7 +11815,17 @@ function peta_variasiAlamat_(address, parts) {
     }
   }
   var dasar = v(address);
-  if (dasar) list.push(dasar);
+  if (dasar) {
+    /* F79-20261225-521: variasi ber-koma — "… Ciomas, Kabupaten Bogor, Jawa Barat".
+       Tanpa koma, Google bisa mencocokkan nama jalan yang sama di kota lain
+       (contoh: Jalan Kapten Yusuf → Tarumajaya, Bekasi). */
+    var koma = dasar
+      .replace(/\s+kab\.?\s+/gi, ', Kabupaten ')
+      .replace(/\s+kec\.?\s+/gi, ', Kecamatan ')
+      .replace(/\s+(jawa barat|jawa tengah|jawa timur|dki jakarta|banten|indonesia)\b/gi, ', $1');
+    list.push(dasar);
+    if (koma !== dasar && koma.indexOf(',') !== -1) list.push(koma);
+  }
   var unik = [];
   var sudah = {};
   list.forEach(function (x) {
@@ -11792,6 +11847,9 @@ function peta_geocode(payload, token) {
     var book = peta_readAddressBook_(sheets.address);
     var cached = peta_findAddressByText_(book, address);
     if (cached && !peta_inServiceArea_(cached.lat, cached.lng)) cached = null;
+    /* F79-20261225-521: titik lama yang kotanya tidak cocok dengan teks alamat diabaikan,
+       supaya "Cari titik" ulang tidak mengembalikan titik salah yang sama. */
+    if (cached && !peta_wilayahCocokTeks_(cached, peta_kotaDariTeks_(address))) cached = null;
     var counterNow = peta_readCounter_();
 
     if (cached) {
@@ -11838,6 +11896,8 @@ function peta_geocode(payload, token) {
     }
 
     var o = peta_osmGeocode_(address);
+    /* F79-20261225-521: hasil OSM juga harus cocok dengan kab/kota di teks alamat. */
+    if (o.status === 'ok' && !peta_wilayahCocokTeks_(o, peta_kotaDariTeks_(address))) o = { status: 'mismatch' };
     if (o.status === 'ok') {
       var wO = peta_lengkapiWilayah_(o, address, 'osm');
       return peta_ok_({
@@ -12160,6 +12220,8 @@ function peta_geocodeCore_(payload) {
   var sheets = peta_ensureSheets_(ss);
   var book = peta_readAddressBook_(sheets.address);
   var cached = peta_findAddressByText_(book, address);
+  /* F79-20261225-521: titik cache yang kotanya tidak cocok teks alamat diabaikan. */
+  if (cached && !peta_wilayahCocokTeks_(cached, peta_kotaDariTeks_(address))) cached = null;
   if (cached && peta_inServiceArea_(cached.lat, cached.lng)) {
     var wC = peta_lengkapiWilayah_({ kecamatan: cached.kecamatan, kota: cached.kota, provinsi: cached.provinsi }, cached.address, 'cache');
     return {
@@ -12179,6 +12241,8 @@ function peta_geocodeCore_(payload) {
     };
   }
   var o = peta_osmGeocode_(address);
+  /* F79-20261225-521: hasil OSM juga harus cocok dengan kab/kota di teks alamat. */
+  if (o.status === 'ok' && !peta_wilayahCocokTeks_(o, peta_kotaDariTeks_(address))) o = { status: 'mismatch' };
   if (o.status === 'ok') {
     var wO = peta_lengkapiWilayah_(o, address, 'osm');
     return {
