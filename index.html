@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-522';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-523';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -23981,6 +23981,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   const POD_MAX_ATTEMPTS = 3;
 
   const POD_RETRY_DELAY_MS = 1500;
+  /* F79-20261225-523: jeda coba-ulang setelah 3 percobaan gagal (antrean jalan terus). */
+  const POD_RETRY_LAMBAT_MS = 8000;
 
   const POD_REQ_TIMEOUT_MS = 30000;
 
@@ -24545,6 +24547,23 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     renderPodTable();
 
     showToast('POD belum tersimpan. Antrean disimpan di perangkat dan akan dicoba lagi saat koneksi pulih. ' + (err && err.message ? err.message : err));
+
+    /* F79-20261225-523: dulu setelah 3 percobaan antrean berhenti total dan baris
+       tetap abu-abu sampai halaman dimuat ulang. Sekarang dicoba lagi terus selama
+       masih ada antrean dan perangkat online. */
+    if (Object.keys(POD_PENDING).length && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+
+      if (POD_RETRY_TIMER) clearTimeout(POD_RETRY_TIMER);
+
+      POD_RETRY_TIMER = setTimeout(() => {
+
+        POD_RETRY_TIMER = null;
+
+        if (Object.keys(POD_PENDING).length) flushPodQueue();
+
+      }, POD_RETRY_LAMBAT_MS);
+
+    }
 
   }
 

@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-522';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-523';
 
 
 
@@ -5423,6 +5423,12 @@ function setPodStatusBatch(updates, token) {
 
     const results = [];
 
+    /* F79-20261225-523: baca & tulis SEKALIGUS untuk semua baris.
+       Dulu tiap baris: setValue + 2× getValue + appendRow audit (±4 panggilan sheet
+       per baris). Untuk 20–50 baris centang sekaligus waktunya lewat batas 30 dtk,
+       google.script.run dianggap gagal, dan di HP baris-baris itu nyangkut abu-abu. */
+    const valid = [];
+
     list.forEach(function (u) {
 
       const rNum = Number(u && u.rowNumber) || 0;
@@ -5435,37 +5441,61 @@ function setPodStatusBatch(updates, token) {
 
       }
 
-      const valBool = Boolean(u.status);
+      valid.push({ rNum: rNum, val: Boolean(u.status) });
 
-      sheet.getRange(rNum, 9).setValue(valBool);
+    });
 
-      const sinVal = safeStr_(sheet.getRange(rNum, 2).getValue());
+    if (valid.length) {
 
-      const markVal = safeStr_(sheet.getRange(rNum, 5).getValue());
+      const minR = Math.min.apply(null, valid.map(v => v.rNum));
 
-      appendAuditRow_(ss, tz, {
+      const maxR = Math.max.apply(null, valid.map(v => v.rNum));
 
-        aksi: 'POD',
+      const n = maxR - minR + 1;
 
-        sin: formatSinCode_(sinVal) || sinVal,
+      const blok = sheet.getRange(minR, 1, n, 10).getValues();
 
-        mark: markVal,
+      const kol9 = sheet.getRange(minR, 9, n, 1).getValues();
 
-        qtyLama: '',
+      valid.forEach(function (v) {
 
-        qtyBaru: valBool ? 1 : 0,
+        if (!blok[v.rNum - minR]) return;
 
-        catatan: `POD kembali = ${valBool ? 'YA' : 'BELUM'}`,
-
-        perangkat: 'WebApp',
-
-        requestId: ''
+        kol9[v.rNum - minR][0] = v.val;
 
       });
 
-      results.push({ rowNumber: rNum, ok: true, status: valBool });
+      sheet.getRange(minR, 9, n, 1).setValues(kol9);
 
-    });
+      const ts = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
+
+      const actor = CARGO_ACTIVE_SESSION_ && CARGO_ACTIVE_SESSION_.name ? String(CARGO_ACTIVE_SESSION_.name) + ' \u2022 ' : '';
+
+      const auditRows = valid.filter(v => blok[v.rNum - minR]).map(function (v) {
+
+        const b = blok[v.rNum - minR];
+
+        const sinVal = safeStr_(b[1]);
+
+        const markVal = safeStr_(b[4]);
+
+        return [ts, escapeSheetText_('POD'), escapeSheetText_(formatSinCode_(sinVal) || sinVal), escapeSheetText_(markVal), '',
+
+          v.val ? 1 : 0, escapeSheetText_('POD kembali = ' + (v.val ? 'YA' : 'BELUM')), escapeSheetText_(actor + 'WebApp'), ''];
+
+      });
+
+      if (auditRows.length) {
+
+        const audit = ensureAuditLogSheet_(ss);
+
+        audit.getRange(audit.getLastRow() + 1, 1, auditRows.length, 9).setValues(auditRows);
+
+      }
+
+      valid.forEach(function (v) { results.push({ rowNumber: v.rNum, ok: true, status: v.val }); });
+
+    }
 
     SpreadsheetApp.flush();
 
