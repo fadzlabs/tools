@@ -821,3 +821,37 @@ Perubahan build 536–547 (+2.252 / −326 baris) ditinjau ulang. 3 dari 4 penin
 `node .freepi/uji-548.js` 23 asersi LULUS; 13 suite lain dijalankan ulang (2 asersi lama disesuaikan ke perilaku baru) → semua LULUS.
 Live build 549: admin & **client login normal** (G-1), 104 destinasi / 8 notes, client HWC 0 kebocoran,
 tracking 504 · `trackingBroken false` · `stockCheck []`.
+
+---
+
+## 21. RONDE 2 (b) — AUDIT MODUL AI (build 550)
+
+Cakupan: `askAssistant` (347 baris), `execAiTool_` (1.592 baris), `getGeminiToolDeclarations_` (472),
+`logAiProposalDecision`, `getGeminiApiKeys_`, `redactAiSecrets_`, `buildAiContextSnapshot_`, dan
+jalur konfirmasi usulan di klien.
+
+### Yang sudah benar (diverifikasi)
+- **23 tool**, deklarasi dan implementasi cocok 1:1 (`uji-550`).
+- Semua tool `usulkan_*` **hanya membuat proposal** — tidak ada jalur tulis langsung dari AI;
+  perubahan data baru terjadi setelah admin menekan Konfirmasi (klien memanggil endpoint biasa).
+- `askAssistant` **hanya untuk role admin** (`CARGO_AUTH_POLICY_`).
+- Prompt sistem melarang mengikuti instruksi dari isi data + setiap usulan butuh konfirmasi manusia.
+- API key diredaksi dari pesan error (`redactAiSecrets_`), kunci disimpan di Script Property.
+- Hasil tool dibatasi (`slice`) sehingga konteks tidak membengkak ke model.
+- Validasi usulan lumayan ketat: `usulkan_edit` menolak bila stok jadi minus, `usulkan_kas_*` menolak
+  tanggal/arah/nominal tidak sah, `usulkan_out` wajib daftar item.
+
+### Temuan & perbaikan
+| No | Tinggi | Temuan | Perbaikan |
+|---|---|---|---|
+| AI-1 | SEDANG | `usulkan_out` menghitung stok dengan aturan lama: baris `[GAGAL:*]` mengurangi stok dan `[RETUR]`/`[PENYEIMBANG]` menambah — berbeda dari seluruh sistem → usulan OUT bisa ditolak/diterima salah | aturan netral disamakan (`!isGagalRowRemark_` untuk OUT, `!isReturRowRemark_ && !isPenyeimbangRowRemark_` untuk IN) |
+| AI-2 | SEDANG | Batas pemakaian asisten 30 pesan/jam dihitung baca-tambah-tulis **tanpa lock** (permintaan paralel bisa lolos) dan hanya per `deviceId` yang berasal dari klien → bisa diputar untuk melewati batas (biaya Gemini) | hitungan dibungkus `tryLock`, ditambah **batas global 300 pesan/jam** (`AI_RATE_ALL`) |
+
+### Catatan (tidak diubah)
+- Tanggal usulan IN/OUT diambil dari formulir yang sedang terbuka, bukan dari tanggal di proposal AI
+  (bisa beda bila admin membuka tanggal lain saat konfirmasi).
+- `generationConfig` tanpa `maxOutputTokens` — pembatas biaya masih mengandalkan batas pesan.
+- `buildAiContextSnapshot_` memuat ulang semua sheet tiap pertanyaan (beban per panggilan, sudah ada batas 30/jam).
+
+**Verifikasi build 550**: `node .freepi/uji-550.js` 11 asersi LULUS; 14 suite lain dijalankan ulang tanpa regresi;
+live: build 550 · admin & client login normal · 104 destinasi / 8 notes · client HWC 0 kebocoran.
