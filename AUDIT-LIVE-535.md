@@ -905,3 +905,44 @@ Bila nanti perlu: kirim `activities` lebih dari 60 hari secara terpisah (endpoin
 **Verifikasi build 552**: `node .freepi/uji-552.js` 12 asersi LULUS; 15 suite lain tanpa regresi;
 live: build 552 · `trackingBroken false` · `summaryBroken false` · tracking 504 · `stockCheck []` ·
 alat sementara sudah mati (`FORBIDDEN`).
+
+---
+
+## 23. UJI SEMUA FITUR (build 553) — hasil & perbaikan
+
+### Endpoint baca diuji live (18 panggilan, admin + client)
+
+| Admin | Client |
+|---|---|
+| authStatus · getInitialData · getAuditLog · getUsersCheck · peta_getTujuan · peta_getPlan · peta_getHarian · peta_clientAlamat · peta_clientAlamatLog · peta_clientAlamatLogCsv · adminTrackingJaga_ status | authStatus · getInitialData · peta_getTujuan · peta_clientAlamat · peta_getPlan |
+| semua **OK** | semua **OK**; `getAuditLog` & `getUsersCheck` **ditolak** (benar, role client) |
+
+Jalur tulis yang bisa dikembalikan juga diuji: `saveMarkDimension` + `deleteMarkDimension`,
+`peta_setDispatch` + `peta_clearDispatches`, `peta_saveNote` (tulis 400 karakter lalu kosongkan) — semua jalan.
+
+### Temuan
+
+| No | Tinggi | Temuan | Status |
+|---|---|---|---|
+| U-1 | **DATA** | **SIN-031 / JO/IGOR89 — saldo MINUS −1** (IN 5, OUT 6). Audit_Log mencatat OUT **5** (0→5, Batch Sesi 7), jadi angka di sheet diubah manual 5→6 → `stockCheck` tidak menangkapnya karena Tracking juga −1 | data perlu dikoreksi pemilik; aplikasi kini **memperingatkan** |
+| U-2 | RENDAH | Saldo minus yang "cocok" di kedua sisi tidak pernah muncul di panel peringatan | **diperbaiki** (build 553) |
+| U-3 | PERF | Payload client 770 KB / 8,4 dtk; `peta_getTujuan` 7,9 dtk; `peta_clientAlamat` 5,2 dtk | dicatat, belum diubah (risiko regresi) |
+| U-4 | INFO | 2 dari 104 destinasi belum punya alamat/koordinat; 102 punya titik | data, bukan bug |
+
+### Perbaikan build 553
+`daftarSaldoMinus_(masterMarkDetails)` → payload `balanceMinus` (di `getInitialData` **dan** `buildSyncPayload_`);
+klien menampilkannya di panel peringatan (baris merah) dan ikut dijumlahkan dengan `stockCheck`:
+
+```
+Saldo MINUS: SIN-031 • JO/IGOR89 (XPS) — IN 5 vs OUT 6 → -1 Koli
+```
+
+**Verifikasi**: `uji-553.js` 8 asersi LULUS; 16 suite lain tanpa regresi;
+live build 553 → `balanceMinus: [{sin:"SIN-031", mark:"JO/IGOR89", client:"XPS", balanceQty:-1, inQty:5, outQty:6}]`,
+`trackingBroken false`, `summaryBroken false`, `stockCheck []`.
+
+### Rekomendasi lanjutan
+1. Perbaiki data **SIN-031 / JO/IGOR89**: ubah qty OUT baris 831 dari 6 → 5 (atau tambah IN 1) supaya saldo 0.
+2. Bila `peta_getTujuan` (7,9 dtk) terasa lambat: tambahkan cache per-tanggal seperti halaman Alamat
+   (perlu invalidasi oleh `peta_alamatVer_` + perubahan dispatch) — belum dikerjakan karena berisiko.
+3. Payload 770–957 KB: perbaikan nyata butuh endpoint riwayat aktivitas terpisah (paginasi).
