@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-530';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-531';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1004,6 +1004,11 @@
     .tally-item .tally-step-btn { min-width: 40px; }
 
     .tally-item .tally-step-btn.plus { min-width: 44px; }
+    /* F79-20261225-531: umpan balik tekan saat +1 / +Qty (pengganti getar untuk HP
+       yang tidak mendukung Vibration API, mis. iPhone). */
+    @keyframes tallyTapPop { 0% { transform: scale(1); } 35% { transform: scale(.88); box-shadow: 0 0 0 4px rgba(0,122,255,.22); } 100% { transform: scale(1); } }
+    .tally-step-btn.tap-pop, .tally-add-btn.tap-pop, .btn-count.tap-pop { animation: tallyTapPop .26s ease-out; }
+    @media (prefers-reduced-motion: reduce) { .tally-step-btn.tap-pop, .tally-add-btn.tap-pop, .btn-count.tap-pop { animation: none; } }
 
     .tally-item .tally-qty-input { width: 56px; }
 
@@ -22669,6 +22674,23 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
   let COUNT_TAP_AUDIO_CTX = null;
+
+  /* F79-20261225-531: efek tekan visual untuk tombol pengurang/penambah qty.
+     Dipasang di fase capture supaya kena SEBELUM kartu di-render ulang oleh handler-nya. */
+  if (!window.__tallyTapFxBound) {
+    window.__tallyTapFxBound = true;
+    document.addEventListener('click', function (ev) {
+      const t = ev.target;
+      const el = t && t.closest ? t.closest('.tally-step-btn, .tally-add-btn, .btn-count') : null;
+      if (!el) return;
+      try {
+        el.classList.remove('tap-pop');
+        void el.offsetWidth; /* paksa reflow agar animasi bisa diulang cepat */
+        el.classList.add('tap-pop');
+        setTimeout(function () { try { el.classList.remove('tap-pop'); } catch (e) {} }, 280);
+      } catch (e) {}
+    }, true);
+  }
 
   function countTapFeedback() {
 
