@@ -14860,9 +14860,21 @@ function adminTrackingJaga_(token, aksi) {
 }
 
 /* ===== SEMENTARA (akan dihapus): inventaris rumus semua sheet, READ-ONLY ===== */
-function adminSheetInventory_(token) {
+function adminSheetInventory_(token, namaSheet, barisLihat) {
   requireAuth_(token, 'adminSheetInventory_');
   var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (namaSheet) {
+    var shT = ss.getSheetByName(String(namaSheet));
+    if (!shT) throw new Error('Sheet tidak ada: ' + namaSheet);
+    var nT = Number(barisLihat) || 2;
+    var fT = shT.getRange(nT, 1, 1, Math.min(shT.getLastColumn(), 20)).getFormulas()[0];
+    var vT = shT.getRange(nT, 1, 1, Math.min(shT.getLastColumn(), 20)).getValues()[0];
+    var daftar = [];
+    for (var k = 0; k < fT.length; k++) {
+      if (fT[k] || vT[k] !== '') daftar.push({ kolom: k + 1, huruf: String.fromCharCode(65 + k), nilai: String(vT[k]).slice(0, 40), rumus: fT[k] ? String(fT[k]).slice(0, 160) : '' });
+    }
+    return { baris: nT, sel: daftar };
+  }
   var out = [];
   ss.getSheets().forEach(function (sh) {
     try {
