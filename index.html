@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-525';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-526';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -2833,7 +2833,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   #peta-root .leaflet-marker-icon:hover .peta-pin::before { transform: rotate(-45deg) scale(1.12); }
   #peta-root .peta-pin-ready { color: #5f9e80; }
   #peta-root .peta-pin-urgent { color: #cf7a6b; }
-  #peta-root .peta-pin-urgent::before { animation: peta-pin-pulse 1.9s ease-out infinite; }
+  /* F79-20261225-526: dulu animasi pulse dipasang di ::before = KEPALA PIN sendiri,
+     sehingga pin urgent memudar sampai opacity 0 selama ±70% siklus dan sering
+     tidak keliatan padahal paling urgent. Sekarang pin tetap tampil penuh;
+     kedipan dipindah ke cincin halo di sekitar pin (::after). */
+  #peta-root .peta-pin-urgent::before { animation: none; }
+  #peta-root .peta-pin-urgent::after {
+    content: ''; position: absolute; left: -3px; top: -3px; width: 22px; height: 22px;
+    border-radius: 50%; border: 2px solid currentColor; opacity: .55; pointer-events: none;
+    animation: peta-pin-pulse 1.9s ease-out infinite;
+  }
   #peta-root .peta-pin-none { color: var(--idle); }
   /* F79-20261222-230: pin tier baru — klop biru (belum dikonfirmasi customer). */
   #peta-root .peta-pin-klop { color: #6b8fd6; }
@@ -2852,6 +2861,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   #peta-root .peta-pin-khusus-badge svg { width: 9px; height: 9px; display: block; fill: currentColor; }
   @media (prefers-reduced-motion: reduce) {
     #peta-root .peta-pin-urgent::before { animation: none; }
+    #peta-root .peta-pin-urgent::after { animation: none; }
   }
   #peta-root .peta-cluster-wrap { background: transparent; border: none; }
   #peta-root .peta-cluster {
@@ -2867,8 +2877,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   #peta-root .peta-popup-group-item:first-child { border-top: 0; padding-top: 2px; }
   #peta-root .peta-popup-group-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
 
-  @keyframes peta-pin-pulse { 0% { opacity: .4; transform: rotate(-45deg) scale(.7); } 70% { opacity: 0; transform: rotate(-45deg) scale(1.35); } 100% { opacity: 0; transform: rotate(-45deg) scale(1.35); } }
-  @media (prefers-reduced-motion: reduce) { #peta-root .peta-pin-urgent::before { animation: none; } }
+  @keyframes peta-pin-pulse { 0% { transform: scale(.4); opacity: .55; } 70% { transform: scale(1.2); opacity: 0; } 100% { transform: scale(1.2); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #peta-root .peta-pin-urgent::after { animation: none; } }
 
   #peta-root .peta-sidebar {
     background: var(--surface); border: 1px solid var(--line);
