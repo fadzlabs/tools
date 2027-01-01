@@ -14722,6 +14722,28 @@ function adminTrackingTool_(token, aksi, data) {
     SpreadsheetApp.flush();
     return { ditulis: daftar.length };
   }
+  if (aksi === 'cariCache') {
+    var outF = [];
+    try {
+      var itF = DriveApp.getFiles();
+      var n = 0;
+      while (itF.hasNext() && n < 400) {
+        var fF = itF.next();
+        n++;
+        var nmF = String(fF.getName() || '');
+        if (nmF.indexOf('ini_') !== 0) continue;
+        var trk = -1;
+        try {
+          var tF = fF.getBlob().getDataAsString();
+          var jF = JSON.parse(tF);
+          trk = (jF && jF.tracking) ? jF.tracking.length : -1;
+        } catch (eF) {}
+        outF.push({ nama: nmF, sampah: fF.isTrashed(), ukuran: fF.getSize(), tracking: trk, diubah: fF.getLastUpdated().toISOString() });
+      }
+    } catch (eCari) {}
+    outF.sort(function (a, b) { return (a.diubah < b.diubah) ? 1 : -1; });
+    return { files: outF.slice(0, 40) };
+  }
   if (aksi === 'cekCache') {
     var propsC = PropertiesService.getScriptProperties();
     var mapC = {};
