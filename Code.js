@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-546';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-547';
 
 
 
@@ -726,7 +726,16 @@ function doGet(e) {
 
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
 
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+    /* F79-20261225-547 (R-5): ALLOWALL membuat aplikasi bisa di-embed situs mana pun
+       (clickjacking). Sekarang default SAMEORIGIN; kalau memang perlu di-embed di
+       situs lain, set Script Property CARGO_XFRAME_MODE = ALLOWALL. */
+    .setXFrameOptionsMode((function () {
+      try {
+        var m = String(PropertiesService.getScriptProperties().getProperty('CARGO_XFRAME_MODE') || '').toUpperCase();
+        if (m === 'ALLOWALL') return HtmlService.XFrameOptionsMode.ALLOWALL;
+      } catch (eX) {}
+      return HtmlService.XFrameOptionsMode.DEFAULT;
+    })());
 
 }
 
@@ -4483,7 +4492,10 @@ function saveActivityBatch(payload, token) {
 
     const floorplan = syncAndGetAutoFloorplan_(ss, master, tracking, activities);
 
-
+    /* F79-20261225-547 (R-11): semua penulisan (data, denah, audit, log) sudah selesai →
+       lepas lock SEBELUM merakit payload yang berat (agregat, ringkasan, stockCheck)
+       supaya sesi lain tidak kena "Lock timeout". releaseLock di finally tetap aman. */
+    try { lock.releaseLock(); } catch (eRel11) {}
 
     return JSON.parse(JSON.stringify({
 
@@ -10900,8 +10912,17 @@ function peta_ensureSheets_(ss) {
   var addr = ss.getSheetByName(PETA_ADDRESS_SHEET_);
   var set = ss.getSheetByName(PETA_SETTINGS_SHEET_);
   if (addr && set) {
-    peta_ensureSettingsDefaults_(set);
-    peta_ensureAddressWilayahCols_(addr);
+    /* F79-20261225-547 (R-14): jalur cepat juga menulis header default → bungkus lock.
+       tryLock dipakai supaya tidak macet bila pemanggil sudah memegang lock. */
+    var lockCepat = LockService.getScriptLock();
+    var dapatCepat = false;
+    try { dapatCepat = lockCepat.tryLock(2000); } catch (eLkC) { dapatCepat = false; }
+    try {
+      peta_ensureSettingsDefaults_(set);
+      peta_ensureAddressWilayahCols_(addr);
+    } finally {
+      if (dapatCepat) { try { lockCepat.releaseLock(); } catch (eRelC) {} }
+    }
     return { address: addr, settings: set };
   }
   var lock = LockService.getScriptLock();
@@ -11339,9 +11360,11 @@ function peta_readContacts_(optRows) {
     var list = raw[k];
     if (!key || !list || !list.length) return;
     var clean = [];
-    for (var i = 0; i < list.length && clean.length < 10; i++) {
-      var name = String((list[i] && list[i].name) || '').trim().slice(0, 80);
-      var phone = String((list[i] && list[i].phone) || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    /* F79-20261225-547 (R-16): dulu dibatasi 10 kontak & dipotong saat MEMBACA,
+       lalu hasil bacaan ditulis balik → kontak ke-11 dan nama panjang hilang permanen. */
+    for (var i = 0; i < list.length; i++) {
+      var name = String((list[i] && list[i].name) || '').trim();
+      var phone = String((list[i] && list[i].phone) || '').replace(/\s+/g, ' ').trim();
       if (!name && !phone) continue;
       clean.push({ name: name, phone: phone, main: !!(list[i] && list[i].main === true) });
     }
@@ -11376,8 +11399,11 @@ function peta_readNotes_(optRows) {
     } else {
       note = String(v == null ? '' : v);
     }
-    note = note.replace(/\s+/g, ' ').trim().slice(0, 200);
-    vehicle = vehicle.replace(/\s+/g, ' ').trim().slice(0, 40);
+    /* F79-20261225-547 (R-16): jangan memotong saat MEMBACA — dulu catatan >200 karakter
+       dan kendaraan >40 karakter terpotong lalu tertulis balik permanen. Batas
+       panjang sudah dijaga di jalur tulis (peta_saveNote). */
+    note = note.replace(/\s+/g, ' ').trim();
+    vehicle = vehicle.replace(/\s+/g, ' ').trim();
     if (key && (note || vehicle)) out[key] = { note: note, vehicle: vehicle };
   });
   return out;
@@ -12940,28 +12966,8 @@ function peta_geocodeCore_(payload) {
    hanya teks. Karena itu marking yang punya teks alamat di Database tetapi belum
    punya titik di Address Book diisi otomatis di sini (sumber 'db').
    Dibatasi `batas` marking per panggilan supaya kuota Google tidak habis sekaligus. */
-function peta_seedAddressBookDariDb_(sheet, daftar, batas) {
-  var hasil = 0;
-  var limit = Math.max(0, Number(batas) || 0);
-  if (!limit) return 0;
-  for (var i = 0; i < daftar.length && hasil < limit; i++) {
-    var it = daftar[i];
-    var titik = null;
-    try { titik = peta_geocodeCore_({ address: it.address }); } catch (eGeo) { titik = null; }
-    if (!titik || !isFinite(Number(titik.lat)) || !isFinite(Number(titik.lng))) continue;
-    var stamp = peta_stamp_();
-    var markingKey = String(it.marking || '').toUpperCase();
-    sheet.appendRow([
-      it.marking, String(titik.address || it.address), Number(titik.lat), Number(titik.lng),
-      String(titik.presisi || ''), String(titik.sumber || 'db'), String(titik.placeId || ''),
-      stamp, 'Yes', stamp, 'auto-db',
-      String(titik.kecamatan || ''), String(titik.kota || ''), String(titik.provinsi || '')
-    ]);
-    try { peta_applyDefault_(sheet, markingKey, sheet.getLastRow()); } catch (eDef) {}
-    hasil++;
-  }
-  return hasil;
-}
+/* F79-20261225-547 (R-22): peta_seedAddressBookDariDb_ dihapus — tidak pernah dipanggil
+   (seeding dihentikan F79-…-503) dan isinya appendRow tanpa escape/lock. */
 
 /* F79-20261225-486: data halaman Alamat untuk client (alamat, PIC, cara kirim). */
 function peta_clientAlamat(payload, token) {
