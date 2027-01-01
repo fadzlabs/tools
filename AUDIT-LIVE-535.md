@@ -536,3 +536,19 @@ eskalasi formula nyata di Google Sheets, perilaku lock lintas-pengguna, dan apak
 
 **Sisa temuan**: SEDANG 5 (S-25 properti konfirmasi 9 KB, S-31 cache alamat terlalu sering bump, S-33 syncFloorplanItems, S-37 getAuditLog, S-38 audit armada/dimensi), RENDAH 26.
 
+---
+
+## 12. PERBAIKAN BUILD 540 (5 SEDANG terakhir)
+
+| Temuan | Perubahan |
+|---|---|
+| **S-25** peta konfirmasi | dipindah dari satu Script Property (±9 KB) ke sheet store (`Peta_Data`, tipe `CONFIRM`); format properti lama tetap dibaca sebagai fallback; penulisan tidak lagi menelan error |
+| **S-31** bump cache | `peta_storeWrite_` hanya menaikkan versi cache halaman Alamat untuk tipe yang relevan — `HARIAN`, `ROUTE_PLAN`, `RENCANA` dikecualikan |
+| **S-33** denah terhapus | `syncFloorplanItems` menolak payload tanpa satu pun `id` sah (denah lama tidak disentuh), batas 500 kotak, audit memakai jumlah kotak yang benar-benar tersimpan |
+| **S-37** audit log | validasi format `dateFrom`/`dateTo` + tolak rentang terbalik; respons kini memuat `truncated` dan `oldestScanned` |
+| **S-38** audit & lock | `saveArmadaMaster` sekarang berjejak audit (`ARMADA`) dan `waitLock` dijalankan setelah validasi; `saveMarkDimension` (`DIMENSI`) dan `deleteMarkDimension` (`DIMENSI-HAPUS`) juga diaudit |
+
+**Verifikasi build 540**: `node .freepi/uji-542.js` — 21 asersi LULUS (peta konfirmasi dibaca dari store, `__meta` tidak dianggap marking, tanggal beda → map kosong, fallback properti lama, penulisan lewat `peta_storeWrite_`, pengecualian bump cache, penjaga denah, validasi + `truncated` audit log, tiga audit baru, urutan `waitLock`). Delapan suite lain dijalankan ulang → tanpa regresi.
+
+**Catatan tes lama**: `.freepi/uji-502-alamat.js` gagal di satu asersi "tautan Navigasi" — tes itu sudah basi sejak build 513 menghapus tombol Navigasi di sisi client, bukan akibat perubahan ini.
+

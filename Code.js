@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-539';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-540';
 
 
 
@@ -5478,6 +5478,19 @@ function syncFloorplanItems(items, deviceInfo, token) {
 
     const mergedItems = [...incomingItems, ...preservedHidden];
 
+    /* F79-20261225-540 (S-33): penjaga sebelum menulis. Dulu item tanpa `id` dibuang
+       oleh penulis baris → seluruh denah dibersihkan, tetapi audit tetap melapor sukses.
+       Sekarang pemanggilan seperti itu ditolak dan denah lama tidak disentuh. */
+    const itemSah = mergedItems.filter(it => it && safeStr_(it.id));
+
+    if (incomingItems.length && !itemSah.length) {
+      throw new Error('Data denah tidak valid: setiap kotak wajib punya id. Denah lama tidak diubah.');
+    }
+
+    if (itemSah.length > 500) {
+      throw new Error('Data denah terlalu banyak (' + itemSah.length + ' kotak, maksimal 500).');
+    }
+
     writeFloorplanRowsInternal_(sheet, mergedItems, nowStr);
 
 
@@ -5492,9 +5505,9 @@ function syncFloorplanItems(items, deviceInfo, token) {
 
       qtyLama: '',
 
-      qtyBaru: mergedItems.length,
+      qtyBaru: itemSah.length,
 
-      catatan: `Simpan denah (${mergedItems.length} kotak)`,
+      catatan: `Simpan denah (${itemSah.length} kotak)`,
 
       perangkat: safeStr_(deviceInfo) || 'GAS/WebApp',
 
@@ -6670,6 +6683,14 @@ function getAuditLog(payload, token) {
 
   const dateTo = String(f.dateTo || '').trim();
 
+  /* F79-20261225-540 (S-37): format tanggal divalidasi — dulu input 25/12/2026
+     menghasilkan daftar kosong tanpa pesan apa pun. */
+  if (dateFrom && !/^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) throw new Error('Tanggal "dari" tidak valid (format YYYY-MM-DD).');
+
+  if (dateTo && !/^\d{4}-\d{2}-\d{2}$/.test(dateTo)) throw new Error('Tanggal "sampai" tidak valid (format YYYY-MM-DD).');
+
+  if (dateFrom && dateTo && dateFrom > dateTo) throw new Error('Rentang tanggal terbalik (dari > sampai).');
+
   const action = String(f.action || '').trim().toUpperCase();
 
   /* F79-20261225-290: dulu hanya 300 baris terakhir yang dibaca lalu difilter,
@@ -6742,7 +6763,15 @@ function getAuditLog(payload, token) {
 
   }
 
-  return JSON.parse(JSON.stringify({ rows, scanned: data.length, total }));
+  /* F79-20261225-540 (S-37): beri tahu pemanggil bila pemindaian dipotong, supaya
+     "tidak ada aktivitas" tidak disimpulkan padahal datanya di luar jendela 5.000 baris. */
+  return JSON.parse(JSON.stringify({
+    rows,
+    scanned: data.length,
+    total,
+    truncated: startRow > 2,
+    oldestScanned: startRow > 2 ? safeStr_(sheet.getRange(startRow, 1).getValue(), tz) : ''
+  }));
 
 }
 
@@ -6946,8 +6975,6 @@ function saveArmadaMaster(payload, token) {
 
   const lock = LockService.getScriptLock();
 
-  lock.waitLock(15000);
-
   const name = safeStr_(payload && payload.name).trim();
 
   if (!name) throw new Error('Nama mobil wajib diisi.');
@@ -6961,6 +6988,11 @@ function saveArmadaMaster(payload, token) {
   const active = payload && payload.active !== false;
 
   if (cbm < 0 || kg < 0) throw new Error('Kapasitas tidak boleh negatif.');
+
+  /* F79-20261225-540 (S-38): lock baru diambil setelah validasi lolos (dulu
+     waitLock dijalankan sebelum validasi, jadi validasi gagal meninggalkan lock
+     tanpa releaseLock). */
+  lock.waitLock(15000);
 
   try {
 
@@ -6997,6 +7029,17 @@ function saveArmadaMaster(payload, token) {
       sheet.appendRow(row);
 
     }
+
+    /* F79-20261225-540 (S-38): perubahan master armada dulu tanpa jejak audit. */
+    try {
+      appendAuditRow_(ss, CARGO_TZ, {
+        aksi: 'ARMADA',
+        sin: '', mark: name,
+        qtyLama: '', qtyBaru: cbm,
+        catatan: (targetRow ? 'Ubah' : 'Tambah') + ' armada ' + name + ' plat ' + (plate || '-') + ' (' + (active ? 'aktif' : 'nonaktif') + ')',
+        perangkat: 'GAS/WebApp', requestId: ''
+      });
+    } catch (eAuditArmada) {}
 
     return {
 
@@ -7604,6 +7647,17 @@ function saveMarkDimension(sinVal, markVal, cbmVal, kgVal, sumberVal, token) {
 
     const dimInfo = getDimensionCatalogInternal_(ss);
 
+    /* F79-20261225-540 (S-38): simpan dimensi mark kini berjejak audit. */
+    try {
+      appendAuditRow_(ss, tz, {
+        aksi: 'DIMENSI',
+        sin: sinCode, mark: mark,
+        qtyLama: '', qtyBaru: cbm,
+        catatan: 'Simpan dimensi ' + sinCode + ' ' + mark + ': ' + cbm + ' cbm/koli, ' + kg + ' kg/koli (' + sumber + ')',
+        perangkat: 'GAS/WebApp', requestId: ''
+      });
+    } catch (eAuditDim) {}
+
     return JSON.parse(JSON.stringify({
 
       success: true,
@@ -7683,6 +7737,17 @@ function deleteMarkDimension(sinVal, markVal, token) {
     const dimInfo = getDimensionCatalogInternal_(ss);
 
     const key = cleanSin + '||' + mark;
+
+    /* F79-20261225-540 (S-38): hapus dimensi mark kini berjejak audit. */
+    try {
+      appendAuditRow_(ss, CARGO_TZ, {
+        aksi: 'DIMENSI-HAPUS',
+        sin: formatSinCode_(sinVal) || safeStr_(sinVal).toUpperCase(), mark: mark,
+        qtyLama: '', qtyBaru: 0,
+        catatan: 'Hapus dimensi ' + key + ' (' + Number(deleted || 0) + ' baris)',
+        perangkat: 'GAS/WebApp', requestId: ''
+      });
+    } catch (eAuditDimH) {}
 
     return JSON.parse(JSON.stringify({
 
@@ -10846,6 +10911,20 @@ function peta_takeGeocodeSlot_() {
 
 function peta_readConfirmMap_() {
   var date = peta_dateKey_();
+  /* F79-20261225-540 (S-25): peta konfirmasi dipindah ke sheet store (Peta_Data).
+     Dulu seluruh peta disimpan dalam SATU Script Property yang batasnya ±9 KB,
+     sehingga setelah ±150 marking `setProperty` melempar error yang ditelan —
+     konfirmasi hilang tapi respons tetap ok:true. Data properti lama tetap dibaca
+     sebagai fallback. */
+  var viaSheet = null;
+  try { viaSheet = peta_storeRead_('CONFIRM', PETA_CONFIRM_PROP_); } catch (eSheet) {}
+  if (viaSheet && typeof viaSheet === 'object') {
+    var meta = viaSheet.__meta || {};
+    if (String(meta.date || '') !== date) return { date: date, map: {} };
+    var mapSheet = {};
+    Object.keys(viaSheet).forEach(function (k) { if (k !== '__meta') mapSheet[k] = viaSheet[k]; });
+    return { date: date, map: mapSheet };
+  }
   var raw = null;
   try {
     raw = JSON.parse(PropertiesService.getScriptProperties().getProperty(PETA_CONFIRM_PROP_) || 'null');
@@ -10979,7 +11058,10 @@ function peta_storeWrite_(type, map, legacyProp) {
   try {
     PropertiesService.getScriptProperties().deleteProperty(legacyProp);
   } catch (e) {}
-  peta_alamatVerBump_();
+  /* F79-20261225-540 (S-31): hanya data yang dipakai halaman Alamat yang menaikkan
+     versi cache. Rekap harian & rencana rute tidak dipakai di sana, dan dulu setiap
+     tulisnya membuat cache halaman Alamat nyaris selalu invalid. */
+  if (['HARIAN', 'ROUTE_PLAN', 'RENCANA'].indexOf(String(type)) === -1) peta_alamatVerBump_();
 }
 
 function peta_readDispatch_(optRows) {
@@ -13090,9 +13172,10 @@ function peta_confirmToday(payload, token) {
 
       var store = peta_readConfirmMap_();
       store.map[markingKey] = { addressId: addressId, at: stamp };
-      try {
-        PropertiesService.getScriptProperties().setProperty(PETA_CONFIRM_PROP_, JSON.stringify(store));
-      } catch (e) {}
+      /* F79-20261225-540 (S-25): simpan ke sheet store; kegagalan TIDAK ditelan. */
+      var simpanKonfirm = { __meta: { date: store.date, at: stamp } };
+      Object.keys(store.map).forEach(function (kK) { simpanKonfirm[kK] = store.map[kK]; });
+      peta_storeWrite_('CONFIRM', simpanKonfirm, PETA_CONFIRM_PROP_);
 
       return peta_ok_({
         marking: marking,
