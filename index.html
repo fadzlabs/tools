@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-526';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-527';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -2068,7 +2068,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           </div>
 
-          <input type="text" id="tallyTn" placeholder="Ketik No. Container / TN..." oninput="onManualTnChange()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); }">
+          <input type="text" id="tallyTn" placeholder="Ketik No. Container / TN..." onchange="onManualTnChange()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); this.blur(); }">
 
         </div>
 
@@ -15458,7 +15458,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const savedTnOverride = localStorage.getItem('CARGO_SIN_TN_OVERRIDE_V1');
 
-      if (savedTnOverride) SIN_TN_OVERRIDE = JSON.parse(savedTnOverride) || {};
+      if (savedTnOverride) {
+
+        const parsedTn = JSON.parse(savedTnOverride) || {};
+
+        /* F79-20261225-527: buang override kosong yang tersimpan dari versi lama. */
+        Object.keys(parsedTn).forEach(k => { if (!String(parsedTn[k] == null ? '' : parsedTn[k]).trim()) delete parsedTn[k]; });
+
+        SIN_TN_OVERRIDE = parsedTn;
+
+      }
 
     } catch(e) {}
 
@@ -16940,7 +16949,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (!cleanSin) return '';
 
-    if (SIN_TN_OVERRIDE[cleanSin] !== undefined) return SIN_TN_OVERRIDE[cleanSin];
+    /* F79-20261225-527: override kosong jangan menutupi TN asli dari Activity/Tracking. */
+    if (SIN_TN_OVERRIDE[cleanSin] !== undefined && String(SIN_TN_OVERRIDE[cleanSin]).trim() !== '') return SIN_TN_OVERRIDE[cleanSin];
 
     const revActs = (APP_DATA.activities || []).filter(a => a.activity !== 'OUT').slice().reverse();
 
@@ -17342,7 +17352,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         <td>${escapeHtml(r.mark)}<div style="font-size:10px; color:var(--muted);">${src}</div></td>
         <td>${cbm > 0 ? fmtDimNum(cbm, 3) : '-'}</td>
         <td>${kg > 0 ? fmtDimNum(kg, 2) : '-'}</td>
-        <td style="white-space:nowrap;"><button type="button" class="btn btn-outline btn-sm" onclick="editDimensionEntry('${escapeHtml(r.sinNum)}', '${escapeHtml(r.mark)}')">Edit</button> ${canDelete ? `<button type="button" class="btn btn-outline btn-sm" onclick="deleteDimensionEntry('${escapeHtml(r.sinNum)}', '${escapeHtml(r.mark)}')">Hapus</button>` : ''}</td>
+        <td style="white-space:nowrap;"><button type="button" class="btn btn-outline btn-sm" onclick="editDimensionEntry('${jsKeyArg(r.sinNum)}', '${jsKeyArg(r.mark)}')">Edit</button> ${canDelete ? `<button type="button" class="btn btn-outline btn-sm" onclick="deleteDimensionEntry('${jsKeyArg(r.sinNum)}', '${jsKeyArg(r.mark)}')">Hapus</button>` : ''}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="5" style="text-align:center; color:var(--muted); font-size:12px;">Belum ada dimensi.</td></tr>';
   }
@@ -17606,7 +17616,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
             style="accent-color:${col.hex};"
 
-            onchange="onSinCheckboxToggle('${escapeHtml(num)}', this.checked)">
+            onchange="onSinCheckboxToggle('${jsKeyArg(num)}', this.checked)">
 
           <span>${escapeHtml(code)}${isLocked ? '•' : ''}</span>
 
@@ -17670,7 +17680,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const isSel = n === TARGET_MISSING_TN_SIN;
 
-      return `<button type="button" class="btn btn-sm ${isSel ? 'btn-accent' : 'btn-outline'}" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="selectMissingTnSin('${escapeHtml(n)}')">${escapeHtml(code)}</button>`;
+      return `<button type="button" class="btn btn-sm ${isSel ? 'btn-accent' : 'btn-outline'}" style="min-height:24px; padding:2px 8px; font-size:11px;" onclick="selectMissingTnSin('${jsKeyArg(n)}')">${escapeHtml(code)}</button>`;
 
     }).join('');
 
@@ -17704,17 +17714,24 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const missingSins = checked.filter(n => !getAutoTnForSin(n));
 
-    if (missingSins.length > 1) {
+    /* F79-20261225-527: TN ditulis hanya ke SATU SIN yang sedang dipilih (chip pemilih SIN).
+       Dulu bila SIN kurang TN lebih dari satu, nilai yang sama ditulis ke SEMUA SIN →
+       satu nomor container tercatat di beberapa SIN sekaligus. */
+    const target = (TARGET_MISSING_TN_SIN && (missingSins.indexOf(TARGET_MISSING_TN_SIN) !== -1 || checked.indexOf(TARGET_MISSING_TN_SIN) !== -1))
+      ? TARGET_MISSING_TN_SIN
+      : (missingSins[0] || '');
 
-      missingSins.forEach(n => { SIN_TN_OVERRIDE[n] = val; });
+    if (!target) { showToast('Tidak ada SIN yang perlu diisi TN.'); return; }
 
-    } else if (TARGET_MISSING_TN_SIN) {
+    TARGET_MISSING_TN_SIN = target;
 
-      SIN_TN_OVERRIDE[TARGET_MISSING_TN_SIN] = val;
+    if (val) SIN_TN_OVERRIDE[target] = val;
 
-    }
+    else delete SIN_TN_OVERRIDE[target]; /* kosong = hapus override, TN otomatis tetap dipakai */
 
     persistSinTnOverride();
+
+    renderMissingTnPrompt();
 
     updateTallyMetricsOnly();
 
@@ -19990,7 +20007,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
               <td><b>${r.balanceQty}</b></td>
 
-              <td class="cargo-aging-aksi"><button type="button" class="btn btn-accent btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${escapeHtml(r.sinNum)}', '${escapeHtml(r.mark)}')">Muat</button></td>
+              <td class="cargo-aging-aksi"><button type="button" class="btn btn-accent btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${jsKeyArg(r.sinNum)}', '${jsKeyArg(r.mark)}')">Muat</button></td>
 
             </tr>
 
@@ -20024,7 +20041,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
               <td><b>${r.balanceQty}</b></td>
 
-              <td class="cargo-aging-aksi"><button type="button" class="btn btn-ok btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${escapeHtml(r.sinNum)}', '${escapeHtml(r.mark)}')">Muat</button></td>
+              <td class="cargo-aging-aksi"><button type="button" class="btn btn-ok btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${jsKeyArg(r.sinNum)}', '${jsKeyArg(r.mark)}')">Muat</button></td>
 
             </tr>
 
@@ -21413,6 +21430,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const activeSins = getActiveCheckedSinNums();
 
+    /* F79-20261225-527: kalau SIN yang sedang dipilih sudah tidak aktif (mis. setelah
+       simpan/discard/buang antrean), chip filter harus dilepas — dulu chip tetap
+       menunjuk SIN basi sehingga daftar & angka banner tidak sinkron. */
+    if (SELECTED_CHECKED_SIN_FILTER && activeSins.indexOf(SELECTED_CHECKED_SIN_FILTER) === -1) {
+      SELECTED_CHECKED_SIN_FILTER = '';
+    }
+
     if (activeSins.length <= 1) {
 
       SELECTED_CHECKED_SIN_FILTER = '';
@@ -21447,7 +21471,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           style="${!isSel ? `border-color:${col.hex}; color:${col.hex}; background:${col.bg};` : `background:${col.hex}; border-color:${col.hex}; color:#fff;`}"
 
-          onclick="setCheckedSinFilter('${escapeHtml(num)}')">
+          onclick="setCheckedSinFilter('${jsKeyArg(num)}')">
 
           <span style="width:7px; height:7px; border-radius:50%; background:${isSel ? '#fff' : col.hex};"></span>
 
@@ -21891,6 +21915,18 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (ACTIVE_TALLY_POPOVER) { scheduleTallyResort(TALLY_FREEZE_MS); return; }
 
+    /* F79-20261225-527: saat user sedang mengetik di kartu (input +Qty / qty) jangan
+       render ulang — dulu jeda 3 dtk setelah ketikan terakhir membuat daftar di-render
+       ulang sehingga teks & fokus hilang dan hitungan tampak "masuk" ke tempat lain. */
+    const ae = document.activeElement;
+    if (ae && ae !== document.body) {
+      const tagAe = String(ae.tagName || '').toUpperCase();
+      if ((tagAe === 'INPUT' || tagAe === 'TEXTAREA' || tagAe === 'SELECT') && ae.closest && ae.closest('#tallyList')) {
+        scheduleTallyResort(500);
+        return;
+      }
+    }
+
     const guardNow = Date.now();
 
     if (TALLY_SCROLLING || (TALLY_POINTER_DOWN && guardNow - TALLY_LAST_DOWN_TS < 5000) || (TALLY_LAST_DOWN_TS && guardNow - TALLY_LAST_DOWN_TS < 250)) {
@@ -22152,7 +22188,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (SELECTED_CHECKED_SIN_FILTER) {
 
-      pool = allMaster.filter(item => item.sinNum === SELECTED_CHECKED_SIN_FILTER);
+      /* F79-20261225-527: chip filter hanya berlaku untuk SIN yang masih aktif. */
+      pool = allMaster.filter(item => item.sinNum === SELECTED_CHECKED_SIN_FILTER && activeSinSet.has(item.sinNum));
 
     } else if (search) {
 
@@ -22314,25 +22351,25 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           <div style="display:flex; align-items:center; gap:6px;">
 
-            <button type="button" class="btn-count tally-step-btn" onclick="stepCount('${escapeHtml(key)}', -1)">−</button>
+            <button type="button" class="btn-count tally-step-btn" onclick="stepCount('${jsKeyArg(key)}', -1)">−</button>
 
-            <input type="number" class="qty-input tally-qty-input" data-role="qty-input" value="${draftQty}" min="0" onchange="setDirectCount('${escapeHtml(key)}', this.value)">
+            <input type="number" class="qty-input tally-qty-input" data-role="qty-input" value="${draftQty}" min="0" onchange="setDirectCount('${jsKeyArg(key)}', this.value)">
 
-            <button type="button" class="btn-count plus tally-step-btn" onclick="stepCount('${escapeHtml(key)}', 1)">+1</button>
+            <button type="button" class="btn-count plus tally-step-btn" onclick="stepCount('${jsKeyArg(key)}', 1)">+1</button>
 
           </div>
 
           <div class="tally-add-group">
 
-            <input type="number" id="${customInputId}" class="add-custom-input tally-add-input" placeholder="+Qty" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomQtyFromInput('${escapeHtml(key)}', '${customInputId}'); }">
+            <input type="number" id="${customInputId}" class="add-custom-input tally-add-input" placeholder="+Qty" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomQtyFromInput('${jsKeyArg(key)}', '${customInputId}'); }">
 
-            <button type="button" class="tally-add-btn" onclick="addCustomQtyFromInput('${escapeHtml(key)}', '${customInputId}')">+Qty</button>
+            <button type="button" class="tally-add-btn" onclick="addCustomQtyFromInput('${jsKeyArg(key)}', '${customInputId}')">+Qty</button>
 
           </div>
 
           <div class="tally-quick-actions">
 
-                <button type="button" data-role="note-btn" class="tally-icon-btn ${(noteText || isTallyPopoverOpen(key, 'note')) ? 'active' : ''}" onclick="toggleTallyNotePopover(event, '${escapeHtml(key)}')" title="Catatan" aria-label="Catatan">
+                <button type="button" data-role="note-btn" class="tally-icon-btn ${(noteText || isTallyPopoverOpen(key, 'note')) ? 'active' : ''}" onclick="toggleTallyNotePopover(event, '${jsKeyArg(key)}')" title="Catatan" aria-label="Catatan">
 
                   <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
 
@@ -22340,13 +22377,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
                 </button>
 
-                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleTallyTrailPopover(event, '${escapeHtml(key)}')" title="Jejak" aria-label="Jejak">
+                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleTallyTrailPopover(event, '${jsKeyArg(key)}')" title="Jejak" aria-label="Jejak">
 
                   <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
 
                 </button>
 
-                <button type="button" data-role="undo-btn" class="btn btn-outline btn-icon" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'}; min-height:32px; min-width:32px; padding:2px 6px;" onclick="undoLastDraftStep('${escapeHtml(key)}')" title="Undo">
+                <button type="button" data-role="undo-btn" class="btn btn-outline btn-icon" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'}; min-height:32px; min-width:32px; padding:2px 6px;" onclick="undoLastDraftStep('${jsKeyArg(key)}')" title="Undo">
 
                   <svg class="ico" style="width:14px; height:14px;" viewBox="0 0 24 24"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
 
@@ -22754,6 +22791,26 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     });
 
     if (itemsToSave.length === 0) return alert('Belum ada hitungan baru.');
+
+    /* F79-20261225-527: TN wajib ada untuk tiap SIN yang akan disimpan (UI sudah minta
+       "Isi No. Container / TN"). Dulu tetap bisa disimpan walau kotak TN kosong. */
+    const sinTanpaTn = Array.from(targetSet).filter(s => !String(getAutoTnForSin(s) || '').trim());
+
+    if (sinTanpaTn.length) {
+
+      TARGET_MISSING_TN_SIN = sinTanpaTn[0];
+
+      renderMissingTnPrompt();
+
+      showToast('Lengkapi No. Container / TN dulu: ' + sinTanpaTn.map(s => lclLabel(s)).join(', '));
+
+      const inpTn = document.getElementById('tallyTn');
+
+      if (inpTn) { try { inpTn.focus(); } catch (e) {} }
+
+      return;
+
+    }
 
     const bypassDimPrompt = DIM_PROMPT_BYPASS_NEXT;
 
@@ -23239,27 +23296,27 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           <div style="display:flex; align-items:center; gap:6px;">
 
-            <button type="button" class="btn-count tally-step-btn" onclick="adjustOutByMark('${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}', -1, false)">−</button>
+            <button type="button" class="btn-count tally-step-btn" onclick="adjustOutByMark('${jsKeyArg(t.sinNum)}', '${jsKeyArg(t.mark)}', -1, false)">−</button>
 
             <input type="number" class="qty-input tally-qty-input" value="${queuedQty}" min="0" max="${t.balanceQty}"
 
-              onchange="setDirectOutByMark('${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}', this.value)">
+              onchange="setDirectOutByMark('${jsKeyArg(t.sinNum)}', '${jsKeyArg(t.mark)}', this.value)">
 
-            <button type="button" class="btn-count plus tally-step-btn" onclick="adjustOutByMark('${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}', 1, false)">+1</button>
+            <button type="button" class="btn-count plus tally-step-btn" onclick="adjustOutByMark('${jsKeyArg(t.sinNum)}', '${jsKeyArg(t.mark)}', 1, false)">+1</button>
 
           </div>
 
           <div class="tally-add-group">
 
-            <input type="number" id="${customId}" class="add-custom-input tally-add-input" placeholder="+Qty" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomOutCard('${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}', '${customId}'); }">
+            <input type="number" id="${customId}" class="add-custom-input tally-add-input" placeholder="+Qty" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addCustomOutCard('${jsKeyArg(t.sinNum)}', '${jsKeyArg(t.mark)}', '${customId}'); }">
 
-            <button type="button" class="tally-add-btn" onclick="addCustomOutCard('${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}', '${customId}')">+Qty</button>
+            <button type="button" class="tally-add-btn" onclick="addCustomOutCard('${jsKeyArg(t.sinNum)}', '${jsKeyArg(t.mark)}', '${customId}')">+Qty</button>
 
           </div>
 
           <div class="tally-quick-actions">
 
-                <button type="button" data-role="note-btn" class="tally-icon-btn ${qObj && (remarkText || isTallyPopoverOpen(key, 'note', 'out')) ? 'active' : ''}" ${qObj ? '' : 'disabled'} onclick="toggleOutNotePopover(event, '${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}')" title="${qObj ? 'Catatan' : 'Tambah qty dulu'}" aria-label="Catatan">
+                <button type="button" data-role="note-btn" class="tally-icon-btn ${qObj && (remarkText || isTallyPopoverOpen(key, 'note', 'out')) ? 'active' : ''}" ${qObj ? '' : 'disabled'} onclick="toggleOutNotePopover(event, '${jsKeyArg(t.sinNum)}', '${jsKeyArg(t.mark)}')" title="${qObj ? 'Catatan' : 'Tambah qty dulu'}" aria-label="Catatan">
 
                   <svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
 
@@ -23267,7 +23324,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
                 </button>
 
-                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail', 'out') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleOutTrailPopover(event, '${escapeHtml(t.sinNum)}', '${escapeHtml(t.mark)}')" title="Jejak Muat" aria-label="Jejak Muat">
+                <button type="button" data-role="trail-btn" class="tally-icon-btn ${isTallyPopoverOpen(key, 'trail', 'out') ? 'active' : ''}" style="visibility:${steps.length > 0 ? 'visible' : 'hidden'};" onclick="toggleOutTrailPopover(event, '${jsKeyArg(t.sinNum)}', '${jsKeyArg(t.mark)}')" title="Jejak Muat" aria-label="Jejak Muat">
 
                   <svg class="ico" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/><polyline points="12 7 12 12 15 14"/></svg>
 
@@ -26740,6 +26797,18 @@ const KAS_PER_PAGE = 20;
 
   }
 
+  /* F79-20261225-527: key aman untuk ARGUMEN STRING JS di atribut HTML (onclick=...).
+     escapeHtml() saja tidak cukup: browser men-decode &#39; sebelum JS di-parse, jadi
+     mark ber-apostrof (mis. O'NEIL) memutus onclick → SyntaxError dan semua tombol kartu
+     mati. Backslash juga tidak di-escape → key jadi salah. Urutan: escape JS dulu,
+     baru escape HTML. */
+  function jsKeyArg(v) {
+    return escapeHtml(String(v == null ? '' : v)
+      .replace(/\\/g, '\\\\')
+      .replace(/'/g, "\\'")
+      .replace(/\r?\n/g, ' '));
+  }
+
   function fmtDateShort(v) {
     const s = String(v == null ? '' : v).trim();
     if (!s || s === '-') return s || '-';
@@ -27287,7 +27356,7 @@ const KAS_PER_PAGE = 20;
     else if (state === 'CANCELLED') actions = '<div style="margin-top:8px;font-size:11.5px;color:var(--muted);">✕ Dibatalkan</div>';
     else {
       const queueButton = proposal.type === 'OUT' ? `<button type="button" class="btn btn-outline btn-sm" onclick="addProposalOutToQueue(${messageIndex},${proposalIndex})">Masukkan ke Antrean OUT</button>` : '';
-      actions = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"><button type="button" class="btn btn-ok btn-sm" onclick="confirmAiProposal(${messageIndex},${proposalIndex},'${escapeHtml(aiRequestId)}')">Konfirmasi</button>${queueButton}<button type="button" class="btn btn-outline btn-sm" onclick="cancelAiProposal(${messageIndex},${proposalIndex},'${escapeHtml(aiRequestId)}')">Batal</button></div>`;
+      actions = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;"><button type="button" class="btn btn-ok btn-sm" onclick="confirmAiProposal(${messageIndex},${proposalIndex},'${jsKeyArg(aiRequestId)}')">Konfirmasi</button>${queueButton}<button type="button" class="btn btn-outline btn-sm" onclick="cancelAiProposal(${messageIndex},${proposalIndex},'${jsKeyArg(aiRequestId)}')">Batal</button></div>`;
     }
     return `<div class="ai-proposal-card">${summary}${actions}</div>`;
   }
@@ -29078,7 +29147,8 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   window.getAutoTnForSin = function (sinNum) {
     var cleanSin = cargoIdxSin(sinNum);
     if (!cleanSin) return '';
-    if (SIN_TN_OVERRIDE[cleanSin] !== undefined) return SIN_TN_OVERRIDE[cleanSin];
+    /* F79-20261225-527: override kosong jangan menutupi TN asli dari Activity/Tracking. */
+    if (SIN_TN_OVERRIDE[cleanSin] !== undefined && String(SIN_TN_OVERRIDE[cleanSin]).trim() !== '') return SIN_TN_OVERRIDE[cleanSin];
     var keySin = cargoIdxSinKey(sinNum);
     var actTn = ensureCargoIndex().tnBySin[keySin];
     if (actTn) return actTn;
@@ -30196,7 +30266,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
                 <td><b>${escapeHtml(r.tn || getAutoTnForSin(r.sinNum) || '-')}</b></td>
                 <td><b>${r.balanceQty}</b></td>
                 <td>${agingBadge(x.age)}</td>
-                <td class="cargo-aging-aksi"><button type="button" class="btn btn-accent btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${escapeHtml(r.sinNum)}', '${escapeHtml(r.mark)}')">Muat</button></td>
+                <td class="cargo-aging-aksi"><button type="button" class="btn btn-accent btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${jsKeyArg(r.sinNum)}', '${jsKeyArg(r.mark)}')">Muat</button></td>
               </tr>`;
             }).join('') + '</tbody></table></div>'
           : '<div style="color:var(--muted); font-size:12.5px;">Tidak ada stok' + (ctx.active ? ' untuk filter ini' : '') + '.</div>';
@@ -30221,7 +30291,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
                 <td><b>${escapeHtml(r.tn || getAutoTnForSin(r.sinNum) || '-')}</b></td>
                 <td><b>${r.balanceQty}</b></td>
                 <td>${agingBadge(x.age)}</td>
-                <td class="cargo-aging-aksi"><button type="button" class="btn btn-ok btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${escapeHtml(r.sinNum)}', '${escapeHtml(r.mark)}')">Muat</button></td>
+                <td class="cargo-aging-aksi"><button type="button" class="btn btn-ok btn-sm" style="min-height:28px; padding:2px 8px; font-size:11px;" onclick="quickEnqueueOut('${jsKeyArg(r.sinNum)}', '${jsKeyArg(r.mark)}')">Muat</button></td>
               </tr>`;
             }).join('') + '</tbody></table></div>'
           : '<div style="color:var(--muted); font-size:12.5px;">Belum ada mark klop siap kirim' + (ctx.active ? ' untuk filter ini' : '') + '.</div>';
