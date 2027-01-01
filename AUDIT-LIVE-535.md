@@ -719,3 +719,24 @@ untuk membaca & memperbaiki rumus, lalu **dihapus di build 545** — sudah diver
 BSMG SIN-033 manifest 83 / received 83 / delivered 83 / balance 0 / "On Progress" ·
 11 baris aktivitas BSMG utuh (termasuk 2 gagal kirim + 2 Re-Del + 2 penyeimbang) ·
 11 suite uji (`uji-536`…`uji-545`) semua LULUS.
+
+---
+
+## 17. PENJAGA SHEET MARK TRACKING (build 546)
+
+Menutup puncak masalah dari kasus SIN-033: sheet `Mark Tracking` = satu rumus `=LET(...)` di A2
+yang menghasilkan array; sekali area itu tertimpa → `#REF!` → 504 baris hilang dan aplikasi diam saja.
+
+| Bagian | Perubahan |
+|---|---|
+| **Deteksi** | `trackingRusak_(ss)` → sheet tidak ada / `lastRow < 2` / A2 berisi `#…` atau `error` → dianggap rusak. Flag `trackingBroken` dikirim di `getInitialData` **dan** `buildSyncPayload_` |
+| **Peringatan klien** | bila `trackingBroken`, panel `stockCheckWarningBox` menampilkan peringatan merah "Sheet Mark Tracking rusak atau kosong — admin dapat memulihkan dari Mark Tracking Backup" (dulu stockCheck tampak bersih) |
+| **Cadangan harian** | `backupMarkTracking_(ss)` menyalin NILAI sheet ke `Mark Tracking Backup` (header + 504 baris), mencatat `TRACKING_BACKUP_AT`; **tidak menimpa cadangan** bila sheet sedang rusak; dipanggil di job harian `peta_recalcHarian` (trigger 15:00) |
+| **Proteksi** | `pastikanProteksiTracking_(sh)` memasang proteksi **warning-only** pada area rumus (A2:N) — pengguna dapat peringatan sebelum menimpa, tidak terkunci |
+| **Pemulihan** | `pulihkanMarkTracking_(ss)` menulis balik nilai cadangan bila sheet rusak (catatan: rumus A2 diganti nilai) |
+| **Endpoint admin** | `adminTrackingJaga_(token, aksi)` → `status` / `backup` / `pulihkan` (policy `['admin']` + allowlist doPost) |
+
+**Verifikasi live (build 546)**: `status` awal `{rusak:false, cadanganAda:false}` →
+`backup` `{ok:true, baris:505}` → `status` `{rusak:false, cadanganAda:true, cadanganAt:"2027-01-01 22:42"}` →
+payload: tracking 504 baris · `trackingBroken:false` · `stockCheck []`.
+Uji: `.freepi/uji-546.js` 20 asersi LULUS (deteksi 5 kasus lewat sandbox, penanda payload, cadangan, proteksi, endpoint, banner klien); 12 suite lain dijalankan ulang tanpa regresi.
