@@ -740,3 +740,30 @@ yang menghasilkan array; sekali area itu tertimpa → `#REF!` → 504 baris hila
 `backup` `{ok:true, baris:505}` → `status` `{rusak:false, cadanganAda:true, cadanganAt:"2027-01-01 22:42"}` →
 payload: tracking 504 baris · `trackingBroken:false` · `stockCheck []`.
 Uji: `.freepi/uji-546.js` 20 asersi LULUS (deteksi 5 kasus lewat sandbox, penanda payload, cadangan, proteksi, endpoint, banner klien); 12 suite lain dijalankan ulang tanpa regresi.
+
+---
+
+## 18. 5 RENDAH TERAKHIR (build 547) — daftar audit kini nol
+
+| Temuan | Perubahan |
+|---|---|
+| **R-5** `XFrameOptions ALLOWALL` | default sekarang **SAMEORIGIN** (`DEFAULT`); bila memang perlu di-embed situs lain, set Script Property `CARGO_XFRAME_MODE = ALLOWALL` (tanpa ubah kode) |
+| **R-11** lock dipegang terlalu luas | `saveActivityBatch` melepas lock **setelah semua penulisan** (data, denah, audit, log) dan **sebelum** merakit payload berat (agregat, ringkasan, stockCheck) — `releaseLock` di `finally` tetap aman |
+| **R-14** jalur cepat `peta_ensureSheets_` | penulisan header default dibungkus `tryLock(2000)` sehingga tidak pernah macet bila pemanggil sudah memegang lock |
+| **R-16** pemotongan saat membaca | `peta_readNotes_` tidak lagi `slice(200/40)`, `peta_readContacts_` tidak lagi dibatasi 10 kontak / 80–30 karakter — batas panjang tetap dijaga di jalur tulis |
+| **R-22** dead code | `peta_seedAddressBookDariDb_` dihapus (tidak pernah dipanggil, isinya `appendRow` tanpa escape/lock) |
+
+**Verifikasi build 547**: `node .freepi/uji-547.js` — 17 asersi LULUS (catatan 300 karakter utuh, 12 kontak terbaca, satu kontak utama, XFrame bisa diatur & default SAMEORIGIN, urutan releaseLock, lock jalur cepat, dead code hilang); 13 suite lain dijalankan ulang tanpa regresi.
+
+**Live (build 547)**: halaman web `doGet` HTTP 200 (XFrame SAMEORIGIN tidak memutus akses) ·
+admin: build 547, 104 destinasi, 8 notes, notes aman · client HWC: 0 kunci bocor ·
+`--uji-tulis`: S-36 & S-33 tetap ditolak benar · tracking 504 baris · `stockCheck []`.
+
+### Status akhir seluruh audit
+
+| Tingkat | Jumlah | Selesai |
+|---|---|---|
+| BERAT | 16 | 16 |
+| SEDANG | 46 | 46 |
+| RENDAH | 26 | 26 |
+| **Total** | **88** | **88** |
