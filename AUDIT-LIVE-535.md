@@ -1,0 +1,466 @@
+# ANALISA PENUH BUG — REPO TERBARU (build F79-20261225-535)
+
+Tanggal analisa: 2027-01-01
+Repo: `C:/Users/DELL/Documents/Projects/tools` · HEAD `c20680e` · working tree bersih (kecuali `AUDIT-LIVE-533.md` belum di-commit)
+Berkas: `Code.js` **14.077 baris** (259 fungsi top-level, 455 `function`) · `index.html` **33.171 baris**
+
+## Metode
+
+1. 8 audit paralel (4 server, 4 klien) membaca baris per baris area berbeda.
+2. **Semua temuan BERAT saya verifikasi ulang sendiri** dengan membaca potongan kode aslinya (bukan percaya laporan).
+3. Pemeriksaan statis otomatis:
+   - Semua simbol `peta_*` yang dipanggil vs yang didefinisikan → **0 hilang** (kelas bug A-5 lama sudah bersih).
+   - `escapeSheetText_` dipakai hanya **13×** di seluruh 14.077 baris.
+   - **118** blok `catch (e) {}` kosong (kegagalan ditelan tanpa jejak).
+   - 1 lokasi `ANYONE_WITH_LINK` (`Code.js:5828`).
+
+Legenda status:
+- **TERBUKTI** = saya baca sendiri kode live, mekanisme bug jelas.
+- **TERBUKTI-BACA** = auditor subagen membaca kode & menunjukkan baris; saya belum cek baris itu sendiri.
+- **PERLU UJI** = mekanisme masuk akal, dampak perlu dibuktikan di runtime.
+
+---
+
+## 0. RINGKASAN EKSEKUTIF
+
+| Tingkat | Baru di build 535 | Sisa dari audit 533 | Total terbuka |
+|---|---|---|---|
+| BERAT | 13 | 3 | **16** |
+| SEDANG | 21 | 16 | **37** |
+| RENDAH | 26 | 7 | **33** |
+| **Jumlah** | **60** | **26** | **86** |
+
+Tiga hal yang paling mendesak hari ini:
+
+1. **Kebocoran data antar client masih ada.** Perbaikan A-1 (audit 533) menyaring `destinations`, `byMarking`, `dispatch`, `contacts` — tetapi **`notes` tidak disaring** (`Code.js:11567`). Satu PIN client bisa membaca catatan + kendaraan semua marking customer lain.
+2. **Sesi masih bisa dibajak permanen.** Token = `HMAC(PIN)` tanpa masa berlaku (`Code.js:545-547`), dan `maskPin_` membocorkan 2 digit terakhir PIN pemilik akun (`Code.js:555-561`).
+3. **Penyimpanan bisa mengunci aplikasi selamanya.** `runSaveBatchWithLockRetry` (`index.html:27297`) tidak punya timeout; bila server menggantung, `IS_SAVING` tetap `true` dan semua kontrol di-disable sampai halaman di-reload.
+
+---
+
+## 1. STATUS TEMUAN AUDIT 533 (yang belum selesai)
+
+Commit `c20680e` (535) menutup A-6…A-10 dan commit `776ff7f` (534) menutup A-1…A-5, B-7, C-1. Sisanya masih terbuka:
+
+| No 533 | Isi | Status di build 535 | Bukti |
+|---|---|---|---|
+| A-11 | `toggleDoStatus_` tanpa cek batas baris | **SUDAH** (guard `rNum < 2` ada di `5349-5352`) | TERBUKTI — tapi lihat **B-3 baru** di bawah |
+| A-12 | Foto POD `ANYONE_WITH_LINK` permanen + idempoten salah baris | **MASIH TERBUKA** | TERBUKTI `Code.js:5828` |
+| B-1 | Invalidasi cache klop salah kunci | **MASIH TERBUKA** | TERBUKTI `10762-10764` hapus `PETA_KLOP_SET_V1`, sedangkan `peta_stokKlopSet_` memakai `PETA_STOK_KLOP_SET_V2` (`10347`) |
+| B-5 | Teks bebas client tanpa `escapeSheetText_` | **MASIH TERBUKA** | TERBUKTI (hanya 13 pemakaian di seluruh file) |
+| B-6 | CSV formula injection | **MASIH TERBUKA** | TERBUKTI `12879-12884` — `escCsv` hanya meng-quote |
+| B-7 | Token tanpa masa berlaku + cache Users 60 dtk | **MASIH TERBUKA** | TERBUKTI `545-547`, `425-444` |
+| B-8 | Lock login global (semua user terkunci) | **MASIH TERBUKA** | TERBUKTI `490-503` |
+| B-12 | Audit ditulis setelah `reqLogSelesai_` | **MASIH TERBUKA** | TERBUKTI `4172` → `4178` (polanya sama di 4460/4740/5014/5196) |
+| B-13 | `savePettyCash` idempotensi setelah mutasi | **MASIH TERBUKA** | TERBUKTI-BACA `6345-6397` |
+| B-14 | `deletePodPhoto` tanpa audit & sukses palsu | **MASIH TERBUKA** | TERBUKTI-BACA `5892-5922` |
+| B-15 | `getAuditLog` scan 5.000 baris senyap | **MASIH TERBUKA** | TERBUKTI-BACA `6437-6441` |
+| B-16 | `setPodStatusBatch` `slice(0,50)` senyap | **MASIH TERBUKA** | TERBUKTI-BACA `5437` |
+| B-18…B-21 | Klien: resort saat `IS_SAVING`, `getStableSaveRequestId` tanpa `tn`, `setDirectCount` hapus jejak, chip sembunyi basi | **MASIH TERBUKA** | TERBUKTI `index.html:27276`, `22824-22850`, `22590` |
+| B-25 | Shim `fetch` tanpa timeout | **MASIH TERBUKA** | TERBUKTI `index.html:23-38` (tidak ada `AbortController`) |
+| B-26 | `finishLogout` tidak mengosongkan `APP_DATA`/DOM | **MASIH TERBUKA** | TERBUKTI `index.html:30985-30997` |
+
+---
+
+## 2. TEMUAN BERAT (BARU)
+
+### B-1 · `notes` semua customer bocor ke role client — **TERBUKTI**
+`Code.js:11567` · `peta_buildNotesMap_` di `10907-10926`
+
+Blok penyaring client (baris `11524-11547`) menyaring empat objek:
+```js
+byMarking      = saringPetaClient_(byMarking);
+dispatchData   = saringPetaClient_(dispatchData);
+contactsData   = saringPetaClient_(contactsData);
+```
+lalu mengembalikan:
+```js
+notes: peta_buildNotesMap_(destinations, notesData)   // ← notesData TIDAK disaring
+```
+`notesData = peta_readNotes_(storeRows)` (`11420`) = **seluruh** isi store. Dan `peta_buildNotesMap_` menyalin **semua kunci `base`** ke output sebelum menambah/menghapus kunci milik `destinations`:
+```js
+Object.keys(src).forEach(function (k) {
+  ... if (k && (note || vehicle)) out[k] = { note: note, vehicle: vehicle };
+});
+```
+**Dampak:** client menerima `note` (catatan alamat, s/d 200 karakter) + `vehicle` untuk **semua** marking customer lain. Ini persis kelas kebocoran yang diklaim sudah ditutup A-1.
+**Perbaikan:** `notes: peta_buildNotesMap_(destinations, saringPetaClient_(notesData))` — atau untuk role client, bangun notes hanya dari `destinations`.
+
+### B-2 · Baris VOID & KLAIM ikut terkirim ke daftar aktivitas client — **TERBUKTI**
+`Code.js:1231-1237` · dipakai `Code.js:298-300`
+
+```js
+function isNeutralActivityRow_(a) {
+  const activity = safeStr_(a && a.activity).toUpperCase();
+  const remark   = safeStr_(a && a.remark);
+  if (activity === 'OUT') return isGagalRowRemark_(remark);
+  if (activity === 'IN')  return isReturRowRemark_(remark) || isPenyeimbangRowRemark_(remark);
+  return false;   // ← [VOID] / KLAIM jatuh ke sini = dianggap BUKAN netral
+}
+```
+`isGagalRowRemark_` (`1218`) punya guard `!isVoidedRemark_(remark)` → baris OUT yang di-void mengembalikan `false` → lolos filter `!isNeutralActivityRow_(a)` di `298`. Remark-nya lalu dikosongkan (`303`) sehingga baris batal tampak seperti transaksi sah.
+**Dampak:** daftar aktivitas client memuat transaksi yang sudah dibatalkan → double count di UI/ekspor, tidak cocok dengan `activityAggregates` (yang sudah membuang baris ini di `1061` dan `1310`).
+**Perbaikan:** tambahkan di awal fungsi:
+```js
+if (isVoidedRemark_(remark)) return true;
+if (isLostInClaimRow_(remark)) return true;
+if (activity === 'KLAIM') return true;
+```
+
+### B-3 · `toggleDoStatus_` bisa dipanggil tanpa autentikasi (bypass policy admin) — **TERBUKTI**
+`Code.js:5340-5410` · pembungkus ber-auth: `togglePodStatus` `5412`
+
+```js
+function toggleDoStatus_(rowNumber, newStatus, deviceInfo) {   // ← tanpa requireAuth_ , tanpa parameter token
+  ...
+  const valBool = Boolean(newStatus);
+  sheet.getRange(rNum, 9).setValue(valBool);
+  appendAuditRow_(ss, tz, { aksi: 'POD', perangkat: deviceInfo || 'GAS/WebApp' });
+```
+Apps Script tidak menyembunyikan fungsi berawalan/berakhiran `_` — semua fungsi top-level bisa dipanggil lewat `google.script.run.toggleDoStatus_(row, true, 'x')`. `CARGO_AUTH_POLICY_` (`136`) menyatakan `togglePodStatus: ['admin']`, tetapi policy tidak pernah dicek karena `requireAuth_` tidak dijalankan. Audit pun mencatat perangkat `'GAS/WebApp'` (menyamar sebagai aksi server).
+**Dampak:** siapa pun yang bisa membuka web app (termasuk role client atau anonim bila deployment "anyone with link") dapat mengubah status POD semua baris, tanpa jejak pelaku.
+**Perbaikan:** jadikan internal (`function toggleDoStatusInternal_`) atau tambahkan `requireAuth_(token,'togglePodStatus')` dan teruskan token dari `togglePodStatus`.
+
+### B-4 · `setBounds` geocoder: argumen tertukar → bias area tidak pernah aktif — **TERBUKTI**
+`Code.js:11126`
+
+```js
+try { geo = geo.setBounds(-6.05, -6.65, 107.15, 106.30); } catch (eBounds) {}
+```
+Signature Google: `setBounds(southWestLat, southWestLng, northEastLat, northEastLng)`. Kode mengirim swLat=-6.05, **swLng=-6.65**, **neLat=107.15** (lintang mustahil), neLng=106.30. Rentangnya mustahil, jadi bias yang diniatkan F79-…-460 ("Tubagus Angke 190c" → Balaraja/Cikupa) tidak pernah terbentuk, dan error-nya ditelan `catch` kosong.
+**Dampak:** alamat panjang tetap bisa dipetakan ke luar kota; setiap panggilan tetap membuang kuota geocode.
+**Perbaikan:** `geo.setBounds(-6.65, 106.30, -6.05, 107.15)`.
+
+### B-5 · Kuota geocode bocor saat error berisi kata "quota" — **TERBUKTI**
+`Code.js:11130` (bandingkan refund benar di `11135-11140`, `11155-11157`)
+
+```js
+if (/too many|quota|limit|exceed/i.test(msg)) return { status: 'quota', message: msg };  // ← TANPA refundSlotSemua_()
+```
+`slotDipakai` sudah bertambah untuk tiap variasi alamat di `11118`. Jalur `OVER_QUERY_LIMIT` (`11135`) dan jalur error lain (`11141`) sudah me-refund; jalur ini tidak. Catatan: perbaikan A-8 (535) hanya menambah refund di tempat lain.
+**Dampak:** tepat saat kuota kritis, 1–3 slot hilang tanpa hasil → kuota habis lebih cepat, user melihat "titik belum bisa ditentukan".
+**Perbaikan:** panggil `refundSlotSemua_()` sebelum `return` di baris 11130.
+
+### B-6 · `requestId` simpan IN tidak memuat TN/SIN primer → koreksi TN hilang ditelan dedupe — **TERBUKTI**
+`index.html:23077` (signature) vs `23064-23091` (payload)
+
+```js
+const requestId = getStableSaveRequestId('IN', { date, targetSinList, vehicleInfo, items: itemsToSave });
+const inSavePayload = { requestId, date, sin: primarySin, batch: ..., tn: sinTnMap[primarySin]||'',
+                        sinTnMap, sinBatchMap, activity:'IN', items: itemsToSave };
+```
+`tn`, `sinTnMap`, `sinBatchMap`, `primarySin` **tidak** ada di signature, padahal dikirim.
+**Dampak:** simpan gagal (lock/timeout) → user memperbaiki No. Container di `#tallyTn` → tekan Simpan lagi → signature identik → `requestId` sama → server membalas `duplicate:true` → TN baru **tidak pernah tertulis**, sementara UI menganggap sukses (`clearStableSaveRequestId` + draft dibuang di `23113`). Ini sisa B-19 audit 533.
+**Perbaikan:** bangun signature dari payload final: `JSON.stringify(inSavePayload)` (tanpa field `requestId`).
+
+### B-7 · `getStableSaveRequestId` hanya satu slot per scope + fallback acak — **TERBUKTI**
+`index.html:27276-27288`
+
+```js
+const key = 'CARGO_SAVE_REQUEST_' + scope;      // ← satu kunci tunggal
+...
+} catch (e) { return generateRequestId(scope); } // ← tiap panggilan id baru bila localStorage error
+```
+(a) Simpan SIN-1 gagal (server mungkin sudah menulis, respons hilang) → user mengerjakan SIN-2 → slot tertimpa → SIN-1 disimpan ulang dengan id baru → dobel.
+(b) Bila `localStorage` error (private mode/kuota penuh), `catch` mengembalikan **id acak baru setiap panggilan** → seluruh proteksi idempotensi mati, justru pada kondisi jaringan buruk yang ingin dicegah.
+**Dampak:** baris IN/OUT/KAS tercatat dua kali; draft hilang setelah sukses sehingga tidak bisa dipulihkan.
+**Perbaikan:** simpan map `{hash(signature) → id}` per scope, dan fallback `catch` memakai `Map` di memori (id stabil dalam satu sesi).
+
+### B-8 · Penyimpanan aktivitas tanpa timeout → `IS_SAVING` macet permanen — **TERBUKTI**
+`index.html:27297-27322` · pengunci `15654-15686`
+
+```js
+google.script.run.withSuccessHandler(...).withFailureHandler(err => {
+  if (isLockTimeout(err) && attempt < MAX_LOCK_RETRY) { ...return; }
+  onFinalFailure(err);
+}).saveActivityBatch(payload, token);
+```
+Hanya bereaksi pada success/failure. Apps Script yang menggantung (cold start, tab di-throttle, jaringan putus) tidak pernah memanggil keduanya. Bandingkan POD yang sudah punya `POD_REQ_TIMEOUT_MS` (`24260`) justru karena masalah ini.
+`beginSave` (`15654`) men-set `IS_SAVING = true` dan men-disable **semua** `input, select, textarea, button` di halaman (`15673-15681`).
+**Dampak:** seluruh aplikasi terkunci dari penyimpanan sampai reload; tiap klik user hanya memunculkan toast "Proses simpan masih berjalan" lalu hilang.
+**Perbaikan:** bungkus dengan timer (`AbortController` di shim + watchdog 90 dtk di sini) → `endSave()` + tawarkan coba lagi dengan `requestId` yang sama; tambahkan `beforeunload` saat `IS_SAVING`.
+
+### B-9 · Antrean POD membuang baris yang gagal → hilang permanen — **TERBUKTI**
+`index.html:24768` dan `24772`
+
+```js
+} else { failCount += 1; }          // r.ok === false
+delete POD_FLYING[k];               // ← tidak dikembalikan ke POD_PENDING
+...
+keys.forEach(k => { if (!seen[k]) { delete POD_FLYING[k]; failCount += 1; } });  // ← idem
+persistPodPending();
+```
+**Dampak:** centang POD user lenyap dari antrean, checkbox kembali ke status lama, hanya disertai toast "POD gagal tersimpan untuk N baris". Tidak ada percobaan ulang — kebalikan dari klaim komentar F79-…-523.
+**Perbaikan:** untuk `r.ok === false` dan `!seen[k]`, kembalikan ke `POD_PENDING` (bukan dibuang), dan catat error permanen per baris agar tidak jadi loop.
+
+### B-10 · Tiga jalur keluar sesi tidak mem-purge data — **TERBUKTI**
+`index.html:30925-30932` (`handleAuthFailure`), `30985-30997` (`finishLogout`), `31019-31037` (login ambil-alih)
+
+| Jalur | Yang dibersihkan |
+|---|---|
+| Tombol Keluar (`31089-31112`) | `CARGO_LAST_DATA_V2_*`, IndexedDB, `CARGO_AI_CHAT_V1`, semua `CARGO_PETA_CACHE_V1*`, `__cargoAlamatReset()` |
+| `AUTH_REQUIRED` (`handleAuthFailure`) | **hanya `SESSION_KEY`** |
+| Login user lain (tanpa logout) | hanya `CARGO_LAST_DATA_V2_*` + IndexedDB |
+
+`finishLogout` juga **tidak menyentuh state memori**: `APP_DATA` (`15313`), `DRAFT_COUNTS`, `OUT_QUEUE`, `OUT_STEPS_MAP`, `SIN_TN_OVERRIDE`, `CUSTOM_MARKS`, `S.data` Peta (`4474`), `A.items` Alamat (`32323`) semuanya tetap hidup.
+**Dampak:**
+- Sesi kedaluwarsa / PIN diganti → cache berisi alamat, kontak, PIC client tetap di localStorage perangkat bersama.
+- Login user lain di tab yang sama → `A.items` + snapshot client sebelumnya masih tampil (lihat B-11).
+- Dashboard user sebelumnya masih terlihat di belakang gerbang PIN.
+
+**Perbaikan:** satu fungsi `purgeSessionData(uid)` + `resetAllState()`, dipanggil di ketiga jalur dan di awal `finishLogin`.
+
+### B-11 · Halaman Alamat: snapshot & cache dikunci dengan **label client**, bukan uid — **TERBUKTI**
+`index.html:33114`, `32704`
+
+```js
+function snapAlamatKey() { return 'CARGO_ALAMAT_SNAP_V1_' + String(window.__cargoClientLabel || 'client'); }
+function uiAlamatKey()   { return 'CARGO_ALAMAT_UI_V1_'   + String(window.__cargoClientLabel || 'client'); }
+```
+Label kosong → **semua** client memakai kunci `..._client`. Dua akun dengan nama client sama (atau nama yang dinormalkan sama) berbagi snapshot `A.items` = daftar alamat lengkap + nomor HP PIC. Snapshot juga tanpa TTL (`bacaSnapshotAlamat` `33115` tidak memeriksa `t`) dan `simpanSnapshotAlamat` menelan kegagalan kuota (`catch (e) {}`).
+**Dampak:** client B melihat data client A; data client tersimpan selamanya di perangkat.
+**Perbaikan:** kunci dari `uid` (seperti `petaCacheKey()` `4514-4520`), tambahkan TTL 12 jam + batas ukuran.
+
+### B-12 · Callback Alamat masih memakai `A.cur` yang bisa berganti (A-9 sisa) — **TERBUKTI**
+`index.html:32969-32975`
+
+Perbaikan A-9 (535) memasang pola `var curMulai = A.cur` di `__alSimpanAlamat` (`33002`) dan `__alSimpanPIC` (`33078`) — tetapi **tidak** di `__alSimpanKirim`:
+```js
+callApi('peta_clientSaveKirim', { marking: A.cur.marking, ... }).then(function (d) {
+  A.busy = false;
+  A.cur.metode = (d && d.metode) || A.metode;   // ← A.cur bisa sudah marking lain
+  A.cur.tanggal = (d && d.tanggal) || '';
+```
+`A.geo` di `__alCari` (`32987`) dan `A.cur` di `__alHapusAlamat`/`__alUrgent` juga belum diguard.
+**Dampak:** cara kirim / hasil geocode marking A diterapkan ke kartu marking B — UI berkata "tersimpan" padahal yang berubah objek lain.
+**Perbaikan:** pakai pola `curMulai` + `A.reqSeq` di tiga handler yang tersisa.
+
+### B-13 · Audit hilang permanen: `reqLogSelesai_` ditulis sebelum `appendAuditRow_` — **TERBUKTI**
+`Code.js:4172` vs `4178` (juga `4460/4466`, `4740/4746`, `5014/5018`, `5196/5200`)
+
+```js
+reqLogSelesai_(reqSheet, rowLogB9_, requestId, 'SAVE_' + actType, leftCols.length);
+...
+auditEntries.forEach(ae => appendAuditRow_(ss, tz, ae));
+```
+**Dampak:** bila audit gagal (kuota/exception) atau eksekusi terputus, retry dengan `requestId` sama dibalas `duplicate:true` → entri audit aksi itu **hilang selamanya**. Ini sisa B-12 audit 533.
+**Perbaikan:** tulis audit lebih dulu, `reqLogSelesai_` paling akhir setelah `flush()`.
+
+### B-14 · Multi-client: qty aktivitas dibagi dengan pembulatan terpisah → stok & status palsu — **TERBUKTI**
+`Code.js:1596-1620`
+
+```js
+const shareRatio = clientCount > 1 ? (totalSmManifest > 0 ? (manifestQty / totalSmManifest) : (1 / clientCount)) : 1;
+const inQty  = clientCount > 1 ? Math.round(rawInQty  * shareRatio) : rawInQty;
+const outQty = clientCount > 1 ? Math.round(rawOutQty * shareRatio) : rawOutQty;
+```
+Jumlah hasil pembulatan ≠ qty sebenarnya; client dengan `manifestQty = 0` di dalam grup mendapat `shareRatio = 0` → `inQty = 0` padahal barangnya ada; `isKlop` (`inQty === manifestQty`, `1636`) hampir tidak pernah benar.
+**Dampak:** status "Stock Mismatch"/"Lebih +N" palsu, `balanceQty` tidak bermakna per client, validasi Siap Kirim bisa menolak marking yang sebenarnya klop.
+**Perbaikan:** jangan memecah qty aktivitas per baris; simpan qty di level `SIN||MARK` dan tampilkan porsi manifest sebagai field terpisah, atau pakai pembagian sisa-terbesar (largest remainder) lalu hitung `isKlop` dari total pasangan.
+
+### B-15 · `peta_backfillWilayah` baca-tulis Address Book di luar lock — **TERBUKTI**
+`Code.js:12060-12135` (`peta_run_` `10302` tidak mengambil lock; 0 pemakaian `LockService` di fungsi ini)
+
+Fungsi membaca `last` lalu `target.push({ row: i + 2 })`, menjalankan reverse-geocode puluhan detik (batas 50 baris), lalu menulis `sh.getRange(t.row, 12, 1, 3).setValues(...)`. Sementara itu `peta_deleteAddress` (`13896`) atau `peta_rapikanAlamatCore_` (`14003`) bisa menghapus baris → indeks bergeser.
+**Dampak:** kecamatan/kota/provinsi tertulis ke baris marking **lain** (data lama tertimpa). Tidak ada `peta_alamatVerBump_()` sesudahnya → cache halaman Alamat tetap menyajikan wilayah kosong.
+**Perbaikan:** ambil lock, tulis berdasarkan kunci (marking+alamat) bukan indeks baris, lalu bump versi alamat.
+
+### B-16 · `peta_saveAddress` menjalankan AI/geocode **sebelum** otorisasi & validasi — **TERBUKTI**
+`Code.js:12163-12168` (AI) vs `12171-12175` (validasi & cek milik client)
+
+```js
+if (!kecamatan && !kota && !provinsi && sumber !== 'manual') {
+  var wIsi = peta_lengkapiWilayah_({}, address, sumber);   // ← bisa memanggil Gemini
+}
+if (!marking) throw new Error('MARKING wajib diisi.');
+if (session.role === 'client' && !peta_markMilikClient_(session, marking)) throw ...
+```
+**Dampak:** siapa pun yang login (termasuk client) bisa memicu panggilan AI berbayar dengan teks sembarang tanpa validasi panjang alamat maupun kepemilikan marking.
+**Perbaikan:** pindahkan kedua `throw` ke atas blok pengisian wilayah.
+
+---
+
+## 3. TEMUAN SEDANG
+
+### Server — sesi & keamanan
+
+| No | Temuan | Lokasi | Status |
+|---|---|---|---|
+| S-1 | `maskPin_` membocorkan 2 digit terakhir PIN (PIN ≤2 karakter: digit pertama terbuka). PIN 6 digit tinggal 10⁴ kemungkinan | `Code.js:555-561` | TERBUKTI |
+| S-2 | Counter gagal login **global** + baca-tambah-tulis tanpa lock → N permintaan paralel semuanya membaca 1 → batas 10 tak pernah tercapai | `Code.js:490-503` | TERBUKTI |
+| S-3 | Login sukses **siapa pun** me-reset counter gagal global → penyerang pemegang akun client dapat jatah 10 percobaan baru | `Code.js:504` | TERBUKTI |
+| S-4 | Cache token `USERS_AUTH_MAP_V1` 60 dtk tidak diinvalidasi saat sheet Users diubah → user nonaktif/PIN diganti masih bisa baca data | `Code.js:425-444` | TERBUKTI |
+| S-5 | `loginCore_` menjalankan `getMasterSummary_` penuh pada endpoint login publik → amplifikasi beban, login lambat | `Code.js:527-531` | TERBUKTI |
+| S-6 | `cacheSetChunks_` melampaui kuota CacheService dan gagal diam-diam (60.000 × 24 = 1,44 MB vs batas ±500 KB) → cache payload admin praktis tak pernah terisi | `Code.js:653-655`, `798-817` | TERBUKTI |
+| S-7 | `peta_clientAlamat` cache key memakai `peta_normMarkKey_(session.client)` → "PT. Maju" dan "PT Maju" bertabrakan → data client lain tersaji | `Code.js:12404` | TERBUKTI |
+
+### Server — aktivitas & stok
+
+| No | Temuan | Lokasi | Status |
+|---|---|---|---|
+| S-8 | `requestId` tidak di-scope ke jenis aksi: baris `Request_Log` mana pun dengan id sama → aksi berbeda dibalas `duplicate:true` dan hilang tanpa error | `Code.js:2297-2309`, dipakai `3687/4314/4575/4901/5109` | TERBUKTI |
+| S-9 | Tag sistem bisa disuntik lewat remark bebas (`[GAGAL:GDG]`, `[PENYEIMBANG:#n]`, `[REDEL:#n]`, `[HILANG-IN:n]`, `[VOID]`) → stok naik/turun palsu, baris hilang dari daftar outstanding | `Code.js:4050`, `4448`; `stripSystemRemarkTags_` ada tapi tidak dipakai di pintu masuk | TERBUKTI-BACA |
+| S-10 | Tulis dua tahap tanpa rollback (kolom 1-6 lalu 8-13) → baris setengah jadi permanen bila tahap kedua gagal | `Code.js:4154-4158` | TERBUKTI |
+| S-11 | Rumus stok OUT di `saveActivityBatch` berbeda dari semua jalur lain (GAGAL dihitung mengurangi stok; RETUR/PENYEIMBANG dihitung menambah) → Re-Del mode ARM diblokir walau stok cukup | `Code.js:3844-3846` vs `4426-4428`, `4666-4668` | TERBUKTI-BACA |
+| S-12 | qty 0 / spasi lolos: `editActivityRow` menerima `qtyBaru = 0`; batch menulis item qty 0 asal ada remark; tanpa batas atas | `Code.js:3734-3752`, `3976`, `4336-4341` | TERBUKTI-BACA |
+| S-13 | Tanpa `requestId` = tanpa proteksi apa pun; klik ganda menulis dobel | `Code.js:2282` + guard di 5 fungsi | TERBUKTI-BACA |
+| S-14 | Duplikasi baris master (client+mark sama, customer beda) → `shareRatio = 1` untuk kedua baris → qty dihitung 2× | `Code.js:1560-1578` vs dedupe `2925` | TERBUKTI-BACA |
+| S-15 | `buildStockDiscrepancyCheck_` last-client-wins + key tak diketahui dipaksa 0 → `stockCheck` penuh false positive | `Code.js:1794-1806`, `1826-1841` | TERBUKTI-BACA |
+| S-16 | Nilai "terakhir" (TN/Partai/tanggal) ditentukan urutan array, bukan tanggal → input backdate merusak state | `Code.js:1107-1112`, `1135-1146`, `1399-1413` | TERBUKTI-BACA |
+| S-17 | `computeFloorplan_` memaksa tulis ulang seluruh sheet tiap sync & mereset `Updated_At` semua pintu; tanpa lock → dua sync bersamaan saling menimpa | `Code.js:1992-1998`, `2200-2235` | TERBUKTI-BACA |
+| S-18 | `stripSystemRemarkTags_` tidak membersihkan `[HILANG:n]`/`[HILANG-IN:n]` → markup internal bocor ke laporan | `Code.js:1239-1247` | TERBUKTI |
+
+### Server — Peta
+
+| No | Temuan | Lokasi | Status |
+|---|---|---|---|
+| S-19 | Formula injection: teks alamat client ditulis mentah ke `Address Book`, `Customer Database`, `Alamat_Log` | `Code.js:12240`, `12246`, `12269`, `12798-12808`, `13298-13302`, `13352`, `12762`, `12115`, `13397` | TERBUKTI |
+| S-20 | CSV injection pada unduhan riwayat alamat (`escCsv` hanya meng-quote, tidak menetralkan `= + - @`) | `Code.js:12879-12884` | TERBUKTI |
+| S-21 | `peta_saveAddress` menghapus titik yang sudah valid bila geocode gagal (`lat=''` ditulis ke baris lama) → alamat yang bisa dirutekan jadi tanpa titik | `Code.js:12180-12200` | TERBUKTI |
+| S-22 | `peta_getTujuan` menulis balik snapshot `dispatchData` lama di dalam blok urgensi → status Siap/Urgent user lain hilang (lost update) | `Code.js:11503-11516` | TERBUKTI-BACA |
+| S-23 | `peta_getTujuan` (role **client** boleh) memicu `peta_rapikanAlamatOnce_()` → `deleteRows` massal Address Book tanpa konfirmasi/backup | `Code.js:11386` → `14039-14049` → `13981` | TERBUKTI-BACA |
+| S-24 | `peta_savePlan` menghapus seluruh rencana tanggal itu bila `trips`/`pool` kosong (payload rusak) — tanpa flag konfirmasi | `Code.js:13588-13589`, `13682-13690` | TERBUKTI-BACA |
+| S-25 | `peta_confirmToday` menyimpan seluruh map konfirmasi ke satu Script Property (±9 KB) dan menelan error → setelah ~150 marking, konfirmasi hilang tapi respons `ok:true` | `Code.js:12772-12774` | TERBUKTI-BACA |
+| S-26 | `peta_clientSaveKirim`: tanggal `2026-02-31` diterima (`peta_tanggalSah_` ada tapi tidak dipakai) + log "Sebelumnya" mencatat nilai BARU | `Code.js:12643`, `12658-12662` | TERBUKTI-BACA |
+| S-27 | `peta_clientUrgent` memakai cache klop tanpa `paksa` → marking yang baru klop ditolak "belum klop" | `Code.js:12689-12692` | TERBUKTI-BACA |
+| S-28 | `peta_recalcHarian` menimpa seluruh store HARIAN (map 1 kunci) + payload tak dibatasi → bisa melempar di `peta_storeWrite_` | `Code.js:13842-13844` | TERBUKTI-BACA |
+| S-29 | Kegagalan `peta_writeCounter_` ditelan → limit geocode bisa ditembus; `peta_readCounter_` bisa reset kuota harian saat parse gagal | `Code.js:10569-10577`, `10556-10566` | TERBUKTI-BACA |
+| S-30 | `peta_getPlan` tidak membaca di dalam lock → pembaca bisa melihat baris ganda saat `peta_savePlan` melakukan staging | `Code.js:13505-13560` vs `13661-13690` | TERBUKTI-BACA |
+| S-31 | `peta_clientAlamat` dipanggil tiap halaman Alamat, `peta_storeWrite_` selalu mem-bump versi alamat (termasuk tulis dispatch) → cache nyaris selalu invalid | `Code.js:10730`, `13022`, `13043` | TERBUKTI-BACA |
+
+### Server — POD, kas, AI, denah
+
+| No | Temuan | Lokasi | Status |
+|---|---|---|---|
+| S-32 | Koersi boolean: `Boolean('false') === true` pada status POD → POD tercatat kembali padahal dibatalkan, audit ikut salah | `Code.js:5364`, `5475` | TERBUKTI |
+| S-33 | `syncFloorplanItems` dapat menghapus seluruh denah dan tetap melapor sukses (item tanpa `id` dibuang → `clearContent`; audit memakai jumlah sebelum filter) | `Code.js:5280-5302` vs `2195`, `2226-2228` | TERBUKTI-BACA |
+| S-34 | `uploadPodPhoto`: base64 di-decode **sebelum** cek 3 MB; idempotensi memindai seluruh kolom dan bisa mengembalikan URL file yang sudah di-trash; `date`/`sesi` ditulis mentah | `Code.js:5753-5763`, `5798-5806` | TERBUKTI-BACA |
+| S-35 | `setSinLostNotIn`: jalur `noChange` tidak pernah memanggil `reqLogSelesai_` → baris `PENDING` yatim; `reqLogMulai_` dipanggil sebelum validasi | `Code.js:6042`, `6091-6095`, `6146-6147` | TERBUKTI-BACA |
+| S-36 | `savePettyCash` jalur edit: tanggal tak divalidasi, `inAmt = -500` lolos, in+out boleh istimewa bersamaan | `Code.js:6254-6266`, `6229-6231` | TERBUKTI-BACA |
+| S-37 | `getAuditLog`: tanggal tanpa validasi format (`25/12/2026` → hasil kosong tanpa pesan), `dateFrom > dateTo` tidak ditolak | `Code.js:6451-6452` | TERBUKTI-BACA |
+| S-38 | Master Armada & Mark_Dimensi: tanpa audit, tanpa escaping, lock tidak dilepas saat validasi gagal | `Code.js:6707-6785`, `7287-7409` | TERBUKTI-BACA |
+
+### Klien
+
+| No | Temuan | Lokasi | Status |
+|---|---|---|---|
+| S-39 | Shim `fetch` tanpa timeout/AbortController → Promise tak pernah settle; `loadData` yang `settled` setelah 45 dtk membuang respons asli | `index.html:23-58`, `16867-16872` | TERBUKTI |
+| S-40 | Cache Peta tanpa guard ukuran & tanpa eviction kunci hari sebelumnya → kuota localStorage penuh permanen | `index.html:4936-4950`, `4916-4933` | TERBUKTI-BACA |
+| S-41 | `petaCacheKey()` bisa menjadi `..._anon` bila sesi sudah dihapus → callback tertunda menulis data user ke kunci milik bersama | `index.html:4514-4520` | TERBUKTI-BACA |
+| S-42 | Handler sukses menimpa seluruh dataset global dengan `|| []` → balasan `duplicate`/parsial mengosongkan tampilan | `index.html:23115-23127`, `24191-24201` | TERBUKTI-BACA |
+| S-43 | `runSaveBatchWithLockRetry` tidak menyertakan `jejak` (`OUT_STEPS_MAP`) ke signature → koreksi jejak hilang ditelan dedupe | `index.html:24111` vs `24117` | TERBUKTI-BACA |
+| S-44 | `submitPettyCash`: respons tidak valid ditelan tanpa pesan + requestId berbasis isi transaksi → setoran identik berikutnya ditolak sebagai duplikat | `index.html:26747-26762` | TERBUKTI-BACA |
+| S-45 | Coba-ulang POD tak berhenti untuk error permanen non-auth (loop 8 detik tanpa batas) | `index.html:24832-24852` | TERBUKTI-BACA |
+| S-46 | `canAutoRefresh` tidak memeriksa gerbang sesi → auto-refresh tetap jalan setelah logout | `index.html:16723-16741` | TERBUKTI-BACA |
+
+---
+
+## 4. TEMUAN RENDAH (ringkas)
+
+| No | Temuan | Lokasi |
+|---|---|---|
+| R-1 | Whitelist `doPost` memakai objek literal → lolos lewat properti warisan prototipe (`constructor`, `toString`); `requireAuth_` juga | `Code.js:10176`, `10237-10239`, `452` |
+| R-2 | Pesan error login membocorkan nama client & status setup | `Code.js:531-532`, `515-517` |
+| R-3 | Counter gagal bisa menjadi `NaN` → rate limit mati total | `Code.js:494` |
+| R-4 | Filter `jadwalKirim` menyaring kunci di satu sisi saja → kunci legacy berspasi tidak pernah cocok | `Code.js:318` vs `323` |
+| R-5 | `doGet` memakai `XFrameOptionsMode.ALLOWALL` → clickjacking UI admin | `Code.js:639` |
+| R-6 | Header/format PIN dijaga hanya sampai baris 1000; pembacaan `getDisplayValues` → PIN `012345` bisa terbaca `12345` | `Code.js:169`, `378` |
+| R-7 | `#0` dianggap bukan tag (`[RETUR:#0]`) | `Code.js:1210-1216` |
+| R-8 | Bucket `inBatchBySinMark` dibuat walau mark kosong → entri phantom `"12||"` | `Code.js:1342-1350` |
+| R-9 | Penempatan pintu baru menumpuk setelah ~20 pintu (`Math.max(10, 74-colOffset)`, `Math.min(76, ...)`) | `Code.js:2126-2156` |
+| R-10 | `activityDateToIso_` hanya menerima `dd/mm/yyyy`; baris bertanggal tak terbaca selalu dikirim ke client; cutoff memakai TZ runtime | `Code.js:1450-1468`, `1491-1499` |
+| R-11 | Lock global dipegang terlalu lama (perakitan respons di dalam lock) + `waitLock` di luar `try` → error mentah "Lock timeout" ke klien | `Code.js:3654-3656`, `4182-4192` |
+| R-12 | Deteksi header sheet rapuh (`Math.max(getLastRow(), 35)` bisa > `getMaxRows()`) | `Code.js:3898-3926` |
+| R-13 | `verifyActivityExpected_` bisa diloloskan bila `normalizeSinNum_` kosong | `Code.js:4254-4272` |
+| R-14 | `peta_ensureSheets_` jalur cepat menulis header tanpa lock; `setNumberFormat` 2000 baris tiap request | `Code.js:10451-10457`, `10444` |
+| R-15 | Dispatch berstatus tak dikenal terhapus diam-diam saat `peta_setDispatch` menulis balik | `Code.js:10743-10753` |
+| R-16 | Pemotongan data di lapisan **baca** (notes 200 char, kontak maks 10) lalu ditulis balik → data hilang permanen | `Code.js:10881-10901`, `10850-10875` |
+| R-17 | `peta_osmGeocode_` rate-limit tanpa lock; timestamp ditulis sebelum fetch; hasil tak diuji `peta_inServiceArea_` | `Code.js:11176-11184` |
+| R-18 | `dbRow` (nomor baris internal) dikirim ke role client; kunci response tidak konsisten antar map | `Code.js:11456`, `11562-11567` |
+| R-19 | `peta_routeMirrorKey_` mengabaikan jam berangkat → ETA jam sibuk dilayani dari cache jam lain | `Code.js:11671-11675` |
+| R-20 | `peta_planDateKey_` menerima tanggal tak sah (`12/31/2025` → `2025-31-12`) | `Code.js:13415-13416` |
+| R-21 | `peta_clientPilihAlamat` mengembalikan `lat: 0` untuk sel kosong (tampak seperti titik valid) | `Code.js:12952-12953` |
+| R-22 | `peta_seedAddressBookDariDb_` dead code tanpa escape/lock/bump (kalau dipanggil lagi akan bermasalah) | `Code.js:12375-12400` |
+| R-23 | `peta_syncInfo` throttle dicek di luar lock → dua request lolos bersamaan | `Code.js:13253` vs `13258` |
+| R-24 | Chip "Sembunyi (n)" tidak diperbarui pada jalur `+1`/ketik langsung | `index.html:18021-18030` vs `22812-22868` |
+| R-25 | `CUSTOM_MARKS` & `SIN_TN_OVERRIDE` dihapus setelah simpan IN sukses → kartu mark buatan user lenyap | `index.html:23144-23156` |
+| R-26 | `refreshSingleTallyCard` gagal senyap bila kartu tidak ada di DOM; `persistDraft` memicu 3 render penuh tiap ketukan `+1` | `index.html:21742-21745`, `15617-15628` |
+
+---
+
+## 5. POLA SISTEMIK (akar dari banyak bug di atas)
+
+1. **118 blok `catch (e) {}` kosong.** Kegagalan tulis (kuota, lock, sheet penuh) hilang tanpa jejak, lalu alur tetap melapor sukses ke user. Ini yang membuat banyak bug menjadi "sukses palsu" (S-25, S-29, B-9).
+2. **`escapeSheetText_` hanya dipakai 13×** dari 14.077 baris. Setiap nilai teks dari klien yang masuk sel berpotensi jadi formula (S-19, S-20, B-5 lama).
+3. **Fungsi ber-underscore tetap top-level.** Semua helper `_` dapat dipanggil lewat `google.script.run` tanpa policy — B-3 adalah contoh yang berdampak, tetapi polanya berlaku untuk puluhan fungsi lain (`voidActivePodPhoto_`, `getPodPhotosMap_`, `setupPodPhotoStorage`, `writeFloorplanRowsInternal_`, …). Perlu lapisan penjaga (`assertInternal_` + allowlist terpisah, seperti `CARGO_API_ALLOWED_`).
+4. **Dua sumber kebenaran untuk status klop** (`PETA_KLOP_SET_V1` TTL 120 dtk dan `PETA_STOK_KLOP_SET_V2` TTL 600 dtk) — invalidasi hanya menyentuh yang pertama (B-1/sisa audit 533).
+5. **Idempotensi ditulis di akhir atau di tempat berbeda-beda**: ada yang `PENDING → DONE` (aktivitas), ada yang `appendRow` paling akhir (kas), ada yang hanya memindai kolom 1 (kas). Tidak ada satu helper `withIdempotency_(reqId, aksi, fn)`.
+6. **Tidak ada watchdog untuk panggilan RPC** (kecuali POD). Setiap `await` tanpa batas waktu = potensi UI terkunci (B-8, S-39).
+7. **Tiga jalur keluar sesi dengan pembersihan berbeda** (B-10). Perlu satu fungsi purge.
+8. **Lock dipegang terlalu luas** — perakitan payload/agregat terjadi di dalam lock tulis → sesi lain sering `Lock timeout` (R-11).
+
+---
+
+## 6. URUTAN PERBAIKAN YANG DISARANKAN
+
+| Urutan | Perbaikan | Menutup | Risiko perubahan |
+|---|---|---|---|
+| 1 | Saring `notesData` untuk role client | B-1 (kebocoran data) | 1 baris |
+| 2 | Tambah guard `isVoidedRemark_`/`isLostInClaimRow_`/`KLAIM` di `isNeutralActivityRow_` | B-2 | 3 baris |
+| 3 | Beri auth pada `toggleDoStatus_` (atau jadikan internal) | B-3 | kecil |
+| 4 | Perbaiki `setBounds` + refund slot di jalur `quota` | B-4, B-5 | 2 baris |
+| 5 | Satukan invalidasi cache klop (hapus V1 dan V2) | B-1 lama (SEDANG) | 1 baris |
+| 6 | Purge sesi di 3 jalur + `resetAllState()` | B-10, B-11 | sedang |
+| 7 | Watchdog timeout di `runSaveBatchWithLockRetry` + `endSave()` | B-8, S-39 | sedang |
+| 8 | Signature requestId dari payload final + peta multi-slot | B-6, B-7, S-43 | sedang |
+| 9 | Kembalikan baris POD gagal ke `POD_PENDING` | B-9 | kecil |
+| 10 | Tulis audit SEBELUM `reqLogSelesai_` di 5 fungsi | B-13 | kecil, banyak titik |
+| 11 | Escape semua teks klien (`escapeSheetText_`) + netralkan CSV | S-19, S-20 | sedang, banyak titik |
+| 12 | Lock di `peta_backfillWilayah`, `peta_savePlan`/`peta_getPlan` | B-15, S-30 | kecil |
+| 13 | Pindahkan validasi+otorisasi ke atas `peta_lengkapiWilayah_` | B-16 | kecil |
+| 14 | Token sesi ber-`exp` + rate-limit login per-identitas + `maskPin_` tanpa sufiks | S-1…S-4, B-7 lama | sedang |
+| 15 | Guard `hasOwnProperty` di whitelist `doPost`/`requireAuth_` | R-1 | 1 baris |
+
+---
+
+## 7. APA YANG SUDAH SAYA CEK & BELUM
+
+**Sudah (baca kode baris per baris, HEAD `c20680e`):** semua 16 temuan BERAT, plus R-1, B-1 lama, S-1, S-2, S-3, S-4, S-8, S-10, S-18, S-19, S-20, S-39, dan pemeriksaan statis (simbol `peta_*` tidak ada yang hilang; jumlah `escapeSheetText_`, `catch` kosong, `ANYONE_WITH_LINK`).
+
+**Belum:** tidak ada satu pun temuan yang **dijalankan** di runtime — semua berasal dari pembacaan kode. Artinya: tidak ada reproduksi dengan data sheet nyata, tidak ada uji beban (`Lock timeout`), dan tidak ada verifikasi bahwa perbaikan A-1…A-10 memang menutup gejalanya di produksi.
+
+**Saran uji minimal sebelum deploy berikutnya:**
+1. Login sebagai client → buka Peta → periksa `notes` di respons `peta_getTujuan` (B-1).
+2. Dari konsol browser: `google.script.run.toggleDoStatus_(2, true, 'uji')` tanpa login (B-3).
+3. Simpan IN gagal (matikan jaringan) → ubah TN → simpan lagi → cek kolom TN di sheet (B-6).
+4. Matikan Wi-Fi 30 dtk saat simpan → pastikan tombol tidak terkunci selamanya (B-8).
+5. Logout → login sebagai client lain di tab yang sama → buka tab Alamat dalam 60 dtk (B-10/B-11).
+
+---
+
+## 8. PERBAIKAN YANG SUDAH DIKERJAKAN (build 536)
+
+Enam perbaikan pertama dari urutan di bagian 6 sudah diterapkan di `Code.js`:
+
+| Temuan | Perubahan | Lokasi baru |
+|---|---|---|
+| **B-1** notes bocor | `notesData = saringPetaClient_(notesData)` di blok filter client | `Code.js:11546-11549` |
+| **B-2** baris VOID/KLAIM bocor | `isNeutralActivityRow_` kini mengembalikan `true` untuk `isVoidedRemark_`, `isLostInClaimRow_`, dan `activity === 'KLAIM'` | `Code.js:1231-1243` |
+| **B-3** `toggleDoStatus_` tanpa auth | signature jadi `(rowNumber, newStatus, deviceInfo, token)` + `requireAuth_(token,'togglePodStatus')`; pemanggil `togglePodStatus` meneruskan token | `Code.js:5347-5353`, `5428` |
+| **B-4** `setBounds` tertukar | `setBounds(-6.65, 106.30, -6.05, 107.15)` | `Code.js:11146` |
+| **B-5** slot geocode bocor | jalur `quota` memanggil `refundSlotSemua_()` sebelum `return` | `Code.js:11155` |
+| **B-1 lama** cache klop | `peta_lupakanCacheKlop_` menghapus `PETA_KLOP_SET_V1` **dan** `PETA_STOK_KLOP_SET_V2` | `Code.js:10773-10782` |
+
+**Verifikasi yang sudah dijalankan** (`node .freepi/uji-536.js` — memuat `Code.js` dalam sandbox berstub Apps Script, 19 asersi, semua LULUS):
+
+- `isNeutralActivityRow_`: baris `[VOID]` (OUT & IN), `KLAIM`, `[HILANG-IN:n]` → netral; OUT biasa, IN biasa → tidak netral; `[GAGAL:GDG]`, `[RETUR:#1]` tetap netral.
+- Penyaring notes: catatan marking milik client terbawa, catatan marking client lain tidak; tanpa penyaring dua catatan bocor (bukti bug aslinya).
+- `setBounds` & refund: pola kode terverifikasi.
+- `peta_lupakanCacheKlop_` menghapus kedua kunci cache (stub `CacheService`).
+- `toggleDoStatus_` tanpa token melempar `AUTH_REQUIRED`.
+- `node --check Code.js` → sintaks OK.
+
+**Belum diverifikasi (butuh spreadsheet nyata):** efek `setBounds` pada hasil geocode, pengembalian kuota di jalur `quota`, dan apakah filter notes meneruskan catatan yang benar untuk setiap client di data produksi.
+
+**Sisa urutan di bagian 6:** langkah 6–15 (purge sesi, watchdog simpan, signature requestId, antrean POD, urutan audit, escaping teks, lock backfill/plan, validasi sebelum AI, token ber-`exp`, guard `hasOwnProperty`) belum dikerjakan.
+

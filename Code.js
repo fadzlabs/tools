@@ -1231,6 +1231,13 @@ function isPenyeimbangRowRemark_(remark) {
 function isNeutralActivityRow_(a) {
   const activity = safeStr_(a && a.activity).toUpperCase();
   const remark = safeStr_(a && a.remark);
+  /* F79-20261225-536 (B-2): baris yang sudah di-VOID dan baris klaim [HILANG-IN:n]
+     BUKAN transaksi sah. Dulu baris OUT ber-remark VOID mengembalikan false di
+     isGagalRowRemark_ (ada guard !isVoidedRemark_), jadi lolos filter dan ikut
+     terkirim ke daftar aktivitas client sebagai transaksi biasa. */
+  if (isVoidedRemark_(remark)) return true;
+  if (isLostInClaimRow_(remark)) return true;
+  if (activity === 'KLAIM') return true;
   if (activity === 'OUT') return isGagalRowRemark_(remark);
   if (activity === 'IN') return isReturRowRemark_(remark) || isPenyeimbangRowRemark_(remark);
   return false;
@@ -5337,7 +5344,12 @@ function syncFloorplanItems(items, deviceInfo, token) {
 
 
 
-function toggleDoStatus_(rowNumber, newStatus, deviceInfo) {
+function toggleDoStatus_(rowNumber, newStatus, deviceInfo, token) {
+
+  /* F79-20261225-536 (B-3): fungsi ber-underscore tetap top-level, jadi bisa
+     dipanggil lewat google.script.run tanpa policy. Sekarang wajib token & role
+     admin, sama seperti pembungkus togglePodStatus. */
+  requireAuth_(token, 'togglePodStatus');
 
   const lock = LockService.getScriptLock();
 
@@ -5413,7 +5425,7 @@ function togglePodStatus(rowNumber, newStatus, token) {
 
   requireAuth_(token, 'togglePodStatus');
 
-  return toggleDoStatus_(rowNumber, newStatus);
+  return toggleDoStatus_(rowNumber, newStatus, 'GAS/WebApp', token);
 
 }
 
@@ -10760,7 +10772,13 @@ function peta_writeDispatch_(map) {
 // (gagal kirim / batal gagal kirim / input IN-OUT / void / edit) cache-nya harus
 // dibuang, kalau tidak validasi "Siap Kirim" memakai daftar lama.
 function peta_lupakanCacheKlop_() {
-  try { CacheService.getScriptCache().remove('PETA_KLOP_SET_V1'); } catch (e) {}
+  /* F79-20261225-536 (B-1 lama): ada DUA cache klop — peta_klopMarkSet_ memakai
+     PETA_KLOP_SET_V1 (TTL 120 dtk) dan peta_stokKlopSet_ memakai
+     PETA_STOK_KLOP_SET_V2 (TTL 600 dtk). Dulu hanya V1 yang dihapus, sehingga
+     status "Siap Kirim" bisa basi sampai 10 menit setelah input/void/gagal kirim. */
+  var c = CacheService.getScriptCache();
+  try { c.remove('PETA_KLOP_SET_V1'); } catch (e) {}
+  try { c.remove('PETA_STOK_KLOP_SET_V2'); } catch (e) {}
 }
 
 // F79-192: Himpunan marking "Siap Kirim" (klop) = masterMarkDetails.isReadyToShip === true
@@ -11123,11 +11141,16 @@ function peta_googleGeocode_(address, variasi) {
          seperti "Tubagus Angke 190c" / "Pasar Pagi Mangga Dua" bisa dipetakan
          ke Balaraja/Cikupa (luar kota). */
       var geo = Maps.newGeocoder().setRegion('id');
-      try { geo = geo.setBounds(-6.05, -6.65, 107.15, 106.30); } catch (eBounds) {}
+      /* F79-20261225-536 (B-4): urutan setBounds = (swLat, swLng, neLat, neLng).
+         Dulu (-6.05, -6.65, 107.15, 106.30) → bujur diisi lintang dan lintang
+         mustahil 107.15, sehingga bias area Jakarta tidak pernah terbentuk. */
+      try { geo = geo.setBounds(-6.65, 106.30, -6.05, 107.15); } catch (eBounds) {}
       res = geo.geocode(q);
     } catch (err) {
       var msg = err && err.message ? String(err.message) : String(err);
-      if (/too many|quota|limit|exceed/i.test(msg)) return { status: 'quota', message: msg };
+      /* F79-20261225-536 (B-5): jalur ini dulu return tanpa mengembalikan slot,
+         padahal 1–3 variasi alamat sudah memakai slot → kuota bocor tepat saat kritis. */
+      if (/too many|quota|limit|exceed/i.test(msg)) { refundSlotSemua_(); return { status: 'quota', message: msg }; }
       /* F79-20261225-280: slot dikembalikan bila panggilan gagal, supaya kuota
          tidak habis hanya karena error layanan. */
       if (!terbaik) refundSlotSemua_();
@@ -11545,6 +11568,10 @@ function peta_getTujuan(token) {
       byMarking = saringPetaClient_(byMarking);
       dispatchData = saringPetaClient_(dispatchData);
       contactsData = saringPetaClient_(contactsData);
+      /* F79-20261225-536 (B-1): catatan + kendaraan juga wajib disaring. Dulu
+         notesData dikirim utuh ke role client sehingga catatan alamat semua
+         marking customer lain ikut terbaca. */
+      notesData = saringPetaClient_(notesData);
     }
 
     destinations.sort(function (a, b) {
