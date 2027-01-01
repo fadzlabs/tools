@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-527';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-528';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15252,7 +15252,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     window.__cargoClientMode = isClient;
     window.__cargoClientLabel = isClient ? String(s.client || '') : '';
     if (!isClient) return;
-    var blocked = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1'];
+    var blocked = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1', 'CARGO_SIN_BATCH_OVERRIDE_V1', 'CARGO_CUSTOM_MARKS_V1'];
     blocked.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) {} });
     try {
       var origSetItem = Storage.prototype.setItem;
@@ -15456,6 +15456,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     try {
 
+      const savedBatchOverride = localStorage.getItem('CARGO_SIN_BATCH_OVERRIDE_V1');
+
+      if (savedBatchOverride) { try { SIN_BATCH_OVERRIDE = JSON.parse(savedBatchOverride) || {}; } catch (e) {} }
+
+      const savedCustomMarks = localStorage.getItem('CARGO_CUSTOM_MARKS_V1');
+
+      if (savedCustomMarks) { try { CUSTOM_MARKS = Array.isArray(JSON.parse(savedCustomMarks)) ? JSON.parse(savedCustomMarks) : []; } catch (e) {} }
+
       const savedTnOverride = localStorage.getItem('CARGO_SIN_TN_OVERRIDE_V1');
 
       if (savedTnOverride) {
@@ -15571,11 +15579,24 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     try { localStorage.setItem('CARGO_SIN_TN_OVERRIDE_V1', JSON.stringify(SIN_TN_OVERRIDE || {})); } catch (e) {}
   }
 
+  /* F79-20261225-528: batch manual & mark tambahan ikut disimpan di perangkat (dulu hilang
+     setelah reload → hitungan lanjutan tersimpan ke batch salah / kartu custom lenyap). */
+  function persistSinBatchOverride() {
+    try { localStorage.setItem('CARGO_SIN_BATCH_OVERRIDE_V1', JSON.stringify(SIN_BATCH_OVERRIDE || {})); } catch (e) {}
+  }
+
+  function persistCustomMarks() {
+    try { localStorage.setItem('CARGO_CUSTOM_MARKS_V1', JSON.stringify(CUSTOM_MARKS || [])); } catch (e) {}
+  }
+
   function persistDraft() {
 
-    localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS));
+    /* F79-20261225-528: storage penuh / private mode tidak boleh memutus rantai update UI. */
+    try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
 
     renderSinChecklistGrid();
+
+    renderCheckedSinFilterChips(); /* F79-20261225-528: chip filter SIN ikut sinkron setelah +1/undo/catatan */
 
     updateGlobalNavAndFloatingBar();
 
@@ -16003,6 +16024,26 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-528: urutan SIN menurun yang aman untuk SIN berprefix huruf (mis. ABC-12).
+     Dulu Number(b) - Number(a) menghasilkan NaN → urutan / pilihan fallback jadi acak. */
+  function sinSortDesc(a, b) {
+
+    const na = parseInt(String(a == null ? '' : a).replace(/\D+/g, ''), 10);
+
+    const nb = parseInt(String(b == null ? '' : b).replace(/\D+/g, ''), 10);
+
+    const va = isFinite(na) ? na : 0;
+
+    const vb = isFinite(nb) ? nb : 0;
+
+    if (va !== vb) return vb - va;
+
+    return String(b == null ? '' : b).localeCompare(String(a == null ? '' : a));
+
+  }
+
+  /* F79-20261225-528: catatan saja (qty 0) bukan "antrean IN" — jangan mengunci SIN /
+     memaksa SIN masuk daftar aktif. Yang dihitung pending hanya yang ada qty > 0. */
   function hasPendingInDraftForSin(sinNum) {
 
     const clean = lclKey(sinNum || '');
@@ -16017,7 +16058,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const d = DRAFT_COUNTS[key] || {};
 
-      return (Number(d.count) || 0) > 0 || String(d.note || '').trim().length > 0;
+      return (Number(d.count) || 0) > 0;
 
     });
 
@@ -16031,7 +16072,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const d = DRAFT_COUNTS[key] || {};
 
-      if ((Number(d.count) || 0) > 0 || String(d.note || '').trim().length > 0) {
+      /* F79-20261225-528: hanya qty > 0 yang dianggap antrean (catatan saja tidak). */
+      if ((Number(d.count) || 0) > 0) {
 
         const [rawSin] = String(key).split('||');
 
@@ -16043,7 +16085,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     });
 
-    return Array.from(set).sort((a, b) => Number(b) - Number(a));
+    return Array.from(set).sort(sinSortDesc);
 
   }
 
@@ -16195,7 +16237,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       sumEl.textContent = `Total ${list.length} Mark • ${totalKoli} Koli`;
 
-      const sinOrder = Array.from(new Set(list.map(x => x.sinNum))).sort((a, b) => Number(b) - Number(a));
+      const sinOrder = Array.from(new Set(list.map(x => x.sinNum))).sort(sinSortDesc);
 
       let html = '';
 
@@ -16303,7 +16345,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       sumEl.innerHTML = sumHtml;
 
-      const sinOrder = Array.from(new Set(OUT_QUEUE.map(x => String(x.sinNum)))).sort((a, b) => Number(b) - Number(a));
+      const sinOrder = Array.from(new Set(OUT_QUEUE.map(x => String(x.sinNum)))).sort(sinSortDesc);
 
       let html = '';
 
@@ -16435,6 +16477,19 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       closeTallyPopover(true);
 
       localStorage.removeItem('CARGO_TALLY_DRAFT_V2');
+
+      /* F79-20261225-528: buang juga override batch/TN & mark tambahan (dulu menempel terus) */
+      SIN_BATCH_OVERRIDE = {};
+
+      SIN_TN_OVERRIDE = {};
+
+      CUSTOM_MARKS = [];
+
+      try { localStorage.removeItem('CARGO_SIN_BATCH_OVERRIDE_V1'); } catch (e) {}
+
+      try { localStorage.removeItem('CARGO_CUSTOM_MARKS_V1'); } catch (e) {}
+
+      persistSinTnOverride();
 
       renderSinChecklistGrid();
 
@@ -16873,7 +16928,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     ]);
 
-    if (merged.size > 0) return Array.from(merged).sort((a, b) => Number(b) - Number(a));
+    if (merged.size > 0) return Array.from(merged).sort(sinSortDesc);
 
     return selectable[0] ? [selectable[0]] : [];
 
@@ -17538,7 +17593,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     (APP_DATA.master || []).forEach(m => { if (m.sinNum) sinSet.add(String(m.sinNum)); });
 
-    return Array.from(sinSet).sort((a, b) => Number(b) - Number(a));
+    return Array.from(sinSet).sort(sinSortDesc);
 
   }
 
@@ -17548,19 +17603,20 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const pendingSins = getPendingInSinNums();
 
-    const target = (LAST_EDITED_SIN_NUM && selectable.includes(LAST_EDITED_SIN_NUM))
+    /* F79-20261225-528: dulu ada guard yang membuat tombol ini tidak melakukan apa-apa
+       bila SIN terakhir diedit bukan SIN yang punya antrean. Sekarang: utamakan SIN yang
+       sedang punya antrean, kalau tidak ada pakai SIN terakhir diedit / SIN aktif pertama. */
+    let target = '';
 
-      ? LAST_EDITED_SIN_NUM
+    if (pendingSins.includes(LAST_EDITED_SIN_NUM)) target = LAST_EDITED_SIN_NUM;
 
-      : (pendingSins[0] || selectable[0] || '');
+    if (!target) target = pendingSins[0] || '';
 
-    if (!target) return;
+    if (!target && LAST_EDITED_SIN_NUM && selectable.includes(LAST_EDITED_SIN_NUM)) target = LAST_EDITED_SIN_NUM;
 
-    if (pendingSins.length > 0 && !pendingSins.includes(target)) {
+    if (!target) target = selectable[0] || '';
 
-      return showToast('SIN punya antrean IN tidak bisa dilepas');
-
-    }
+    if (!target) return showToast('Belum ada SIN yang bisa difokuskan.');
 
     LAST_EDITED_SIN_NUM = target;
 
@@ -17837,11 +17893,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function onManualBatchChange() {
 
-    const sinNum = LAST_EDITED_SIN_NUM || getPrimarySelectedSinNum();
+    /* F79-20261225-528: hanya ke SIN aktif (getPrimarySelectedSinNum sudah menjaga keanggotaan) */
+    const sinNum = getPrimarySelectedSinNum();
 
     const val = String(document.getElementById('tallyBatch').value || '').trim();
 
-    if (val && sinNum) SIN_BATCH_OVERRIDE[sinNum] = val;
+    if (!sinNum) { showToast('Pilih SIN dulu.'); return; }
+
+    if (val) SIN_BATCH_OVERRIDE[sinNum] = val; else delete SIN_BATCH_OVERRIDE[sinNum];
+
+    persistSinBatchOverride();
 
     updateTallyMetricsOnly();
 
@@ -18250,7 +18311,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const rankBySin = buildSinFilterRanks(getSortedAvailableSinNums());
 
-    const nums = Object.keys(rankBySin).sort((a, b) => (rankBySin[a] - rankBySin[b]) || (Number(b) - Number(a)));
+    const nums = Object.keys(rankBySin).sort((a, b) => (rankBySin[a] - rankBySin[b]) || sinSortDesc(a, b));
 
     const noneSelected = GLOBAL_FILTER_SINS.length === 0;
 
@@ -21789,6 +21850,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const sNum = lclKey(rawSin || '');
 
+    /* F79-20261225-528: entri nol tanpa catatan dibuang (tidak menumpuk), lalu daftar &
+       chip di-render ulang supaya status kartu dan "Sembunyi (n)" sinkron. */
+    const sisaCatatan = String(d.note || '').trim();
+
+    if (d.count === 0 && d.steps.length === 0 && !sisaCatatan) delete DRAFT_COUNTS[key];
+
     if (sNum) {
 
       LAST_EDITED_SIN_NUM = sNum;
@@ -21797,13 +21864,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       persistLastEditedSin();
 
+      syncBatchForSin(sNum);
+
     }
 
     persistDraft();
 
-    countTapFeedback();
+    renderTallyList();
 
-    refreshSingleTallyCard(key);
+    countTapFeedback();
 
     updateTallyMetricsOnly();
 
@@ -22286,7 +22355,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         st.statusType === 'KLOP' &&
 
-        !noteText;
+        !noteText &&
+
+        draftQty === 0; /* F79-20261225-528: kartu yang baru dikoreksi sampai KLOP jangan hilang */
 
       if (shouldHideKlop) {
 
@@ -22704,9 +22775,19 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (!name || !sinNum) return alert('Isi nama Mark');
 
+    /* F79-20261225-528: tolak mark dobel (id kartu jadi kembar) dan jangan menimpa draft
+       yang sudah ada — dulu hitungan yang sudah diinput ter-reset jadi 1. */
+    const sudahAda = [...(APP_DATA.master || []), ...CUSTOM_MARKS].find(m => String(m.sinNum) === String(sinNum) && String(m.mark || '').toUpperCase() === name);
+
+    if (sudahAda) return alert('Mark "' + name + '" sudah ada di ' + lclLabel(sinNum) + '.');
+
+    const keyBaru = sinNum + '||' + name;
+
     CUSTOM_MARKS.push({ sinCode: lclLabel(sinNum), sinNum, client, mark: name, manifestQty: man });
 
-    DRAFT_COUNTS[sinNum + '||' + name] = { count: 1, steps: [{ type: 'STEP', val: 1 }], note: '' };
+    persistCustomMarks();
+
+    if (!DRAFT_COUNTS[keyBaru]) DRAFT_COUNTS[keyBaru] = { count: 0, steps: [], note: '' };
 
     LAST_EDITED_SIN_NUM = sinNum;
 
@@ -22935,6 +23016,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         });
 
         persistSinTnOverride();
+
+        persistSinBatchOverride();
+
+        persistCustomMarks();
 
         populateSinControls();
 
@@ -30729,7 +30814,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
       try { handleAuthFailure(errText(err)); } catch (e) {}
     };
 
-    var CLIENT_BLOCKED_KEYS = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1'];
+    var CLIENT_BLOCKED_KEYS = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1', 'CARGO_SIN_BATCH_OVERRIDE_V1', 'CARGO_CUSTOM_MARKS_V1'];
 
     function finishLogin(res) {
       var isClient = String(res.role || '').toLowerCase() === 'client';
@@ -30875,7 +30960,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
           }
           localStorage.removeItem('CARGO_AI_CHAT_V1');
           if (session && String(session.role || '').toLowerCase() === 'client') {
-            ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1'].forEach(function (k) { localStorage.removeItem(k); });
+            ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1', 'CARGO_SIN_BATCH_OVERRIDE_V1', 'CARGO_CUSTOM_MARKS_V1'].forEach(function (k) { localStorage.removeItem(k); });
           }
         } catch (e) {}
         finishLogout();
