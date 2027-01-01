@@ -573,9 +573,31 @@ Akses didapat lewat web app endpoint memakai PIN (login → token). Skrip: `.fre
 | **S-15** stockCheck | jalan; **1 selisih nyata**: `SIN-033 / C99/BSMG` — hitungan aktivitas 83 (IN 83, OUT 0), sheet Tracking mencatat 0. Ini data yang memang perlu dicek operator, bukan bug kode |
 | **S-14** pembagian qty | **tidak bisa diverifikasi** dengan data sekarang: 0 dari 504 kunci punya >1 baris (tidak ada SIN+mark multi-client) |
 
-### Yang belum diverifikasi live (butuh endpoint tulis)
+### Uji endpoint tulis (dengan `--uji-tulis`, denah dibackup dulu)
 
-S-9 (pembuangan tag sistem), S-24 (rencana kosong), S-33 (penjaga denah), S-36 (validasi kas edit), S-25 (tulis peta konfirmasi ke `Peta_Data`), S-29/S-30 (lock). Semuanya menulis data produksi, jadi tidak dijalankan; bukti untuk semuanya masih unit test sandbox + kode live identik dengan repo.
+| Cek | Hasil |
+|---|---|
+| **S-36** `savePettyCash` baris 999999 | **ditolak**: "Baris kas tidak ditemukan" — tidak ada yang tertulis |
+| **S-33** `syncFloorplanItems` tanpa `id` | **ditolak**: "Data denah tidak valid: setiap kotak wajib punya id. Denah lama tidak diubah." |
+| Denah setelah percobaan | 16 kotak, **identik dengan backup** (dibandingkan `id` per `id`) |
+
+### Kasus data: SIN-033 / C99/BSMG (satu-satunya selisih stockCheck)
+
+| Sumber | Isi |
+|---|---|
+| Aktivitas | IN 13+12+2+53+3 = **83** · OUT 74 (baris 1133) & 9 (baris 1134), keduanya `[GAGAL:ARM] Tutup` |
+| Aturan aplikasi | baris `[GAGAL:*]` tidak mengurangi stok → **sisa 83** |
+| Sheet `Mark Tracking` (manual, tidak pernah ditulis aplikasi) | Delivered **83** · Balance **0** · POD 0 · Pending POD 83 |
+| POD | `returnProof=false`, 0 foto untuk kedua baris OUT |
+| `Audit_Log` | **tidak ada** entri `GAGAL`/`EDIT` untuk mark ini → tag `[GAGAL:ARM]` dan perubahan qty 8→9 ditulis langsung di sheet |
+
+Keputusan operator: barang **gagal / kembali ke gudang** → yang salah adalah sheet `Mark Tracking`.
+Perbaikan (edit manual, aplikasi tidak punya penulis ke sheet itu — hanya baca di `Code.js:3464`):
+baris SIN-033 / C99/BSMG — kolom **G (Delivered Qty)** 83 → **0**, kolom **H (Balance Qty)** 0 → **83**.
+
+### Yang masih belum diverifikasi live
+
+S-9 (pembuangan tag sistem), S-24 (rencana kosong), S-25 (tulis peta konfirmasi ke `Peta_Data`), S-29/S-30 (lock) — semuanya butuh skenario tulis yang mengubah data nyata; buktinya masih unit test sandbox + kode live identik dengan repo.
 
 ### Catatan akses
 
