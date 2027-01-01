@@ -767,3 +767,22 @@ admin: build 547, 104 destinasi, 8 notes, notes aman · client HWC: 0 kunci boco
 | SEDANG | 46 | 46 |
 | RENDAH | 26 | 26 |
 | **Total** | **88** | **88** |
+
+---
+
+## 19. UJI LIVE JALUR TULIS YANG TERSISA (build 547)
+
+Skrip: `.freepi/verif-tulis-live.js` (memakai PIN admin, menulis lalu mengembalikan).
+
+| Cek | Hasil |
+|---|---|
+| **S-24** `peta_savePlan` tanpa trip/pool | **ditolak**: "Rencana kosong. Isi minimal satu trip/stop, atau kirim kosongkan:true…" |
+| **S-9** `editActivityRow` baris 953 dengan remark `uji coba [GAGAL:GDG] [REDEL:#9] teks` | tersimpan **"uji coba teks"** — kedua tag sistem dibuang, teks pengguna utuh |
+| **S-9** pengembalian | edit kedua dengan remark kosong → remark kembali `""` (baris 953 utuh, qty 13) |
+| **S-25** `peta_confirmToday` (marking C99/HLD) | tersimpan & **terbaca kembali** sebagai `confirmedToday {at:"2027-01-01 22:54:15"}` → jalur tulis/`Peta_Data` bekerja |
+| **S-30** `peta_getPlan` (tanggal 2030-01-01) | ok, tidak deadlock (baca di dalam lock) |
+| **Lock / S-29** 3× `peta_getTujuan` paralel | ketiganya **ok** (7,5 dtk / 5,3 dtk / 6,2 dtk) — tidak ada "Lock timeout" |
+
+**Keadaan akhir diverifikasi**: build 547 · tracking 504 baris · `stockCheck []` · baris 953 remark `""` qty 13.
+
+Catatan: uji S-25 menandai marking **C99/HLD** sebagai "terkonfirmasi hari ini" (alamat default-nya, aksi yang sama seperti operator menekan Konfirmasi) — akan kedaluwarsa sendiri besok.
