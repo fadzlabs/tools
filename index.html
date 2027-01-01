@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-528';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-529';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -16095,6 +16095,30 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-529: lookup master + mark tambahan lewat Map (di-cache per array master).
+     Dulu tiap key draft memanggil Array.find atas semua master pada tiap ketukan. */
+  let _masterLookupSrc = null, _masterLookupCustomN = -1, _masterLookupMap = null;
+
+  function masterMarkEntry(sinNum, mark) {
+
+    const src = APP_DATA.master || [];
+
+    if (src !== _masterLookupSrc || CUSTOM_MARKS.length !== _masterLookupCustomN) {
+
+      const map = new Map();
+
+      src.forEach(m => { if (m && m.mark) map.set(String(m.sinNum) + '||' + String(m.mark), m); });
+
+      CUSTOM_MARKS.forEach(c => { if (c && c.mark) map.set(String(c.sinNum) + '||' + String(c.mark), c); });
+
+      _masterLookupSrc = src; _masterLookupCustomN = CUSTOM_MARKS.length; _masterLookupMap = map;
+
+    }
+
+    return _masterLookupMap.get(String(sinNum) + '||' + String(mark)) || null;
+
+  }
+
   function getAllStuckInEntries() {
 
     const out = [];
@@ -16117,9 +16141,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const sinCode = lclLabel(sinNum);
 
-      const mdItem = (APP_DATA.master || []).find(m => m.sinNum === sinNum && m.mark === mark)
-
-        || CUSTOM_MARKS.find(c => c.sinNum === sinNum && c.mark === mark);
+      const mdItem = masterMarkEntry(sinNum, mark);
 
       const manifest = mdItem ? (Number(mdItem.manifestQty) || 0) : 0;
 
@@ -21636,6 +21658,18 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-529: satu sumber kelas/teks pill gudang (dulu ditulis dua kali:
+     di renderTallyList dan refreshSingleTallyCard sehingga rawan berbeda). */
+  function tallyGudangPillInfo(prevSheetQty, draftQty, manifest) {
+    const total = (Number(prevSheetQty) || 0) + (Number(draftQty) || 0);
+    const penuh = (Number(manifest) || 0) > 0 && total >= (Number(manifest) || 0);
+    return {
+      total: total,
+      cls: 'pill-gudang' + (total === 0 ? ' zero' : (penuh ? ' full' : ' part')),
+      text: 'Total: ' + total + ((Number(draftQty) || 0) > 0 ? ' (+' + (Number(draftQty) || 0) + ')' : '')
+    };
+  }
+
   function refreshSingleTallyCard(key) {
 
     const safeId = 'tallyCard_' + encodeURIComponent(key);
@@ -21690,11 +21724,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (gudangPill) {
 
-      const penuh = manifest > 0 && totalGudang >= manifest;
+      const infoPill = tallyGudangPillInfo(prevSheetQty, draftQty, manifest);
 
-      gudangPill.className = 'pill-gudang' + (totalGudang === 0 ? ' zero' : (penuh ? ' full' : ' part'));
+      gudangPill.className = infoPill.cls;
 
-      gudangPill.textContent = `Total: ${totalGudang}${draftQty > 0 ? ' (+' + draftQty + ')' : ''}`;
+      gudangPill.textContent = infoPill.text;
 
     }
 
@@ -21746,17 +21780,26 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const activeSins = getActiveCheckedSinNums();
 
-    const sinSet = new Set(activeSins);
+    /* F79-20261225-529: cakupan angka banner ikut chip filter SIN bila dipilih, supaya
+       angka (Klop/Kurang/Lebih/Total) sama dengan kartu yang sedang terlihat di daftar.
+       Tanpa chip filter = semua SIN aktif (perilaku lama). */
+    const adaChipFilter = Boolean(SELECTED_CHECKED_SIN_FILTER) && activeSins.indexOf(SELECTED_CHECKED_SIN_FILTER) !== -1;
+
+    const scopeSins = adaChipFilter ? [SELECTED_CHECKED_SIN_FILTER] : activeSins;
+
+    const sinSet = new Set(scopeSins);
 
     const batchNum = document.getElementById('tallyBatch').value || '1';
 
-    const sinTitle = activeSins.length > 0
+    const sinTitle = scopeSins.length > 0
 
-      ? activeSins.map(n => lclLabel(n)).join(' + ')
+      ? scopeSins.map(n => lclLabel(n)).join(' + ')
 
       : 'SIN';
 
-    const tnSummary = activeSins
+    const scopeNote = adaChipFilter && activeSins.length > 1 ? ` (filter 1 dari ${activeSins.length} SIN aktif)` : '';
+
+    const tnSummary = scopeSins
 
       .map(n => {
 
@@ -21768,7 +21811,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       .join(' | ');
 
-    document.getElementById('bannerSinTitle').textContent = `${sinTitle} • Batch IN ${batchNum}`;
+    document.getElementById('bannerSinTitle').textContent = `${sinTitle} • Batch IN ${batchNum}${scopeNote}`;
 
     document.getElementById('bannerSinTnInfo').textContent = tnSummary ? `TN: ${tnSummary}` : '';
 
@@ -21828,7 +21871,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     document.getElementById('statTersimpan').textContent = totalAlreadySheet;
 
-    renderBatchHistoryPerSin(activeSins);
+    renderBatchHistoryPerSin(scopeSins);
 
     updateGlobalNavAndFloatingBar();
 
@@ -22407,7 +22450,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
               <span class="ms-i">Lama: <b>${prevSheetQty}</b></span>
 
-              <span class="pill-gudang ${prevSheetQty + draftQty === 0 ? 'zero' : ((manifest > 0 && prevSheetQty + draftQty >= manifest) ? 'full' : 'part')}" data-role="gudang-pill">Total: ${prevSheetQty + draftQty}${draftQty > 0 ? ' (+' + draftQty + ')' : ''}</span>
+              <span class="${tallyGudangPillInfo(prevSheetQty, draftQty, manifest).cls}" data-role="gudang-pill">${tallyGudangPillInfo(prevSheetQty, draftQty, manifest).text}</span>
 
             
 </div>
@@ -22482,7 +22525,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         const msg = search && !SEARCH_ALL_SINS
 
-          ? 'Tidak ketemu di SIN tercentang. Klik <b>✓ SIN Centang</b> di samping kolom cari untuk cari lintas SIN.'
+          ? (SELECTED_CHECKED_SIN_FILTER
+              ? 'Tidak ketemu di ' + escapeHtml(lclLabel(SELECTED_CHECKED_SIN_FILTER)) + '. Chip filter SIN sedang aktif — pilih <b>Semua</b> di baris chip SIN untuk mencari di SIN lain.'
+              : 'Tidak ketemu di SIN tercentang. Klik <b>✓ SIN Centang</b> di samping kolom cari untuk cari lintas SIN.')
 
           : 'Tidak ada item untuk filter ini.';
 
