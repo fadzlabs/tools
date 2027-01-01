@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-548';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-549';
 
 
 
@@ -217,7 +217,7 @@ function ensureUsersSheet_(ss) {
     /* F79-20261225-541 (R-6): seluruh kolom PIN diberi format teks. Dulu hanya sampai
        baris 1000 — PIN bernomor nol di depan ('012345') terpotong jadi angka 12345
        sehingga pemiliknya tidak pernah bisa login. */
-    sheet.getRange('A2:A').setNumberFormat('@');
+    sheet.getRange(2, 1, Math.max(1, sheet.getMaxRows() - 1), 1).setNumberFormat('@');
   } catch (e) {}
   return sheet;
 }
@@ -6469,7 +6469,8 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
       const actUp = safeStr_(a.activity).toUpperCase();
       if (isLostInClaimRow_(a.remark) || actUp === 'KLAIM') { claimRows.push(a); return; }
       if (actUp !== 'IN') return;
-      if (parseReturOfTag_(a.remark) > 0 || parsePenyeimbangOfTag_(a.remark) > 0) return;
+      /* F79-20261225-549 (regresi R-7): pakai keberadaan tag, bukan angkanya. */
+      if (isReturRowRemark_(a.remark) || isPenyeimbangRowRemark_(a.remark)) return;
       inQty += safeNum_(a.actualPackages, 0);
     });
     const maxClaim = Math.max(0, manQty - inQty);
@@ -12261,7 +12262,8 @@ function peta_routeMirrorKey_(origin, stops, returnToOrigin) {
   }
   /* F79-20261225-541 (R-19): mirror cache ikut bucket jam (3 jam) supaya ETA jam
      sibuk tidak dilayani dari hasil jam sepi. */
-  var jamBucket = Math.floor(new Date().getHours() / 3);
+  /* F79-20261225-549: jam dihitung di zona CARGO_TZ (dulu getHours() ikut TZ proyek). */
+  var jamBucket = Math.floor(Number(Utilities.formatDate(new Date(), CARGO_TZ, 'H')) / 3);
   var raw = [
     peta_routeRound4_(origin.lat) + ',' + peta_routeRound4_(origin.lng),
     seq.join(';'),
