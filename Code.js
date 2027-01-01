@@ -14722,5 +14722,11 @@ function adminTrackingTool_(token, aksi, data) {
     SpreadsheetApp.flush();
     return { ditulis: daftar.length };
   }
+  if (aksi === 'tulisNilai') {
+    var daftarNilai = (data && data.sel) || [];
+    daftarNilai.forEach(function (x) { sh.getRange(x.baris, x.kolom).setValue(typeof x.nilai === 'string' ? x.nilai : x.nilai); });
+    SpreadsheetApp.flush();
+    return { ditulis: daftarNilai.length };
+  }
   throw new Error('Aksi tidak dikenal.');
 }
