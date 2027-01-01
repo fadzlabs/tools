@@ -10689,6 +10689,7 @@ function levenshtein_(a, b) {
 // Front-end di Netlify memanggil fungsi yang sama lewat fetch POST text/plain,
 // bukan google.script.run. Auth tetap per fungsi (token), sama seperti HtmlService.
 var CARGO_API_ALLOWED_ = {
+  adminSheetInventory_: true, /* SEMENTARA */
   adminTrackingJaga_: true,
   login: true,
   authStatus: true,
