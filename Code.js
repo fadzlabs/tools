@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-543';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-544';
 
 
 
@@ -185,6 +185,7 @@ var CARGO_AUTH_POLICY_ = {
   peta_clientAlamatLog: ['admin', 'client'],
   peta_clientAlamatLogCsv: ['admin', 'client'],
   peta_saveNote: ['admin'],
+  adminTrackingTool_: ['admin'], /* SEMENTARA: alat rumus Mark Tracking (akan dihapus) */
   peta_syncInfo: ['admin'],
   ai_saranRute: ['admin'],
   saveMarkDimension: ['admin'],
@@ -10614,6 +10615,7 @@ function levenshtein_(a, b) {
 // Front-end di Netlify memanggil fungsi yang sama lewat fetch POST text/plain,
 // bukan google.script.run. Auth tetap per fungsi (token), sama seperti HtmlService.
 var CARGO_API_ALLOWED_ = {
+  adminTrackingTool_: true, /* SEMENTARA: akan dihapus setelah rumus Mark Tracking dirapikan */
   login: true,
   authStatus: true,
   getInitialData: true,
@@ -14689,4 +14691,36 @@ function peta_dismissAlamatDb(payload, token) {
       try { lock.releaseLock(); } catch (e) {}
     }
   });
+}
+
+/* ===== SEMENTARA (akan dihapus): alat baca/tulis rumus sheet Mark Tracking ===== */
+function adminTrackingTool_(token, aksi, data) {
+  requireAuth_(token, 'adminTrackingTool_');
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(SHEET_NAMES.TRACKING);
+  if (!sh) throw new Error('Sheet Mark Tracking tidak ditemukan.');
+  var lastRow = sh.getLastRow();
+  var lastCol = sh.getLastColumn();
+  if (aksi === 'baca') {
+    var f = sh.getRange(1, 1, lastRow, lastCol).getFormulas();
+    var v = sh.getRange(1, 1, lastRow, lastCol).getValues();
+    var cariMark = String((data && data.mark) || '').toUpperCase();
+    var cariSin = String((data && data.sin) || '').toUpperCase();
+    var baris = [];
+    for (var i = 0; i < lastRow; i++) {
+      var sinSel = String(v[i][0] || '').toUpperCase();
+      var markSel = String(v[i][2] || '').toUpperCase();
+      if (i === 0 || (cariSin && sinSel.indexOf(cariSin) !== -1 && (!cariMark || markSel === cariMark))) {
+        baris.push({ baris: i + 1, nilai: v[i], rumus: f[i] });
+      }
+    }
+    return { lastRow: lastRow, lastCol: lastCol, baris: baris };
+  }
+  if (aksi === 'tulis') {
+    var daftar = (data && data.sel) || [];
+    daftar.forEach(function (x) { sh.getRange(x.baris, x.kolom).setFormula(String(x.rumus || '')); });
+    SpreadsheetApp.flush();
+    return { ditulis: daftar.length };
+  }
+  throw new Error('Aksi tidak dikenal.');
 }
