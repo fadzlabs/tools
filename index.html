@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-536';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-537';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -20,16 +20,28 @@
     peta_getTujuan: true,
     peta_getPlan: true
   };
+  /* F79-20261225-537 (S-39): batas waktu satu panggilan server. Tanpa ini, fetch
+     yang menggantung membuat Promise tidak pernah selesai → tombol terkunci. */
+  var POST_TIMEOUT_MS = 120000;
   function postOnce(url, fn, args) {
     var failPrefix = 'SYNC_FAILED: ';
-    return fetch(url, {
+    var ctrl = null;
+    var timer = 0;
+    try { if (typeof AbortController === 'function') ctrl = new AbortController(); } catch (e) {}
+    var opts = {
       method: 'POST',
       redirect: 'follow',
       credentials: 'omit',
       cache: 'no-store',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ fn: fn, args: args })
-    }).then(function (r) {
+    };
+    if (ctrl) {
+      opts.signal = ctrl.signal;
+      timer = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, POST_TIMEOUT_MS);
+    }
+    var selesai = function () { if (timer) { try { clearTimeout(timer); } catch (e) {} timer = 0; } };
+    var p = fetch(url, opts).then(function (r) {
       if (!r.ok) throw new Error(failPrefix + 'server merespons ' + r.status + '.');
       return r.text();
     }).then(function (txt) {
@@ -37,6 +49,14 @@
       try { obj = JSON.parse(txt); } catch (e) { throw new Error(failPrefix + 'respons server tidak valid.'); }
       if (!obj || typeof obj.ok !== 'boolean') throw new Error(failPrefix + 'respons server tidak valid.');
       return obj;
+    });
+    return p.then(function (obj) { selesai(); return obj; }, function (err) {
+      selesai();
+      var m = String((err && err.message) || err || '');
+      if (/abort/i.test(m) || (err && err.name === 'AbortError')) {
+        throw new Error(failPrefix + 'server tidak menjawab (waktu habis).');
+      }
+      throw err;
     });
   }
   function post(fn, args) {
@@ -4668,6 +4688,22 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       loadSeq: 0,
       saving: false
     }
+  };
+
+  /* F79-20261225-537 (B-10): buang data Peta milik sesi sebelumnya dari memori. */
+  window.__cargoPetaReset = function () {
+    try {
+      S.data = null;
+      S.origin = null;
+      S.readyCache = {};
+      S.destIndex = {};
+      S.destIndexSrc = null;
+      S.current = null;
+      S.markerByMarking = {};
+      S.antreKirim = [];
+      S.kirimJalan = false;
+      S.modal = null;
+    } catch (e) {}
   };
   var el = {};
   var DND = { active: false, clone: null, src: null, key: '', fromTrip: '', fromTripId: '', target: null, insertIndex: -1, justDropped: false };
@@ -15361,6 +15397,24 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   let CHECKED_SIN_NUMS = new Set();
 
+  /* F79-20261225-537 (B-10): kosongkan seluruh state aplikasi di memori saat sesi
+     berakhir, supaya data user sebelumnya tidak tampil ke user berikutnya di tab
+     yang sama dan tidak ikut tersimpan ke sheet oleh sesi baru. */
+  window.__cargoResetAllState = function () {
+    try {
+      APP_DATA = { master: [], masterMarkDetails: [], activities: [], summary: { overview: [], followUps: [] }, tracking: [], customers: [], floorplan: [], pettyCash: [], dataRevision: '' };
+      DRAFT_COUNTS = {};
+      OUT_STEPS_MAP = {};
+      SIN_TN_OVERRIDE = {};
+      SIN_BATCH_OVERRIDE = {};
+      OUT_QUEUE = [];
+      CUSTOM_MARKS = [];
+      CHECKED_SIN_NUMS = new Set();
+      LAST_EDITED_SIN_NUM = '';
+      if (typeof IS_SAVING !== 'undefined' && IS_SAVING) { try { endSave(); } catch (e2) {} }
+    } catch (e) {}
+  };
+
   const STORAGE_KEY_LAST_EDITED_SIN = 'CARGO_LAST_EDITED_SIN_V1';
 
   const STORAGE_KEY_ACTIVE_TAB = 'CARGO_ACTIVE_TAB_V1';
@@ -23074,11 +23128,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const primarySin = targetSinList.includes(currentSinNum) ? currentSinNum : targetSinList[0];
 
-    const requestId = getStableSaveRequestId('IN', { date, targetSinList, vehicleInfo, items: itemsToSave });
-
     const inSavePayload = {
-
-      requestId: requestId,
 
       date: date,
 
@@ -23097,6 +23147,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       items: itemsToSave
 
     };
+
+    /* F79-20261225-537 (B-6): signature diambil dari payload FINAL supaya koreksi
+       TN / batch / SIN primer ikut mengubah requestId. Dulu ketiganya tidak masuk
+       signature, sehingga simpan ulang setelah perbaikan dibalas "duplicate" dan
+       TN baru tidak pernah tertulis. */
+
+    const requestId = getStableSaveRequestId('IN', inSavePayload);
+
+    inSavePayload.requestId = requestId;
 
     runSaveBatchWithLockRetry(inSavePayload, getAuthToken(), 'Menyimpan hitungan IN...', res => {
 
@@ -24108,8 +24167,6 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const vehicleInfo = document.getElementById('outVehicle').value.trim();
 
-    const requestId = getStableSaveRequestId('OUT', { date: document.getElementById('outDate').value, sesiNo, vehicleInfo, items: OUT_QUEUE });
-
     const itemsPayload = OUT_QUEUE.map(q => {
 
       const key = q.sinNum + '||' + q.mark;
@@ -24148,8 +24205,6 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const outSavePayload = {
 
-      requestId: requestId,
-
       date: outDateVal,
 
       sin: OUT_QUEUE[0].sinNum,
@@ -24163,6 +24218,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       items: itemsPayload
 
     };
+
+    /* F79-20261225-537 (B-6/S-43): signature dari payload FINAL — dulu `jejak`
+       (OUT_STEPS_MAP) tidak ikut, jadi koreksi jejak hilang ditelan dedupe. */
+
+    const requestId = getStableSaveRequestId('OUT', outSavePayload);
+
+    outSavePayload.requestId = requestId;
 
     runSaveBatchWithLockRetry(outSavePayload, getAuthToken(), 'Menyimpan muatan OUT...', res => {
 
@@ -24761,7 +24823,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           } else {
 
+            /* F79-20261225-537 (B-9): baris gagal dikembalikan ke POD_PENDING.
+               Dulu langsung dihapus dari POD_FLYING → centang POD user hilang permanen. */
+
             failCount += 1;
+
+            if (POD_FLYING[k]) POD_PENDING[k] = POD_FLYING[k];
 
           }
 
@@ -24769,7 +24836,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         });
 
-        keys.forEach(k => { if (!seen[k]) { delete POD_FLYING[k]; failCount += 1; } });
+        keys.forEach(k => {
+          if (seen[k]) return;
+          /* tidak dibalas server (batch terpotong / ditolak sebagian) → kembalikan juga */
+          if (POD_FLYING[k]) POD_PENDING[k] = POD_FLYING[k];
+          delete POD_FLYING[k];
+          failCount += 1;
+        });
 
         persistPodPending();
 
@@ -27273,40 +27346,88 @@ const KAS_PER_PAGE = 20;
   }
 
 
+  /* F79-20261225-537 (B-7): satu slot per scope membuat id simpan yang masih
+     tertunda tertimpa oleh input berikutnya, dan fallback acak mematikan dedupe
+     justru saat localStorage gagal. Sekarang: map hash(signature) → id + cadangan memori. */
+  const SAVE_REQUEST_MEM = {};
+  function sigHash_(sig) {
+    let h = 5381;
+    for (let i = 0; i < sig.length; i++) h = ((h << 5) + h + sig.charCodeAt(i)) | 0;
+    return 'h' + (h >>> 0).toString(36);
+  }
   function getStableSaveRequestId(scope, signature) {
     const key = 'CARGO_SAVE_REQUEST_' + scope;
     let sig = '';
     try { sig = JSON.stringify(signature); } catch (e) { sig = String(signature); }
+    const slot = sigHash_(sig);
     try {
-      const saved = JSON.parse(localStorage.getItem(key) || 'null');
-      if (saved && saved.id && saved.signature === sig) return saved.id;
+      let all = JSON.parse(localStorage.getItem(key) || 'null');
+      /* format lama: { id, signature } */
+      if (all && all.id && all.signature) {
+        if (all.signature === sig) return all.id;
+        all = null;
+      }
+      if (!all || typeof all !== 'object') all = {};
+      if (all[slot]) return all[slot];
       const id = generateRequestId(scope);
-      localStorage.setItem(key, JSON.stringify({ id, signature: sig }));
+      all[slot] = id;
+      const keys = Object.keys(all);
+      if (keys.length > 12) delete all[keys[0]];
+      localStorage.setItem(key, JSON.stringify(all));
       return id;
-    } catch (e) { return generateRequestId(scope); }
+    } catch (e) {
+      SAVE_REQUEST_MEM[scope] = SAVE_REQUEST_MEM[scope] || {};
+      if (!SAVE_REQUEST_MEM[scope][slot]) SAVE_REQUEST_MEM[scope][slot] = generateRequestId(scope);
+      return SAVE_REQUEST_MEM[scope][slot];
+    }
   }
 
   function clearStableSaveRequestId(scope, requestId) {
     const key = 'CARGO_SAVE_REQUEST_' + scope;
     try {
-      const saved = JSON.parse(localStorage.getItem(key) || 'null');
-      if (!saved || !requestId || saved.id === requestId) localStorage.removeItem(key);
+      let all = JSON.parse(localStorage.getItem(key) || 'null');
+      if (!all || typeof all !== 'object') return;
+      /* format lama */
+      if (all.id && all.signature) {
+        if (!requestId || all.id === requestId) localStorage.removeItem(key);
+        return;
+      }
+      Object.keys(all).forEach(function (k) { if (!requestId || all[k] === requestId) delete all[k]; });
+      if (Object.keys(all).length) localStorage.setItem(key, JSON.stringify(all));
+      else localStorage.removeItem(key);
     } catch (e) {}
   }
 
   function runSaveBatchWithLockRetry(payload, token, pendingLabel, onSuccess, onFinalFailure) {
     const MAX_LOCK_RETRY = 3;
     const RETRY_DELAY_MS = 2000;
+    /* F79-20261225-537 (B-8): pengaman waktu. Dulu bila server menggantung,
+       IS_SAVING tetap true dan semua kontrol terkunci sampai halaman dimuat ulang. */
+    const WATCHDOG_MS = 90000;
     let attempt = 0;
+    let tutup = false;
+    let watchdog = setTimeout(function () {
+      if (tutup) return;
+      tutup = true;
+      try { if (typeof endSave === 'function') endSave(); } catch (e) {}
+      showToast('Server belum menjawab. Tekan Simpan lagi — data tidak akan tercatat dua kali.');
+      if (typeof onFinalFailure === 'function') onFinalFailure(new Error('WAKTU_HABIS: server belum menjawab.'));
+    }, WATCHDOG_MS);
+    function beres() {
+      if (watchdog) { try { clearTimeout(watchdog); } catch (e) {} watchdog = 0; }
+      tutup = true;
+    }
     function isLockTimeout(err) {
       const msg = String((err && err.message) || '');
       return /penguncian|menahan kunci|lock timeout|holding the lock|obtain.*lock/i.test(msg);
     }
     function send() {
+      if (tutup) return;
       attempt += 1;
       google.script.run
-        .withSuccessHandler(res => onSuccess(res))
+        .withSuccessHandler(res => { beres(); onSuccess(res); })
         .withFailureHandler(err => {
+          if (tutup) return;
           if (isLockTimeout(err) && attempt < MAX_LOCK_RETRY) {
             const next = attempt + 1;
             const label = document.getElementById('savePendingText');
@@ -27315,6 +27436,7 @@ const KAS_PER_PAGE = 20;
             setTimeout(send, RETRY_DELAY_MS);
             return;
           }
+          beres();
           onFinalFailure(err);
         })
         .saveActivityBatch(payload, token);
@@ -30922,11 +31044,41 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
       try { input.focus(); } catch (e) {}
     }
 
+    /* F79-20261225-537 (B-10): satu pintu pembersihan data sesi, dipakai tiga jalur
+       keluar (tombol Keluar, sesi kedaluwarsa, login ambil-alih). Dulu hanya tombol
+       Keluar yang membuang cache Peta/Alamat; jalur lain meninggalkan data client
+       di perangkat bersama dan di memori tab. */
+    function purgeSessionData(uid) {
+      try {
+        for (var i = localStorage.length - 1; i >= 0; i--) {
+          var k = localStorage.key(i);
+          if (!k) continue;
+          if (k.indexOf('CARGO_PETA_CACHE_V1') === 0 ||
+              k.indexOf('CARGO_ALAMAT_SNAP_V1_') === 0 ||
+              k.indexOf('CARGO_ALAMAT_UI_V1_') === 0 ||
+              k.indexOf('CARGO_SAVE_REQUEST_') === 0) {
+            localStorage.removeItem(k);
+          }
+        }
+        localStorage.removeItem('CARGO_AI_CHAT_V1');
+        if (uid) {
+          localStorage.removeItem('CARGO_LAST_DATA_V2_' + uid);
+          try { deleteCargoCache(uid); } catch (e2) {}
+        }
+      } catch (e) {}
+      try { if (typeof window.__cargoAlamatReset === 'function') window.__cargoAlamatReset(); } catch (e) {}
+      try { if (typeof window.__cargoPetaReset === 'function') window.__cargoPetaReset(); } catch (e) {}
+      try { if (typeof window.__cargoResetAllState === 'function') window.__cargoResetAllState(); } catch (e) {}
+    }
+
     function handleAuthFailure(raw) {
       var m = String(raw || '');
       if (m.indexOf('AUTH_REQUIRED') === -1) return false;
       var s = readSession();
-      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      try {
+        localStorage.removeItem(SESSION_KEY);
+        purgeSessionData(s && s.uid ? String(s.uid) : '');
+      } catch (e) {}
       showGate(s ? 'Sesi berakhir atau tidak valid. Masukkan PIN lagi.' : '');
       return true;
     }
@@ -30985,6 +31137,9 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     function finishLogout() {
       window.__cargoClientMode = false;
       window.__cargoClientLabel = '';
+      /* F79-20261225-537 (B-10): sisa data di memori (APP_DATA, draft, antrean,
+         state Peta/Alamat) ikut dikosongkan supaya tidak terlihat oleh user berikutnya. */
+      purgeSessionData('');
       try { document.documentElement.classList.remove('cargo-client-mode'); } catch (e) {}
       try { AI_CHAT.messages = []; AI_CHAT.pendingProposalIds = {}; } catch (e) {}
       var lb = document.getElementById('authLogoutBtn');
@@ -31023,6 +31178,9 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
             if (prev && prev.uid && prev.uid !== res.uid) {
               localStorage.removeItem('CARGO_LAST_DATA_V2_' + prev.uid);
               deleteCargoCache(prev.uid);
+              /* F79-20261225-537 (B-10): cache Peta/Alamat + state memori sesi
+                 sebelumnya ikut dibuang, bukan hanya data utama. */
+              purgeSessionData(String(prev.uid));
             }
             var staleKeys = [];
             for (var ki = 0; ki < localStorage.length; ki++) {
@@ -32701,7 +32859,17 @@ textarea::-webkit-scrollbar {
   /* F79-20261225-491: chip filter status — default Urgent/Siap/Klop aktif. */
   /* F79-20261225-496: chip filter + "Semua", persis legenda Peta Pengiriman. */
   /* F79-20261225-514: filter & teks pencarian Alamat terakhir disimpan per client. */
-  function uiAlamatKey() { return 'CARGO_ALAMAT_UI_V1_' + String(window.__cargoClientLabel || 'client'); }
+  /* F79-20261225-537 (B-11): kunci memakai uid sesi, bukan label client. Label
+     bisa kosong (semua client berbagi kunci "client") atau sama untuk dua akun
+     berbeda → snapshot alamat + PIC milik client lain ikut tersaji. */
+  function kunciSesiAlamat_() {
+    try {
+      var s = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null');
+      if (s && s.uid) return String(s.uid);
+    } catch (e) {}
+    return String(window.__cargoClientLabel || 'anon');
+  }
+  function uiAlamatKey() { return 'CARGO_ALAMAT_UI_V1_' + kunciSesiAlamat_(); }
   function pulihkanUIAlamat() {
     try {
       var u = JSON.parse(localStorage.getItem(uiAlamatKey()) || 'null');
@@ -32854,10 +33022,11 @@ textarea::-webkit-scrollbar {
     var a = findAddrById(A.cur, id);
     if (!a) return;
     if (!window.confirm('Hapus alamat ini?\n' + String(a.address || '').slice(0, 100))) return;
+    var curMulaiHapus = A.cur; /* F79-20261225-537 (B-12) */
     A.busy = true; setMsg('Menghapus alamat...', ''); renderSheet();
-    callApi('peta_deleteAddress', { marking: A.cur.marking, addressId: Number(id) }).then(function () {
+    callApi('peta_deleteAddress', { marking: curMulaiHapus.marking, addressId: Number(id) }).then(function () {
       A.busy = false;
-      var it = A.cur;
+      var it = curMulaiHapus;
       var daftar = (it.addresses || []).filter(function (x) { return Number(x.addressId) !== Number(id); });
       it.addresses = daftar;
       it.addressCount = daftar.length;
@@ -32892,10 +33061,11 @@ textarea::-webkit-scrollbar {
   window.__alUrgent = function () {
     if (!A.cur || A.busy) return;
     var minta = statusOf(A.cur) !== 'urgent';
+    var curMulaiUrgent = A.cur; /* F79-20261225-537 (B-12) */
     A.busy = true; setMsg(minta ? 'Menandai urgent...' : 'Membatalkan urgent...', ''); renderSheet();
-    callApi('peta_clientUrgent', { marking: A.cur.marking, urgent: minta }).then(function (d) {
+    callApi('peta_clientUrgent', { marking: curMulaiUrgent.marking, urgent: minta }).then(function (d) {
       A.busy = false;
-      var it = A.cur;
+      var it = curMulaiUrgent;
       if (d && d.urgent) { it.dispatch = 'urgent'; it.statusPeta = 'urgent'; }
       else {
         if (it.dispatch === 'urgent') it.dispatch = '';
@@ -32962,16 +33132,23 @@ textarea::-webkit-scrollbar {
   window.__alSimpanKirim = function () {
     if (!A.cur || A.busy) return;
     if (!A.metode) { setMsg('Pilih Ambil sendiri atau Dikirim dulu.', 'err'); renderSheet(); return; }
+    /* F79-20261225-537 (B-12): marking ditangkap SEBELUM request — dulu callback
+       memakai A.cur saat respons tiba, sehingga cara kirim marking A bisa tertulis
+       ke kartu marking B yang sedang dibuka. */
+    var curMulai = A.cur;
     A.busy = true; setMsg('Menyimpan cara kirim...', ''); renderSheet();
-    callApi('peta_clientSaveKirim', { marking: A.cur.marking, metode: A.metode, tanggal: A.tanggal || '' }).then(function (d) {
+    callApi('peta_clientSaveKirim', { marking: curMulai.marking, metode: A.metode, tanggal: A.tanggal || '' }).then(function (d) {
       A.busy = false;
-      A.cur.metode = (d && d.metode) || A.metode;
-      A.cur.tanggal = (d && d.tanggal) || '';
-      A.tanggal = A.cur.tanggal;
+      if (A.cur !== curMulai) { if (window.showToast) window.showToast('Cara kirim ' + curMulai.marking + ' tersimpan.'); return; }
+      curMulai.metode = (d && d.metode) || A.metode;
+      curMulai.tanggal = (d && d.tanggal) || '';
+      A.tanggal = curMulai.tanggal;
       setMsg('Cara kirim tersimpan.', 'ok');
       renderSheet(); render();
     }).catch(function (e) {
-      A.busy = false; setMsg(e.message || 'Gagal menyimpan.', 'err'); renderSheet();
+      A.busy = false;
+      if (A.cur !== curMulai) { if (window.showToast) window.showToast(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, '')); return; }
+      setMsg(e.message || 'Gagal menyimpan.', 'err'); renderSheet();
     });
   };
 
@@ -32980,8 +33157,11 @@ textarea::-webkit-scrollbar {
     var teks = String(A.addrDraft != null ? A.addrDraft : (A.cur.address ? A.cur.address.address : '')).trim();
     if (teks.length < 5) { setMsg('Alamat terlalu pendek.', 'err'); renderSheet(); return; }
     A.busy = true; setMsg('Mencari titik lokasi...', ''); renderSheet();
+    var curMulaiCari = A.cur; /* F79-20261225-537 (B-12): hasil geocode tidak boleh
+       menempel ke marking lain yang dibuka saat permintaan berjalan. */
     callApi('peta_geocode', { address: teks }).then(function (d) {
       A.busy = false;
+      if (A.cur !== curMulaiCari) { if (window.showToast) window.showToast('Titik lokasi ditemukan — buka kembali marking tadi.'); return; }
       A.geo = d || null;
       setMsg('Lokasi ditemukan. Cek wilayahnya lalu Simpan alamat.', 'ok');
       renderSheet();
@@ -33111,11 +33291,19 @@ textarea::-webkit-scrollbar {
 
   /* F79-20261225-513: buka halaman Alamat instan — data terakhir disimpan di
      perangkat (localStorage) dan langsung ditampilkan, lalu disegarkan di latar. */
-  function snapAlamatKey() { return 'CARGO_ALAMAT_SNAP_V1_' + String((window.__cargoClientLabel || 'client')); }
+  function snapAlamatKey() { return 'CARGO_ALAMAT_SNAP_V1_' + kunciSesiAlamat_(); }
+  /* F79-20261225-537 (B-11): snapshot kedaluwarsa 12 jam — dulu tersimpan
+     selamanya di perangkat. */
+  var SNAP_ALAMAT_TTL_MS = 12 * 60 * 60 * 1000;
   function bacaSnapshotAlamat() {
     try {
       var s = JSON.parse(localStorage.getItem(snapAlamatKey()) || 'null');
-      if (s && s.items && s.items.length) return s;
+      if (!s || !s.items || !s.items.length) return null;
+      if (!s.t || (Date.now() - Number(s.t)) > SNAP_ALAMAT_TTL_MS) {
+        try { localStorage.removeItem(snapAlamatKey()); } catch (e2) {}
+        return null;
+      }
+      return s;
     } catch (e) {}
     return null;
   }

@@ -464,3 +464,34 @@ Enam perbaikan pertama dari urutan di bagian 6 sudah diterapkan di `Code.js`:
 
 **Sisa urutan di bagian 6:** langkah 6–15 (purge sesi, watchdog simpan, signature requestId, antrean POD, urutan audit, escaping teks, lock backfill/plan, validasi sebelum AI, token ber-`exp`, guard `hasOwnProperty`) belum dikerjakan.
 
+---
+
+## 9. PERBAIKAN BUILD 537 (langkah 6–15)
+
+| Temuan | Perubahan | Lokasi |
+|---|---|---|
+| **B-10** purge sesi | `purgeSessionData(uid)` dipakai di 3 jalur keluar (`handleAuthFailure`, `finishLogout`, login ambil-alih); `window.__cargoResetAllState()` + `window.__cargoPetaReset()` mengosongkan state memori (APP_DATA, draft, antrean, `S.data`) | `index.html` blok auth + `_cargoResetAllState` dekat deklarasi state |
+| **B-11** kunci snapshot | `kunciSesiAlamat_()` memakai `uid` sesi (bukan label client); snapshot ber-TTL 12 jam dan dihapus saat basi | `index.html` `uiAlamatKey`/`snapAlamatKey`/`bacaSnapshotAlamat` |
+| **B-12** closure `A.cur` | `__alSimpanKirim`, `__alCari`, `__alHapusAlamat`, `__alUrgent` menangkap `curMulai` sebelum request dan menolak menulis ke kartu lain | `index.html` modul Alamat |
+| **B-8 / S-39** UI terkunci | `AbortController` + `POST_TIMEOUT_MS = 120000` di shim `fetch`; `WATCHDOG_MS = 90000` di `runSaveBatchWithLockRetry` yang memanggil `endSave()` + melapor `WAKTU_HABIS` | `index.html:23-58`, `27297+` |
+| **B-6 / B-7 / S-43** requestId | signature diambil dari **payload final** (IN & OUT, termasuk `tn`/`sinTnMap`/`jejak`); `getStableSaveRequestId` jadi map `hash(signature) → id` (maks 12 slot) + cadangan memori saat localStorage gagal; `clearStableSaveRequestId` menghapus per-id | `index.html:23156`, `24225`, `27358-27400` |
+| **B-9** antrean POD | baris `r.ok === false` dan baris yang tidak dibalas dikembalikan ke `POD_PENDING` (dulu dihapus permanen) | `index.html` `sendPodQueue` |
+| **B-13** urutan audit | `appendAuditRow_` ditulis SEBELUM `reqLogSelesai_` di 7 titik (SAVE, EDIT, VOID, GAGAL, BATALGAGAL, HILANG, KLAIM-HILANG) | `Code.js` 5 fungsi mutasi |
+| **S-19 / S-20** injeksi | `escapeSheetText_` dipasang di `peta_saveAddress`, `peta_logTulis_`, `peta_saveOrigin`, `peta_syncInfo`; `escCsv` menetralkan sel berawalan `= + - @` | `Code.js` jalur tulis Peta |
+| **B-15 / S-30** lock & pergeseran baris | `peta_backfillWilayah` memverifikasi pemilik baris sebelum menulis + `peta_alamatVerBump_()`; `peta_getPlan` membaca di dalam lock yang sama dengan `peta_savePlan` | `Code.js:12060+`, `peta_getPlan` |
+| **B-16** AI sebelum otorisasi | validasi marking + cek milik client + panjang alamat dipindah ke ATAS `peta_lengkapiWilayah_` | `Code.js` `peta_saveAddress` |
+| **S-1…S-4, B-7 lama** auth | token = `HMAC(pin + '\|' + slot)` (slot 6 jam, dua slot diterima) di `getAuthTokenMap_`, `loginCore_`, **dan `authStatus`**; hitungan gagal login atomik (LockService) + tahan NaN; login sukses tidak lagi me-reset counter global; `maskPin_` mengembalikan `••••` | `Code.js:428-470`, `login`, `authStatus`, `maskPin_` |
+| **R-1** whitelist | `Object.prototype.hasOwnProperty.call(...)` di `doPost` dan `requireAuth_` | `Code.js:10237`, `452` |
+
+### Verifikasi build 537
+
+- `node --check Code.js` + seluruh blok `<script>` index.html lolos.
+- `node .freepi/uji-537.js` — **55 asersi LULUS**: maskPin tanpa digit bocor; token beda antar slot; limiter login dalam lock & anti-NaN & tidak di-reset login sukses; escape `=1+1`; `escCsv` menetralkan `=cmd` dan `@SUM`; audit sebelum penanda selesai di 7 titik; backfill cek pemilik baris; `getPlan` lock; validasi sebelum AI; `hasOwnProperty`; purge di 3 jalur; kunci snapshot per uid + TTL; requestId (payload sama → id sama, TN berubah → id berubah, id lama tidak tertimpa, localStorage rusak → id tetap stabil); watchdog memanggil `endSave`; baris POD gagal dikembalikan; `curMulai` di 3 handler; AbortController.
+- `node .freepi/uji-537-auth.js` — **11 asersi LULUS**: login admin → `requireAuth_` lolos → `authStatus` lolos (klien memanggil ini tiap 30 dtk); token gaya lama (hmac pin polos) ditolak; token slot sebelumnya masih sah; token 3 slot lalu ditolak; client ditolak untuk aksi admin; `doPost` fn=`constructor` ditolak.
+- `node .freepi/uji-536.js` dijalankan ulang → regresi tidak ada (19 asersi).
+- Catatan perbaikan menang saat menulis: `authStatus` sempat masih memakai rumus token lama; sudah dibetulkan dan diuji (kalau terlewat, klien akan ter-logout tiap 30 detik).
+
+### Yang belum diuji (butuh spreadsheet nyata)
+
+eskalasi formula nyata di Google Sheets, perilaku lock lintas-pengguna, dan apakah pengguna benar-benar diminta login ulang setelah 6–12 jam (token ber-slot).
+

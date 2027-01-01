@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-536';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-537';
 
 
 
@@ -113,6 +113,10 @@ const CARGO_AUTH_SHEET_NAME = 'Users';
 const CARGO_AUTH_SECRET_PROP = 'USERS_TOKEN_SECRET';
 const CARGO_AUTH_CACHE_KEY = 'USERS_AUTH_MAP_V1';
 const CARGO_AUTH_CACHE_SECS = 60;
+/* F79-20261225-537 (B-7 lama): token sesi kini ber-"slot" waktu (6 jam) sehingga
+   token yang bocor tidak berlaku selamanya. Slot sekarang + sebelumnya diterima,
+   jadi masa berlaku efektif 6–12 jam. */
+const CARGO_TOKEN_SLOT_MS = 6 * 60 * 60 * 1000;
 
 // Batas percobaan login: 10 gagal dalam 10 menit -> kunci 5 menit (global, CacheService).
 const CARGO_LOGIN_FAIL_KEY = 'LOGIN_FAIL_COUNT_V1';
@@ -422,6 +426,18 @@ function hmacHex_(value, secret) {
   }).join('');
 }
 
+/* F79-20261225-537: token = HMAC(pin + '|' + slot), slot = jam/6 jam. Peta token
+   dibangun untuk slot sekarang DAN sebelumnya supaya sesi berjalan tidak terputus
+   di batas slot. */
+function authTokenSlots_() {
+  var cur = Math.floor(Date.now() / CARGO_TOKEN_SLOT_MS);
+  return [cur, cur - 1];
+}
+
+function authTokenFor_(pin, secret, slot) {
+  return hmacHex_(String(pin) + '|' + String(slot), secret);
+}
+
 function getAuthTokenMap_() {
   var cache = CacheService.getScriptCache();
   try {
@@ -434,10 +450,14 @@ function getAuthTokenMap_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var users = readUsersRows_(ss, false);
   var secret = getAuthSecret_();
+  var slots = authTokenSlots_();
   var map = {};
   (users.rows || []).forEach(function (r) {
     if (!r.pin || r.duplicate || r.status !== 'aktif' || !r.role) return;
-    map[hmacHex_(r.pin, secret)] = { name: r.name || '', role: r.role, client: r.client || '' };
+    var sesi = { name: r.name || '', role: r.role, client: r.client || '' };
+    slots.forEach(function (sl) {
+      map[authTokenFor_(r.pin, secret, sl)] = sesi;
+    });
   });
   try { cache.put(CARGO_AUTH_CACHE_KEY, JSON.stringify(map), CARGO_AUTH_CACHE_SECS); } catch (e) {}
   return map;
@@ -449,7 +469,7 @@ function requireAuth_(token, fnName) {
   var map = getAuthTokenMap_();
   var session = map[t];
   if (!session) throw new Error('AUTH_REQUIRED: Sesi tidak valid atau sudah berakhir. Silakan login.');
-  var allowed = CARGO_AUTH_POLICY_[fnName] || [];
+  var allowed = Object.prototype.hasOwnProperty.call(CARGO_AUTH_POLICY_, fnName) ? CARGO_AUTH_POLICY_[fnName] : [];
   if (allowed.indexOf(session.role) === -1) {
     throw new Error('FORBIDDEN: Role ' + (session.role || '-') + ' tidak diizinkan untuk aksi ini.');
   }
@@ -465,10 +485,14 @@ function authStatus(token) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var users = readUsersRows_(ss, false);
   var secret = getAuthSecret_();
+  /* F79-20261225-537: wajib memakai rumus token yang sama dengan getAuthTokenMap_
+     (token ber-slot waktu). Kalau tidak, semua sesi dianggap tidak berlaku. */
+  var slotsAuth = authTokenSlots_();
   var map = {};
   (users.rows || []).forEach(function (r) {
     if (!r.pin || r.duplicate || r.status !== 'aktif' || !r.role) return;
-    map[hmacHex_(r.pin, secret)] = { name: r.name || '', role: r.role, client: r.client || '' };
+    var sesiAuth = { name: r.name || '', role: r.role, client: r.client || '' };
+    slotsAuth.forEach(function (sl) { map[authTokenFor_(r.pin, secret, sl)] = sesiAuth; });
   });
   var session = map[t];
   if (!session) throw new Error('AUTH_REQUIRED: PIN atau sesi sudah tidak berlaku. Silakan login lagi.');
@@ -490,20 +514,35 @@ function login(pinInput) {
   } catch (err) {
     var msg = err && err.message ? String(err.message) : String(err);
     if (msg.indexOf('LOGIN_FAILED') !== -1) {
+      /* F79-20261225-537 (S-2/R-3): baca-tambah-tulis hitungan gagal kini di dalam
+         lock (dulu tanpa lock sehingga percobaan paralel semuanya membaca 1 dan
+         batas 10 tidak pernah tercapai), dan nilai non-numerik tidak lagi menjadi NaN
+         yang mematikan limiter. */
+      var lockLogin = LockService.getScriptLock();
       var fails = 1;
-      try { fails = Number(cache.get(CARGO_LOGIN_FAIL_KEY) || '0') + 1; } catch (e) {}
-      if (fails >= CARGO_LOGIN_MAX_FAILS) {
-        try {
+      var kunci = false;
+      try {
+        lockLogin.waitLock(10000);
+        var prevFails = Number(cache.get(CARGO_LOGIN_FAIL_KEY) || '0');
+        if (!isFinite(prevFails) || prevFails < 0) prevFails = 0;
+        fails = prevFails + 1;
+        if (fails >= CARGO_LOGIN_MAX_FAILS) {
           cache.put(CARGO_LOGIN_LOCK_KEY, String(Date.now() + CARGO_LOGIN_LOCK_SECS * 1000), CARGO_LOGIN_LOCK_SECS);
           cache.remove(CARGO_LOGIN_FAIL_KEY);
-        } catch (e) {}
-        throw new Error('LOGIN_LOCKED: Terlalu banyak percobaan masuk. Coba lagi dalam 5 menit.');
-      }
-      try { cache.put(CARGO_LOGIN_FAIL_KEY, String(fails), CARGO_LOGIN_FAIL_TTL_SECS); } catch (e) {}
+          kunci = true;
+        } else {
+          cache.put(CARGO_LOGIN_FAIL_KEY, String(fails), CARGO_LOGIN_FAIL_TTL_SECS);
+        }
+      } catch (eLock) {
+      } finally { try { lockLogin.releaseLock(); } catch (eRel) {} }
+      if (kunci) throw new Error('LOGIN_LOCKED: Terlalu banyak percobaan masuk. Coba lagi dalam 5 menit.');
     }
     throw err;
   }
-  try { cache.remove(CARGO_LOGIN_FAIL_KEY); } catch (e) {}
+  /* F79-20261225-537 (S-3): hitungan gagal global TIDAK dihapus saat ada login sukses.
+     Dulu siapa pun yang memegang satu PIN sah (mis. akun client) bisa me-reset jatah
+     10 percobaan lalu melanjutkan brute-force PIN admin. Hitungan luntur sendiri
+     lewat TTL CARGO_LOGIN_FAIL_TTL_SECS. */
   return result;
 }
 
@@ -538,7 +577,7 @@ function loginCore_(pinInput) {
     throw new Error('LOGIN_FAILED: Role tidak dikenal (isi admin atau client).');
   }
   var secret = getAuthSecret_();
-  var token = hmacHex_(pin, secret);
+  var token = authTokenFor_(pin, secret, Math.floor(Date.now() / CARGO_TOKEN_SLOT_MS));
   var uid = hmacHex_('uid:' + pin, secret).slice(0, 16);
   try { CacheService.getScriptCache().remove(CARGO_AUTH_CACHE_KEY); } catch (e) {}
   return {
@@ -553,10 +592,11 @@ function loginCore_(pinInput) {
 }
 
 function maskPin_(pinVal) {
+  /* F79-20261225-537 (S-1): dulu '****' + 2 digit terakhir (dan digit pertama untuk
+     PIN 1–2 karakter) — PIN 6 digit tinggal 10^4 kemungkinan. Sekarang tanpa bocoran. */
   var p = normalizeAuthText_(pinVal);
   if (!p) return '';
-  if (p.length <= 2) return p.charAt(0) + '*';
-  return '****' + p.slice(-2);
+  return '••••';
 }
 
 // Admin: ringkasan sheet Users (tanpa PIN penuh) + jumlah mark yang cocok di Master.
@@ -4172,17 +4212,16 @@ function saveActivityBatch(payload, token) {
 
 
 
-    if (requestId) {
+    /* F79-20261225-537 (B-13): audit ditulis LEBIH DULU, baru log permintaan
+       ditandai selesai. Dulu terbalik: bila audit gagal, retry dengan requestId sama
+       dibalas "duplicate" sehingga jejak audit aksi itu hilang selamanya. */
+    auditEntries.forEach(ae => appendAuditRow_(ss, tz, ae));
 
-      const tsNow = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss');
+    if (requestId) {
 
       reqLogSelesai_(reqSheet, rowLogB9_, requestId, 'SAVE_' + actType, leftCols.length);
 
     }
-
-
-
-    auditEntries.forEach(ae => appendAuditRow_(ss, tz, ae));
 
 
 
@@ -4462,14 +4501,6 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
 
 
-    if (reqId) {
-
-      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'EDIT', 1);
-
-    }
-
-
-
     appendAuditRow_(ss, tz, {
 
       aksi: 'EDIT',
@@ -4489,6 +4520,12 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
       requestId: reqId
 
     });
+
+    if (reqId) {
+
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'EDIT', 1);
+
+    }
 
 
 
@@ -4742,14 +4779,6 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
     if (pbChildren.length > 0) SpreadsheetApp.flush();
 
-    if (reqId) {
-
-      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'VOID', 1);
-
-    }
-
-
-
     appendAuditRow_(ss, tz, {
 
       aksi: 'VOID',
@@ -4769,6 +4798,12 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
       requestId: reqId
 
     });
+
+    if (reqId) {
+
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'VOID', 1);
+
+    }
 
 
 
@@ -5016,12 +5051,6 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
     peta_lupakanCacheKlop_(); /* F79-20261225-520: gagal kirim bikin marking klop lagi → cache klop dibuang */
 
-    if (reqId) {
-
-      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'GAGAL', 1);
-
-    }
-
     appendAuditRow_(ss, tz, {
 
       aksi: 'GAGAL',
@@ -5041,6 +5070,12 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
       requestId: reqId
 
     });
+
+    if (reqId) {
+
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'GAGAL', 1);
+
+    }
 
     const master = getMasterSummary_(ss);
 
@@ -5198,12 +5233,6 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
     peta_lupakanCacheKlop_(); /* F79-20261225-520: batal gagal kirim ubah klop → cache klop dibuang */
 
-    if (reqId) {
-
-      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'BATALGAGAL', 1);
-
-    }
-
     appendAuditRow_(ss, tz, {
 
       aksi: 'BATALGAGAL',
@@ -5223,6 +5252,12 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
       requestId: reqId
 
     });
+
+    if (reqId) {
+
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'BATALGAGAL', 1);
+
+    }
 
     const master = getMasterSummary_(ss);
 
@@ -5999,10 +6034,6 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
     sheet.getRange(rNum, 10).setValue(newRemark);
     SpreadsheetApp.flush();
 
-    if (reqId) {
-      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'HILANG', 1);
-    }
-
     appendAuditRow_(ss, tz, {
       aksi: 'HILANG',
       sin: formatSinCode_(normalizeSinNum_(targetRow.sin)) || targetRow.sin,
@@ -6013,6 +6044,10 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
       perangkat: safeStr_(deviceInfo) || 'GAS/WebApp',
       requestId: reqId
     });
+
+    if (reqId) {
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'HILANG', 1);
+    }
 
     const master = getMasterSummary_(ss);
     const activities = getActivitiesData_(ss);
@@ -6155,10 +6190,6 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     }
     SpreadsheetApp.flush();
 
-    if (reqId) {
-      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'KLAIM-HILANG', 1);
-    }
-
     appendAuditRow_(ss, tz, {
       aksi: 'KLAIM-HILANG',
       sin: formatSinCode_(cleanSin) || String(sinNum),
@@ -6169,6 +6200,10 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
       perangkat: safeStr_(deviceInfo) || 'GAS/WebApp',
       requestId: reqId
     });
+
+    if (reqId) {
+      reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'KLAIM-HILANG', 1);
+    }
 
     const activities = getActivitiesData_(ss);
     const tracking = getMarkTrackingData_(ss, activities);
@@ -10246,7 +10281,9 @@ function doPost(e) {
     var body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     var fn = String(body.fn || '');
     var args = Array.isArray(body.args) ? body.args : [];
-    if (!CARGO_API_ALLOWED_[fn]) throw new Error('FORBIDDEN: Fungsi tidak tersedia.');
+    /* F79-20261225-537 (R-1): hasOwnProperty — objek literal mewarisi properti
+       prototipe (constructor, toString) sehingga pemeriksaan whitelist bisa dilewati. */
+    if (!Object.prototype.hasOwnProperty.call(CARGO_API_ALLOWED_, fn)) throw new Error('FORBIDDEN: Fungsi tidak tersedia.');
     var target = globalThis[fn];
     if (typeof target !== 'function') throw new Error('FORBIDDEN: Fungsi tidak ditemukan.');
     out = { ok: true, result: target.apply(null, args) };
@@ -12105,7 +12142,7 @@ function peta_backfillWilayah(payload, token) {
       if (!alamat || !isFinite(lat) || !isFinite(lng)) continue; // tanpa titik → lewati
       var sudahAda = String(r[11] || '').trim() || String(r[12] || '').trim() || String(r[13] || '').trim();
       if (sudahAda && !paksa) continue;
-      target.push({ row: i + 2, address: alamat, lat: lat, lng: lng });
+      target.push({ row: i + 2, marking: String(r[0] || ''), address: alamat, lat: lat, lng: lng });
     }
     var sisaAwal = target.length;
     if (!sisaAwal) return peta_ok_({ diproses: 0, berhasil: 0, sisa: 0, selesai: true });
@@ -12139,7 +12176,27 @@ function peta_backfillWilayah(payload, token) {
       }
       if (w.kecamatan || w.kota || w.provinsi) {
         berhasil++;
-        sh.getRange(t.row, 12, 1, 3).setValues([[w.kecamatan, w.kota, w.provinsi]]);
+        /* F79-20261225-537 (B-15): loop reverse-geocode bisa puluhan detik dan
+           baris Address Book bisa bergeser (hapus/rapid oleh sesi lain). Dulu ditulis
+           langsung ke nomor baris lama → wilayah tertulis ke alamat orang lain.
+           Sekarang dicek dulu pemilik baris; kalau bergeser, dicari ulang. */
+        var rowTulis = t.row;
+        try {
+          var cek = sh.getRange(rowTulis, 1, 1, 2).getValues()[0] || [];
+          var samaMark = String(cek[0] || '').trim().toUpperCase() === String(t.marking || '').trim().toUpperCase();
+          var samaAlamat = peta_normAlamat_(cek[1] || '') === peta_normAlamat_(t.address);
+          if (!samaMark || !samaAlamat) {
+            rowTulis = 0;
+            var cariBaris = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 2).getValues();
+            for (var cb = 0; cb < cariBaris.length; cb++) {
+              if (String(cariBaris[cb][0] || '').trim().toUpperCase() !== String(t.marking || '').trim().toUpperCase()) continue;
+              if (peta_normAlamat_(cariBaris[cb][1] || '') !== peta_normAlamat_(t.address)) continue;
+              rowTulis = cb + 2;
+              break;
+            }
+          }
+        } catch (eCek) { rowTulis = t.row; }
+        if (rowTulis) sh.getRange(rowTulis, 12, 1, 3).setValues([[w.kecamatan, w.kota, w.provinsi]]);
       }
       hasil.push(t.row);
     }
@@ -12147,6 +12204,8 @@ function peta_backfillWilayah(payload, token) {
       return peta_ok_({ diproses: 0, berhasil: 0, sisa: sisaAwal, selesai: false, kuotaHabis: true });
     }
     var sisa = sisaAwal - hasil.length;
+    /* F79-20261225-537 (B-15): wilayah berubah → cache halaman Alamat harus basi. */
+    try { peta_alamatVerBump_(); } catch (eVer) {}
     return peta_ok_({
       diproses: proses.length,
       berhasil: berhasil,
@@ -12187,6 +12246,14 @@ function peta_saveAddress(payload, token) {
     var kota = String((payload && payload.kota) || '').trim();
     var provinsi = String((payload && payload.provinsi) || '').trim();
     var sumberWilayah = String((payload && payload.sumberWilayah) || '').trim();
+    /* F79-20261225-537 (B-16): validasi + otorisasi HARUS lebih dulu. Dulu
+       peta_lengkapiWilayah_ (bisa memanggil Gemini) jalan sebelum cek marking
+       milik client, sehingga login apa pun bisa memicu panggilan AI berbayar. */
+    if (!marking) throw new Error('MARKING wajib diisi.');
+    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
+      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
+    }
+    if (address.length < 5) throw new Error('Alamat terlalu pendek.');
     if (!kecamatan && !kota && !provinsi && sumber !== 'manual') {
       var wIsi = peta_lengkapiWilayah_({}, address, sumber);
       kecamatan = wIsi.kecamatan;
@@ -12194,12 +12261,6 @@ function peta_saveAddress(payload, token) {
       provinsi = wIsi.provinsi;
       sumberWilayah = wIsi.sumberWilayah;
     }
-
-    if (!marking) throw new Error('MARKING wajib diisi.');
-    if (session.role === 'client' && !peta_markMilikClient_(session, marking)) {
-      throw new Error('FORBIDDEN: Marking ini bukan milik client Anda.');
-    }
-    if (address.length < 5) throw new Error('Alamat terlalu pendek.');
     if (session.role === 'client') {
       /* F79-20261225-504: client HANYA menulis alamat. Koordinat dari klien
          diabaikan; server mencari titik otomatis SEKALI di sini. Bila tidak
@@ -12264,13 +12325,15 @@ function peta_saveAddress(payload, token) {
         }
       } catch (ePra) {}
       if (target) {
-        sheet.getRange(target, 2, 1, 6).setValues([[address, lat, lng, presisi, sumber, placeId]]);
+        /* F79-20261225-537 (S-19): teks dari klien di-escape supaya tidak dieksekusi
+           sebagai formula saat admin membuka sheet. */
+        sheet.getRange(target, 2, 1, 6).setValues([[escapeSheetText_(address), lat, lng, escapeSheetText_(presisi), escapeSheetText_(sumber), escapeSheetText_(placeId)]]);
         sheet.getRange(target, 8).setValue(stamp);
-        sheet.getRange(target, 11).setValue(updatedBy);
-        sheet.getRange(target, 12, 1, 3).setValues([[kecamatan, kota, provinsi]]);
+        sheet.getRange(target, 11).setValue(escapeSheetText_(updatedBy));
+        sheet.getRange(target, 12, 1, 3).setValues([[escapeSheetText_(kecamatan), escapeSheetText_(kota), escapeSheetText_(provinsi)]]);
         savedRow = target;
       } else {
-        sheet.appendRow([marking, address, lat, lng, presisi, sumber, placeId, stamp, 'Yes', stamp, updatedBy, kecamatan, kota, provinsi, '']);
+        sheet.appendRow([escapeSheetText_(marking), escapeSheetText_(address), lat, lng, escapeSheetText_(presisi), escapeSheetText_(sumber), escapeSheetText_(placeId), stamp, 'Yes', stamp, escapeSheetText_(updatedBy), escapeSheetText_(kecamatan), escapeSheetText_(kota), escapeSheetText_(provinsi), '']);
         savedRow = sheet.getLastRow();
       }
       peta_applyDefault_(sheet, markingKey, savedRow);
@@ -12293,7 +12356,7 @@ function peta_saveAddress(payload, token) {
           for (var j = 0; j < cData.length; j++) {
             if (String(cData[j][0] || '').trim().toUpperCase() !== markingKey) continue;
             if (!replaceCustomerDb && String(cData[j][3] || '').trim()) continue;
-            custSheet.getRange(j + 2, 4).setValue(address);
+            custSheet.getRange(j + 2, 4).setValue(escapeSheetText_(address));
             filled = true;
             break;
           }
@@ -12822,17 +12885,19 @@ function peta_logTulis_(rec) {
     if (!ss) return;
     var sheet = peta_ensureSheet_(ss, PETA_LOG_SHEET_, PETA_LOG_HEADER_);
     var r = rec || {};
+    /* F79-20261225-537 (S-19): riwayat alamat memuat teks bebas dari klien →
+       wajib di-escape sebelum masuk sel. */
     sheet.appendRow([
       peta_stamp_(),
-      String(r.marking || ''),
-      String(r.aksi || ''),
-      String(r.oleh || ''),
-      String(r.role || ''),
-      String(r.alamatLama || '').slice(0, 400),
-      String(r.alamatBaru || '').slice(0, 400),
-      String(r.metode || ''),
-      String(r.tanggal || ''),
-      String(r.keterangan || '').slice(0, 300)
+      escapeSheetText_(String(r.marking || '')),
+      escapeSheetText_(String(r.aksi || '')),
+      escapeSheetText_(String(r.oleh || '')),
+      escapeSheetText_(String(r.role || '')),
+      escapeSheetText_(String(r.alamatLama || '').slice(0, 400)),
+      escapeSheetText_(String(r.alamatBaru || '').slice(0, 400)),
+      escapeSheetText_(String(r.metode || '')),
+      escapeSheetText_(String(r.tanggal || '')),
+      escapeSheetText_(String(r.keterangan || '').slice(0, 300))
     ]);
   } catch (e) {}
 }
@@ -12903,8 +12968,11 @@ function peta_clientAlamatLogCsv(payload, token) {
     var session = requireAuth_(token, 'peta_clientAlamatLogCsv');
     var limit = Math.max(1, Math.min(5000, Number((payload && payload.limit) || 2000) || 2000));
     var rows = peta_logMilikClient_(session, peta_logBaca_(limit));
+    /* F79-20261225-537 (S-20): sel yang diawali = + - @ atau tab/CR dinetralkan
+       dengan awalan apostrof supaya tidak dieksekusi Excel/Sheets saat CSV dibuka. */
     var escCsv = function (v) {
       var t = String(v == null ? '' : v);
+      if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
       var perlu = t.indexOf(',') !== -1 || t.indexOf('"') !== -1 || t.indexOf('\n') !== -1 || t.indexOf('\r') !== -1;
       return perlu ? '"' + t.replace(/"/g, '""') + '"' : t;
     };
@@ -13313,15 +13381,17 @@ function peta_syncInfo(payload, token) {
           var infoNew = notes[k] || {};
           var contactNew = (contacts[k] || [])[0] || null;
           var addrNew = (byKey[k] && byKey[k][0]) ? byKey[k][0].address : '';
+          /* F79-20261225-537 (S-19): semua teks dari store (aslinya input klien)
+             di-escape sebelum masuk sel. */
           var newRow = [
-            label,
+            escapeSheetText_(label),
             '',
             'Yes',
-            addrNew,
-            contactNew ? (contactNew.name || '') : '',
-            contactNew ? (contactNew.phone || '') : '',
-            infoNew.vehicle || '',
-            infoNew.note || ''
+            escapeSheetText_(addrNew),
+            contactNew ? escapeSheetText_(contactNew.name || '') : '',
+            contactNew ? escapeSheetText_(contactNew.phone || '') : '',
+            escapeSheetText_(infoNew.vehicle || ''),
+            escapeSheetText_(infoNew.note || '')
           ];
           try {
             cust.appendRow(newRow);
@@ -13374,7 +13444,7 @@ function peta_syncInfo(payload, token) {
         var akhirBlok = ubahIdx[ubahIdx.length - 1];
         var blokTulis = [];
         for (var bi = awalBlok; bi <= akhirBlok; bi++) {
-          blokTulis.push([rows[bi][3], rows[bi][4], rows[bi][5], rows[bi][6], rows[bi][7]]);
+          blokTulis.push([escapeSheetText_(rows[bi][3]), escapeSheetText_(rows[bi][4]), escapeSheetText_(rows[bi][5]), escapeSheetText_(rows[bi][6]), escapeSheetText_(rows[bi][7])]);
         }
         try { cust.getRange(awalBlok + 2, 4, blokTulis.length, 5).setValues(blokTulis); } catch (eTulis) {}
       }
@@ -13414,7 +13484,7 @@ function peta_saveOrigin(payload, token) {
       };
       var vals = clear
         ? { ORIGIN_LAT: '', ORIGIN_LNG: '', ORIGIN_ADDRESS: '' }
-        : { ORIGIN_LAT: lat, ORIGIN_LNG: lng, ORIGIN_ADDRESS: address };
+        : { ORIGIN_LAT: lat, ORIGIN_LNG: lng, ORIGIN_ADDRESS: escapeSheetText_(address) };
       Object.keys(vals).forEach(function (key) {
         var row = findRow(key);
         if (!row) {
@@ -13538,11 +13608,17 @@ function peta_getPlan(payload, token) {
       try { sheet = peta_ensurePlanSheet_(ss); } finally { try { lock.releaseLock(); } catch (e) {} }
     }
     var out = { date: date, exists: false, trips: [], pool: [], updatedBy: '', updatedAt: '' };
+    /* F79-20261225-537 (S-30): baca di dalam lock yang sama dengan peta_savePlan.
+       Dulu pembaca bisa melihat baris ganda saat penyimpanan melakukan staging
+       (tulis baris baru lalu hapus yang lama). */
+    var lockBaca = LockService.getScriptLock();
+    try { lockBaca.waitLock(10000); } catch (eLk) {}
     var routePlanMap = peta_readRoutePlanMap_();
     var routeForDate = routePlanMap[date] || {};
     var last = sheet.getLastRow();
-    if (last < 2) return peta_ok_(out);
+    if (last < 2) { try { lockBaca.releaseLock(); } catch (eRl) {} return peta_ok_(out); }
     var data = sheet.getRange(2, 1, last - 1, PETA_PLAN_COLS_).getValues();
+    try { lockBaca.releaseLock(); } catch (eRl2) {}
     var tripMap = {};
     var tripOrder = [];
     var jumlahBaris = 0;
