@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-541';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-542';
 
 
 
@@ -78,6 +78,17 @@ function safeNum_(val, fallback) {
 }
 
 
+
+/* F79-20261225-542 (S-32): Boolean('false') === true. Status POD dari klien bisa
+   berupa string, jadi harus diurai ketat — kalau tidak, POD tercatat "kembali = YA"
+   padahal operator membatalkan centang. */
+function parseBoolKetat_(v) {
+  if (v === true || v === false) return { ok: true, val: v };
+  var s = String(v == null ? '' : v).trim().toUpperCase();
+  if (s === 'TRUE' || s === '1') return { ok: true, val: true };
+  if (s === 'FALSE' || s === '0' || s === '') return { ok: true, val: false };
+  return { ok: false, val: false };
+}
 
 function escapeSheetText_(val, tz) {
   const s = safeStr_(val, tz);
@@ -240,6 +251,30 @@ function clientPairKey_(sinVal, markVal) {
 
 // Kumpulkan pasangan (SIN, MARK) milik client berdasarkan Master.
 // Client di sheet Users boleh berisi beberapa alias dipisah ";".
+/* F79-20261225-542 (S-5): pembaca Master versi ringan (hanya Code LCL / Shipping
+   marks / Customer) — dipakai verifikasi login. */
+function getMasterRingkasUntukScope_(ss) {
+  if (!ss) return [];
+  var sheet = ss.getSheetByName(SHEET_NAMES.MASTER);
+  if (!sheet) return [];
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  var header = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getValues()[0] || [];
+  var head = header.map(function (h) { return String(h == null ? '' : h).trim(); });
+  var idxSin = head.indexOf('Code LCL');
+  var idxMark = head.indexOf('Shipping marks');
+  var idxCust = head.indexOf('Customer');
+  if (idxSin < 0 || idxMark < 0 || idxCust < 0) return [];
+  var colSin = sheet.getRange(2, idxSin + 1, last - 1, 1).getValues();
+  var colMark = sheet.getRange(2, idxMark + 1, last - 1, 1).getValues();
+  var colCust = sheet.getRange(2, idxCust + 1, last - 1, 1).getValues();
+  var out = [];
+  for (var i = 0; i < last - 1; i++) {
+    out.push({ sinNum: colSin[i][0], mark: colMark[i][0], customer: colCust[i][0] });
+  }
+  return out;
+}
+
 function buildClientScope_(clientRaw, masterList) {
   var aliases = splitClientAliases_(clientRaw);
   var aliasKeys = {};
@@ -574,7 +609,10 @@ function loginCore_(pinInput) {
     if (!/^\d{6}$/.test(pin)) {
       throw new Error('LOGIN_FAILED: PIN client harus 6 digit.');
     }
-    var clientMaster = getMasterSummary_(ss, {});
+    /* F79-20261225-542 (S-5): cukup baca 3 kolom Master untuk menghitung pairCount.
+       Dulu login memanggil getMasterSummary_ penuh (baca semua sheet + agregat) di
+       endpoint publik sehingga login lambat dan mudah dijadikan beban. */
+    var clientMaster = getMasterRingkasUntukScope_(ss);
     var clientScope = buildClientScope_(row.client, clientMaster);
     if (clientScope.pairCount === 0) {
       /* F79-20261225-541 (R-2): nama client tidak dibocorkan di pesan login. */
@@ -698,7 +736,10 @@ function doGet(e) {
    dipecah menjadi beberapa potong. Semua kegagalan cache diabaikan (null/false)
    supaya aplikasi selalu bisa jatuh ke perhitungan biasa. */
 const INITIAL_DATA_CACHE_CHUNK = 60000;
-const INITIAL_DATA_CACHE_MAX = 24;
+/* F79-20261225-542 (S-6): CacheService dibatasi ±500 KB per script dan ±100 KB per
+   nilai; 60.000 × 24 melampaui itu sehingga putAll selalu gagal dan ditelan.
+   8 potong (±480 KB) masih dalam anggaran. */
+const INITIAL_DATA_CACHE_MAX = 8;
 const INITIAL_DATA_CACHE_TTL = 21600;
 
 function buildInitialDataCacheTag_(dataRevision, session) {
@@ -3890,6 +3931,14 @@ function saveActivityBatch(payload, token) {
 
     const requestId = safeStr_(payload && payload.requestId);
 
+
+
+
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+
+
+
+    if (!requestId) throw new Error('RequestId wajib untuk aksi ini.');
     if (requestId) {
 
       const reqLastRow = reqSheet.getLastRow();
@@ -3979,6 +4028,26 @@ function saveActivityBatch(payload, token) {
 
         }
 
+        /* F79-20261225-542 (S-12): qty kosong/spasi lolos sebagai 0, qty 0 masuk ledger,
+           dan tidak ada batas atas. */
+        if (String(item.actualQty === undefined || item.actualQty === null ? '' : item.actualQty).trim() === '') {
+
+          throw new Error(`Qty ${actType} kosong untuk mark ${safeStr_(item.mark)}.`);
+
+        }
+
+        if (n === 0) {
+
+          throw new Error(`Qty ${actType} tidak boleh 0 untuk mark ${safeStr_(item.mark)}.`);
+
+        }
+
+        if (n > 10000000) {
+
+          throw new Error(`Qty ${actType} terlalu besar untuk mark ${safeStr_(item.mark)}.`);
+
+        }
+
       }
 
     });
@@ -4054,9 +4123,11 @@ function saveActivityBatch(payload, token) {
 
         if (!stockMap[k]) stockMap[k] = 0;
 
-        if (a.activity === 'IN' && !isLostInClaimRow_(a.remark)) stockMap[k] += safeNum_(a.actualPackages, 0);
+        /* F79-20261225-542 (S-11): aturan netral disamakan dengan seluruh jalur lain —
+           baris [GAGAL:*] tidak mengurangi stok, baris RETUR/PENYEIMBANG tidak menambah. */
+        if (a.activity === 'IN' && !isLostInClaimRow_(a.remark) && !isReturRowRemark_(a.remark) && !isPenyeimbangRowRemark_(a.remark)) stockMap[k] += safeNum_(a.actualPackages, 0);
 
-        else if (a.activity === 'OUT') stockMap[k] -= safeNum_(a.actualPackages, 0);
+        else if (a.activity === 'OUT' && !isGagalRowRemark_(a.remark)) stockMap[k] -= safeNum_(a.actualPackages, 0);
 
       });
 
@@ -4366,11 +4437,17 @@ function saveActivityBatch(payload, token) {
 
       const startRow = lastFilledRow + 1;
 
-      sheet.getRange(startRow, 1, leftCols.length, 6).setValues(leftCols);
+      /* F79-20261225-542 (S-10): satu kali tulis untuk kolom 1–13 (kolom 7 dikosongkan).
+         Dulu dua tahap terpisah tanpa rollback: bila tahap kedua gagal, baris
+         setengah jadi tersimpan permanen. */
+      const barisGabungan = leftCols.map(function (kiri, idxR) {
+        const kanan = rightCols[idxR] || ['', '', '', '', '', ''];
+        return [kiri[0], kiri[1], kiri[2], kiri[3], kiri[4], kiri[5], '', kanan[0], kanan[1], kanan[2], kanan[3], kanan[4], kanan[5]];
+      });
 
-      sheet.getRange(startRow, 12, rightCols.length, 2).setNumberFormat('@');
+      sheet.getRange(startRow, 12, barisGabungan.length, 2).setNumberFormat('@');
 
-      sheet.getRange(startRow, 8, rightCols.length, 6).setValues(rightCols);
+      sheet.getRange(startRow, 1, barisGabungan.length, 13).setValues(barisGabungan);
 
       SpreadsheetApp.flush();
 
@@ -4522,6 +4599,10 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
 
 
+
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+
+    if (!reqId) throw new Error('RequestId wajib untuk aksi ini.');
     if (reqId) {
 
       const reqLastRow = reqSheet.getLastRow();
@@ -4783,6 +4864,10 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
 
 
+
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+
+    if (!reqId) throw new Error('RequestId wajib untuk aksi ini.');
     if (reqId) {
 
       const reqLastRow = reqSheet.getLastRow();
@@ -5108,6 +5193,10 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
     const reqId = safeStr_(requestId);
 
+
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+
+    if (!reqId) throw new Error('RequestId wajib untuk aksi ini.');
     if (reqId) {
 
       const reqLastRow = reqSheet.getLastRow();
@@ -5316,6 +5405,10 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
     const reqId = safeStr_(requestId);
 
+
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+
+    if (!reqId) throw new Error('RequestId wajib untuk aksi ini.');
     if (reqId) {
 
       const reqLastRow = reqSheet.getLastRow();
@@ -5596,7 +5689,9 @@ function toggleDoStatus_(rowNumber, newStatus, deviceInfo, token) {
       throw new Error('Baris aktivitas tidak valid.');
     }
 
-    const valBool = Boolean(newStatus);
+    const _pb = parseBoolKetat_(newStatus);
+    if (!_pb.ok) throw new Error('Status POD tidak valid.');
+    const valBool = _pb.val;
 
     sheet.getRange(rNum, 9).setValue(valBool);
 
@@ -5707,7 +5802,9 @@ function setPodStatusBatch(updates, token) {
 
       }
 
-      valid.push({ rNum: rNum, val: Boolean(u.status) });
+      const _pbb = parseBoolKetat_(u.status);
+      if (!_pbb.ok) throw new Error('Status POD tidak valid pada baris ' + rNum + '.');
+      valid.push({ rNum: rNum, val: _pbb.val });
 
     });
 
@@ -6200,6 +6297,8 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
     cleanupOldRequestLogs_(reqSheet);
     const reqId = safeStr_(requestId);
 
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+    if (!reqId) throw new Error('RequestId wajib untuk aksi ini.');
     if (reqId) {
       const reqLastRow = reqSheet.getLastRow();
       if (reqLastRow > 1) {
@@ -6295,6 +6394,8 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     cleanupOldRequestLogs_(reqSheet);
     const reqId = safeStr_(requestId);
 
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+    if (!reqId) throw new Error('RequestId wajib untuk aksi ini.');
     if (reqId) {
       const reqLastRow = reqSheet.getLastRow();
       if (reqLastRow > 1) {
@@ -6899,6 +7000,10 @@ function logAiProposalDecision(requestId, decisionYN, token) {
 
     const reqId = safeStr_(requestId);
 
+
+    /* F79-20261225-542 (S-13): requestId wajib — tanpa itu idempotensi & jejak Request_Log mati. */
+
+    if (!reqId) throw new Error('RequestId wajib untuk aksi ini.');
     const dec = safeStr_(decisionYN).toUpperCase();
 
     const lastRow = sheet.getLastRow();
@@ -12857,7 +12962,10 @@ function peta_clientAlamat(payload, token) {
     var session = requireAuth_(token, 'peta_clientAlamat');
     /* F79-20261225-510: cache hasil halaman Alamat (seperti getInitialData).
        Cepat saat dibuka berulang; versi cache naik otomatis tiap ada perubahan. */
-    var cacheKeyAlamat = 'PETA_CLIENT_ALAMAT_V1_' + peta_alamatVer_() + '_' + String(session.role || '') + '_' + peta_normMarkKey_(session.client || 'ADMIN');
+    /* F79-20261225-542 (S-7): kunci cache memakai hash nama client apa adanya.
+       Dulu peta_normMarkKey_ membuang tanda baca → "PT. Maju" dan "PT Maju" berbagi
+       kunci sehingga data client lain bisa tersaji. */
+    var cacheKeyAlamat = 'PETA_CLIENT_ALAMAT_V1_' + peta_alamatVer_() + '_' + String(session.role || '') + '_' + hmacHex_(String(session.client || 'ADMIN'), getAuthSecret_()).slice(0, 16);
     var cachedAlamat = cacheGetChunks_(cacheKeyAlamat);
     if (cachedAlamat) {
       try { return peta_ok_(JSON.parse(cachedAlamat)); } catch (eCacheAlamat) {}

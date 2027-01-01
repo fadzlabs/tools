@@ -631,6 +631,27 @@ S-9 (pembuangan tag sistem), S-24 (rencana kosong), S-25 (tulis peta konfirmasi 
 - **R-16** pemotongan data di lapisan baca (notes 200 char, kontak maks 10) → jalur tulis (`peta_saveNote`/`peta_saveContacts`) sudah membatasi angka yang sama, jadi hanya data yang diedit di luar aplikasi yang terpengaruh. Dicatat sebagai perilaku yang diterima.
 - **R-22** `peta_seedAddressBookDariDb_` (dead code) — dibiarkan dengan alasan sama (tidak dipanggil).
 
+## 15. PERBAIKAN BUILD 542 (14 SEDANG yang tersisa)
+
+| Temuan | Perubahan |
+|---|---|
+| **S-5** login berat | `loginCore_` memakai `getMasterRingkasUntukScope_` (baca 3 kolom Master) — tidak lagi `getMasterSummary_` penuh di endpoint publik |
+| **S-6** potongan cache | `INITIAL_DATA_CACHE_MAX` 24 → 8 (±480 KB, masih dalam anggaran CacheService) |
+| **S-7** kunci cache alamat | kunci memakai hash nama client (dulu `peta_normMarkKey_` → "PT. Maju" = "PT Maju") |
+| **S-10** tulis setengah jalan | kolom 1–13 ditulis dalam SATU `setValues` (dulu dua tahap tanpa rollback) |
+| **S-11** aturan stok | baris `[GAGAL:*]` tidak mengurangi stok; `RETUR`/`PENYEIMBANG` tidak menambah — seragam dengan jalur lain |
+| **S-12** qty tak sah | qty kosong/spasi, 0, dan > 10 juta ditolak |
+| **S-13** requestId | wajib pada 8 fungsi mutasi (dulu tanpa requestId = tanpa idempotensi) |
+| **S-32** koersi boolean | `parseBoolKetat_` dipakai `toggleDoStatus_` dan `setPodStatusBatch` (`Boolean('false')` tidak lagi true) |
+| **S-40** cache Peta | batas 2 MB + kunci hari lain dihapus |
+| **S-41** kunci anon | `petaCacheKey()` mengembalikan `''` tanpa sesi; `saveCache` berhenti |
+| **S-42** data tampilan kosong | `terapkanDataServer(res)` hanya menimpa field yang benar-benar dikirim |
+| **S-44** respons kasir | respons tidak valid memberi pesan, tidak lagi ditelan |
+| **S-45** loop POD | coba-ulang lambat dibatasi 12 putaran lalu berhenti dengan pesan |
+| **S-46** auto-refresh | berhenti bila token hilang / gerbang PIN terbuka |
+
+**Verifikasi build 542**: `node .freepi/uji-544.js` — 30 asersi LULUS; sembilan suite sebelumnya dijalankan ulang tanpa regresi; `node --check` + seluruh blok `<script>` lolos.
+
 ### Catatan akses
 
 - `clasp run` tetap tidak bisa: Apps Script API menolak (`403 PERMISSION_DENIED`) karena script menempel di GCP project bawaan Google sedangkan token clasp memakai project clasp. Syarat agar bisa: script dipindah ke GCP project standar + OAuth client sendiri (`clasp login --use-project-scopes --creds ...`) + deployment API Executable.

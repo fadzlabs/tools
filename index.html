@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-541';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-542';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -4534,12 +4534,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
      alamat & kontak semua client) dan tidak dihapus saat logout — di perangkat
      bersama, sesi berikutnya bisa membacanya. */
   function petaCacheKey() {
+    /* F79-20261225-542 (S-41): tanpa sesi → string kosong (bukan kunci 'anon').
+       Dulu callback yang selesai setelah logout menulis data user ke kunci milik
+       bersama 'CARGO_PETA_CACHE_V1_anon' yang lalu dibaca sesi berikutnya. */
     try {
       var s = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null');
-      var uid = s && s.uid ? String(s.uid) : 'anon';
+      if (!s || !s.uid) return '';
       var role = s && s.role ? String(s.role) : '';
-      return 'CARGO_PETA_CACHE_V1_' + uid + (role ? '_' + role : '');
-    } catch (e) { return 'CARGO_PETA_CACHE_V1_anon'; }
+      return 'CARGO_PETA_CACHE_V1_' + String(s.uid) + (role ? '_' + role : '');
+    } catch (e) { return ''; }
   }
   var VIEW_KEY = 'CARGO_PETA_VIEW_V1';
   var CACHE_TTL_MS = 60000;
@@ -4951,11 +4954,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function loadCache() {
     try {
-      var raw = localStorage.getItem(petaCacheKey());
+      var kunci = petaCacheKey();
+      if (!kunci) return null;
+      var raw = localStorage.getItem(kunci);
       if (!raw) return null;
       var rec = JSON.parse(raw);
       if (!rec || rec.v !== 1 || !rec.data || !rec.data.destinations) return null;
-      if (rec.day !== localDayKey()) return null;
+      /* F79-20261225-542 (S-40): kunci hari sebelumnya dibuang supaya tidak menumpuk. */
+      if (rec.day !== localDayKey()) { try { localStorage.removeItem(kunci); } catch (e2) {} return null; }
       return rec;
     } catch (e) {
       return null;
@@ -4972,8 +4978,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function saveCache() {
     if (!S.data || !S.data.destinations) return;
     try {
+      var kunciPeta = petaCacheKey();
+      if (!kunciPeta) return; /* S-41: tanpa sesi jangan menulis cache */
       S.data.origin = S.origin || null;
-      localStorage.setItem(petaCacheKey(), JSON.stringify({ v: 1, at: Date.now(), day: localDayKey(), data: S.data }));
+      var isiPeta = JSON.stringify({ v: 1, at: Date.now(), day: localDayKey(), data: S.data });
+      /* F79-20261225-542 (S-40): batas ukuran — cache Peta bisa melewati kuota
+         localStorage (5 MB) dan mematikan penulisan lain di origin yang sama. */
+      if (isiPeta.length > 2000000) return;
+      localStorage.setItem(kunciPeta, isiPeta);
       _cacheGagalDiinfokan = false;
     } catch (e) {
       /* F79-20261225-453 (A9): dulu gagal simpan cache ditelan diam-diam. */
@@ -15405,6 +15417,21 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   let CHECKED_SIN_NUMS = new Set();
 
+  /* F79-20261225-542 (S-42): hanya timpa field yang benar-benar dikirim balasan.
+     Dulu `res.x || []` membuat balasan ringkas / duplicate mengosongkan seluruh
+     data tampilan (daftar tally, denah, tracking) sampai sinkron ulang. */
+  window.terapkanDataServer = function (res) {
+    if (!res || typeof res !== 'object') return;
+    if (Array.isArray(res.activities)) APP_DATA.activities = res.activities;
+    if (typeof applyCargoAggregates === 'function' && Array.isArray(res.activityAggregates)) applyCargoAggregates(APP_DATA.activities, res.activityAggregates);
+    if (Array.isArray(res.masterMarkDetails)) APP_DATA.masterMarkDetails = res.masterMarkDetails;
+    if (Array.isArray(res.floorplan)) APP_DATA.floorplan = res.floorplan;
+    if (res.summary && typeof res.summary === 'object') APP_DATA.summary = res.summary;
+    if (Array.isArray(res.tracking)) APP_DATA.tracking = res.tracking;
+    if (Array.isArray(res.stockCheck)) APP_DATA.stockCheck = res.stockCheck;
+  };
+  function terapkanDataServer(res) { window.terapkanDataServer(res); }
+
   /* F79-20261225-537 (B-10): kosongkan seluruh state aplikasi di memori saat sesi
      berakhir, supaya data user sebelumnya tidak tampil ke user berikutnya di tab
      yang sama dan tidak ikut tersimpan ke sheet oleh sesi baru. */
@@ -16789,6 +16816,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   let AUTO_REFRESH_TIMER = null;
 
   function canAutoRefresh() {
+    /* F79-20261225-542 (S-46): setelah logout / saat gerbang PIN terbuka, timer
+       90 dtk tidak boleh terus memanggil server dengan token yang sudah hilang. */
+    if (!getAuthToken()) return false;
+    try {
+      const g = document.getElementById('authGate');
+      if (g && g.classList && g.classList.contains('open')) return false;
+    } catch (e) {}
+
 
     try {
 
@@ -23197,17 +23232,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         const vehClearEl = document.getElementById('inVehicle');
         if (vehClearEl) vehClearEl.value = '';
         renderInArmadaHint();
-        APP_DATA.activities = res.activities || [];
-        if (typeof applyCargoAggregates === 'function') applyCargoAggregates(APP_DATA.activities, res.activityAggregates);
-
-        APP_DATA.masterMarkDetails = res.masterMarkDetails || [];
-
-        APP_DATA.floorplan = res.floorplan || [];
-
-        APP_DATA.summary = res.summary || { overview: [], followUps: [] };
-
-        APP_DATA.tracking = res.tracking || [];
-        APP_DATA.stockCheck = res.stockCheck || [];
+        terapkanDataServer(res);
         renderExtensionPanel();
 
         Object.keys(DRAFT_COUNTS).forEach(k => {
@@ -24278,17 +24303,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         document.getElementById('outSessionNo').value = 'AUTO';
 
-        APP_DATA.activities = res.activities || [];
-        if (typeof applyCargoAggregates === 'function') applyCargoAggregates(APP_DATA.activities, res.activityAggregates);
-
-        APP_DATA.masterMarkDetails = res.masterMarkDetails || [];
-
-        APP_DATA.floorplan = res.floorplan || [];
-
-        APP_DATA.summary = res.summary || { overview: [], followUps: [] };
-
-        APP_DATA.tracking = res.tracking || [];
-        APP_DATA.stockCheck = res.stockCheck || [];
+        terapkanDataServer(res);
         renderExtensionPanel();
 
         syncOutSessionBadge();
@@ -24347,6 +24362,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   let POD_RETRY_TIMER = null;
 
   let POD_ATTEMPT = 0;
+
+  /* F79-20261225-542 (S-45): penghitung coba-ulang lambat supaya error permanen non-auth
+     tidak menjadi loop 8 detik tanpa batas. */
+  let POD_RETRY_LAMBAT = 0;
+  const POD_RETRY_LAMBAT_MAX = 12;
 
   let POD_REQ_SEQ = 0;
 
@@ -24823,6 +24843,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         POD_ATTEMPT = 0;
 
+        POD_RETRY_LAMBAT = 0; /* S-45: ada kemajuan → hitungan coba-ulang lambat direset */
+
         const results = (res && res.results) || [];
 
         const seen = {};
@@ -24947,6 +24969,20 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (/FORBIDDEN|tidak diizinkan|AUTH_REQUIRED/i.test(pesanErr)) return;
 
     if (Object.keys(POD_PENDING).length && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+
+      POD_RETRY_LAMBAT += 1;
+
+      if (POD_RETRY_LAMBAT > POD_RETRY_LAMBAT_MAX) {
+
+        POD_RETRY_LAMBAT = 0;
+
+        if (typeof showToast === 'function') showToast('POD gagal tersimpan setelah beberapa percobaan. Tekan Simpan POD untuk mencoba lagi.');
+
+        renderPodTable();
+
+        return;
+
+      }
 
       if (POD_RETRY_TIMER) clearTimeout(POD_RETRY_TIMER);
 
@@ -26853,7 +26889,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         endSave();
 
-        if (!res || typeof res !== 'object') return;
+        /* F79-20261225-542 (S-44): respons tidak valid dulu ditelan tanpa pesan dan
+           requestId tidak dibersihkan — user menekan Simpan lagi lalu dibalas duplicate. */
+        if (!res || typeof res !== 'object') {
+          if (typeof showToast === 'function') showToast('Respons server kosong. Coba tekan Sinkron lalu ulangi.');
+          return;
+        }
 
         clearStableSaveRequestId('KAS', kasReqId);
 
