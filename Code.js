@@ -14710,7 +14710,7 @@ function adminTrackingTool_(token, aksi, data) {
     for (var i = 0; i < lastRow; i++) {
       var sinSel = String(v[i][0] || '').toUpperCase();
       var markSel = String(v[i][2] || '').toUpperCase();
-      if (i === 0 || (cariSin && sinSel.indexOf(cariSin) !== -1 && (!cariMark || markSel === cariMark))) {
+      if (i === 0 || (data && data.semua === true) || (cariSin && sinSel.indexOf(cariSin) !== -1 && (!cariMark || markSel === cariMark))) {
         baris.push({ baris: i + 1, nilai: v[i], rumus: f[i] });
       }
     }
