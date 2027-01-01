@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-534';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-535';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -4509,7 +4509,18 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   var CARTO_TILE_URL = 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5rf0_1_35d8e617fab468dff1130c8c';
   var CARTO_TILE_URL_DARK = 'https://basemaps.cartocdn.com/rastertiles/dark_all/{z}/{x}/{y}.png?key=cb1_5rf0_1_35d8e617fab468dff1130c8c';
   var OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-  var CACHE_KEY = 'CARGO_PETA_CACHE_V1';
+  /* F79-20261225-534 (A-10): cache Peta diberi namespace per user (uid + role).
+     Dulu satu kunci global 'CARGO_PETA_CACHE_V1' berisi seluruh data Peta (termasuk
+     alamat & kontak semua client) dan tidak dihapus saat logout — di perangkat
+     bersama, sesi berikutnya bisa membacanya. */
+  function petaCacheKey() {
+    try {
+      var s = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null');
+      var uid = s && s.uid ? String(s.uid) : 'anon';
+      var role = s && s.role ? String(s.role) : '';
+      return 'CARGO_PETA_CACHE_V1_' + uid + (role ? '_' + role : '');
+    } catch (e) { return 'CARGO_PETA_CACHE_V1_anon'; }
+  }
   var VIEW_KEY = 'CARGO_PETA_VIEW_V1';
   var CACHE_TTL_MS = 60000;
   /* F79-20261222-230: semantik status diperjelas.
@@ -4904,7 +4915,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function loadCache() {
     try {
-      var raw = localStorage.getItem(CACHE_KEY);
+      var raw = localStorage.getItem(petaCacheKey());
       if (!raw) return null;
       var rec = JSON.parse(raw);
       if (!rec || rec.v !== 1 || !rec.data || !rec.data.destinations) return null;
@@ -4926,7 +4937,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (!S.data || !S.data.destinations) return;
     try {
       S.data.origin = S.origin || null;
-      localStorage.setItem(CACHE_KEY, JSON.stringify({ v: 1, at: Date.now(), day: localDayKey(), data: S.data }));
+      localStorage.setItem(petaCacheKey(), JSON.stringify({ v: 1, at: Date.now(), day: localDayKey(), data: S.data }));
       _cacheGagalDiinfokan = false;
     } catch (e) {
       /* F79-20261225-453 (A9): dulu gagal simpan cache ditelan diam-diam. */
@@ -31083,6 +31094,17 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
             deleteCargoCache(session.uid);
           }
           localStorage.removeItem('CARGO_AI_CHAT_V1');
+          /* F79-20261225-534 (A-10): cache Peta ikut dibuang (dulu tertinggal di
+             perangkat dan bisa dibaca sesi berikutnya). */
+          try {
+            for (var iPeta = localStorage.length - 1; iPeta >= 0; iPeta--) {
+              var kPeta = localStorage.key(iPeta);
+              if (kPeta && kPeta.indexOf('CARGO_PETA_CACHE_V1') === 0) localStorage.removeItem(kPeta);
+            }
+          } catch (ePeta) {}
+          /* F79-20261225-534 (A-9): state halaman Alamat ikut di-reset supaya data
+             client sebelumnya tidak terbawa ke sesi berikutnya. */
+          try { if (typeof window.__cargoAlamatReset === 'function') window.__cargoAlamatReset(); } catch (eAl) {}
           if (session && String(session.role || '').toLowerCase() === 'client') {
             ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1', 'CARGO_SIN_BATCH_OVERRIDE_V1', 'CARGO_CUSTOM_MARKS_V1'].forEach(function (k) { localStorage.removeItem(k); });
           }
@@ -32973,21 +32995,27 @@ textarea::-webkit-scrollbar {
 
   window.__alSimpanAlamat = function () {
     if (!A.cur || A.busy) return;
+    /* F79-20261225-534 (A-9): item & id alamat ditangkap SEBELUM request. Respons
+       bisa datang setelah sheet ditutup atau marking lain dibuka — dulu callback
+       memakai A.cur saat itu, sehingga alamat bisa tertulis ke marking yang salah
+       atau UI melapor gagal padahal sudah tersimpan. */
+    var curMulai = A.cur;
+    var addrIdMulai = Number(A.editAddrId) || 0;
     var baru = !(Number(A.editAddrId) || 0);
     var isi = A.addrDraft != null ? A.addrDraft : (baru ? '' : ((findAddrById(A.cur, A.editAddrId) || {}).address || ''));
     var teks = String(isi).trim();
     if (teks.length < 5) { setMsg('Alamat terlalu pendek.', 'err'); renderSheet(); return; }
     A.busy = true; setMsg('Menyimpan alamat (titik dicari otomatis)...', ''); renderSheet();
-    var payload = { marking: A.cur.marking, address: teks };
+    var payload = { marking: curMulai.marking, address: teks };
     if (!baru) payload.addressId = Number(A.editAddrId);
     /* F79-20261225-504: client tidak mengirim koordinat & tidak memanggil geocode;
        server mencari titik sekali secara otomatis. */
     callApi('peta_saveAddress', payload).then(function (d) {
       A.busy = false;
       var res = d || {};
-      var idBaru = Number(res.addressId) || Number(A.editAddrId) || 0;
-      var daftar = A.cur.addresses || (A.cur.addresses = []);
-      var ada = findAddrById(A.cur, idBaru);
+      var idBaru = Number(res.addressId) || addrIdMulai || 0;
+      var daftar = curMulai.addresses || (curMulai.addresses = []);
+      var ada = findAddrById(curMulai, idBaru);
       var kontak = ada && ada.contacts ? ada.contacts : [];
       var obj = {
         addressId: idBaru, address: res.address || teks,
@@ -32999,21 +33027,30 @@ textarea::-webkit-scrollbar {
       daftar.forEach(function (a) { a.isDefault = (Number(a.addressId) === idBaru); });
       if (ada) { for (var kk in obj) ada[kk] = obj[kk]; }
       else daftar.push(obj);
-      A.cur.address = obj;
-      A.cur.addressCount = daftar.length;
-      if (A.cur.adaAlamatBaru) abaikanPromptAlamatDb(A.cur);
-      A.cur.adaAlamatBaru = false;
-      A.editAddrId = idBaru;
-      A.addrDraft = null;
-      A.cur.contacts = kontak;
-      if (!kontak.length) A.pic = [{ name: '', phone: '', main: true }];
-      else { A.pic = kontak.map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; }); }
-      setMsg(res.titik === true
+      curMulai.address = obj;
+      curMulai.addressCount = daftar.length;
+      if (curMulai.adaAlamatBaru) abaikanPromptAlamatDb(curMulai);
+      curMulai.adaAlamatBaru = false;
+      curMulai.contacts = kontak;
+      var pesanAlamat = res.titik === true
         ? 'Alamat tersimpan. Titik lokasi ditemukan otomatis.'
-        : 'Alamat tersimpan, tetapi titik lokasi tidak terdeteksi. Admin/PIC dapat melengkapinya.', res.titik === true ? 'ok' : 'err');
-      renderSheet(); render();
+        : 'Alamat tersimpan, tetapi titik lokasi tidak terdeteksi. Admin/PIC dapat melengkapinya.';
+      if (A.cur === curMulai) {
+        A.editAddrId = idBaru;
+        A.addrDraft = null;
+        if (!kontak.length) A.pic = [{ name: '', phone: '', main: true }];
+        else { A.pic = kontak.map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; }); }
+        setMsg(pesanAlamat, res.titik === true ? 'ok' : 'err');
+        renderSheet();
+      } else if (window.showToast) {
+        window.showToast(pesanAlamat);
+      }
+      render();
     }).catch(function (e) {
-      A.busy = false; setMsg(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, ''), 'err'); renderSheet();
+      A.busy = false;
+      var pesanGagalAlamat = String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, '');
+      if (A.cur === curMulai) { setMsg(pesanGagalAlamat, 'err'); renderSheet(); }
+      else if (window.showToast) { window.showToast(pesanGagalAlamat); }
     });
   };
 
@@ -33038,6 +33075,7 @@ textarea::-webkit-scrollbar {
   };
   window.__alSimpanPIC = function () {
     if (!A.cur || A.busy) return;
+    var curMulaiPic = A.cur;
     var clean = [];
     A.pic.forEach(function (p) {
       var nm = String(p.name || '').trim();
@@ -33047,19 +33085,27 @@ textarea::-webkit-scrollbar {
     });
     if (clean.length && !clean.some(function (c) { return c.main; })) clean[0].main = true;
     A.busy = true; setMsg('Menyimpan PIC...', ''); renderSheet();
-    var addrIdPIC = A.cur.address ? (Number(A.cur.address.addressId) || 0) : 0;
-    callApi('peta_saveContacts', { marking: A.cur.marking, contacts: clean, addressId: addrIdPIC }).then(function (d) {
+    var addrIdPIC = curMulaiPic.address ? (Number(curMulaiPic.address.addressId) || 0) : 0;
+    callApi('peta_saveContacts', { marking: curMulaiPic.marking, contacts: clean, addressId: addrIdPIC }).then(function (d) {
       A.busy = false;
-      A.cur.contacts = (d && d.contacts) || [];
-      var aEdit = findAddrById(A.cur, addrIdPIC);
-      if (aEdit) aEdit.contacts = A.cur.contacts;
-      if (A.cur.address) A.cur.address.contacts = A.cur.contacts;
-      A.pic = A.cur.contacts.map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; });
-      if (!A.pic.length) A.pic = [{ name: '', phone: '', main: true }];
-      setMsg('PIC tersimpan.', 'ok');
-      renderSheet(); render();
+      curMulaiPic.contacts = (d && d.contacts) || [];
+      var aEdit = findAddrById(curMulaiPic, addrIdPIC);
+      if (aEdit) aEdit.contacts = curMulaiPic.contacts;
+      if (curMulaiPic.address) curMulaiPic.address.contacts = curMulaiPic.contacts;
+      if (A.cur === curMulaiPic) {
+        A.pic = curMulaiPic.contacts.map(function (c) { return { name: c.name || '', phone: c.phone || '', main: c.main === true }; });
+        if (!A.pic.length) A.pic = [{ name: '', phone: '', main: true }];
+        setMsg('PIC tersimpan.', 'ok');
+        renderSheet();
+      } else if (window.showToast) {
+        window.showToast('PIC tersimpan.');
+      }
+      render();
     }).catch(function (e) {
-      A.busy = false; setMsg(String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, ''), 'err'); renderSheet();
+      A.busy = false;
+      var pesanGagalPic = String(e && e.message ? e.message : e).replace(/^[A-Z_]+:\s*/, '');
+      if (A.cur === curMulaiPic) { setMsg(pesanGagalPic, 'err'); renderSheet(); }
+      else if (window.showToast) { window.showToast(pesanGagalPic); }
     });
   };
 
@@ -33084,13 +33130,16 @@ textarea::-webkit-scrollbar {
       var snap = bacaSnapshotAlamat();
       if (snap) { A.items = snap.items || []; A.loaded = true; pakaiSnapshot = true; render(); }
     }
-    if (A.loaded && !force && !pakaiSnapshot) { render(); return; }
+    /* F79-20261225-534 (A-9): data diambil ulang bila sudah lewat 60 dtk, supaya
+       perubahan dari admin/perangkat lain ikut terlihat (dulu sekali muat sepanjang sesi). */
+    if (A.loaded && !force && !pakaiSnapshot && (Date.now() - (A.lastLoadAt || 0)) < 60000) { render(); return; }
     A.loading = true;
     var box = el('alamatList');
     if (box && !A.loaded) box.innerHTML = '<div class="al-empty">Memuat data alamat...</div>';
     callApi('peta_clientAlamat', {}).then(function (d) {
       A.loading = false; A.loaded = true;
       A.items = (d && d.items) || [];
+      A.lastLoadAt = Date.now();
       simpanSnapshotAlamat(A.items);
       render();
     }).catch(function (e) {
@@ -33099,6 +33148,15 @@ textarea::-webkit-scrollbar {
       var m = String(e && e.message ? e.message : e);
       if (box) box.innerHTML = '<div class="al-empty">' + esc(m.replace(/^[A-Z_]+:\s*/, '')) + '</div>';
     });
+  };
+
+  /* F79-20261225-534 (A-9): reset state halaman Alamat saat logout supaya data
+     client sebelumnya tidak terbawa ke sesi berikutnya di perangkat yang sama. */
+  window.__cargoAlamatReset = function () {
+    A.items = []; A.loaded = false; A.loading = false; A.cur = null; A.busy = false;
+    A.pic = []; A.editAddrId = 0; A.addrDraft = null; A.lastLoadAt = 0;
+    A.geo = null; A.metode = ''; A.tanggal = ''; A.msg = ''; A.msgType = '';
+    try { localStorage.removeItem(snapAlamatKey()); } catch (e) {}
   };
 
   // muat ulang saat tab Alamat dibuka (switchTab sudah memanggil hook ini)

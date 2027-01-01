@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-534';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-535';
 
 
 
@@ -10642,9 +10642,22 @@ function peta_readRoutePlanMap_() {
     if (String(r[0] == null ? '' : r[0]).trim() !== 'ROUTE_PLAN') continue;
     var key = String(r[1] == null ? '' : r[1]).trim();
     if (!key) continue;
+    var nilaiRute = null;
     try {
-      out[key] = JSON.parse(String(r[2] == null ? '' : r[2]));
-    } catch (e) {}
+      nilaiRute = JSON.parse(String(r[2] == null ? '' : r[2]));
+    } catch (e) { continue; }
+    /* F79-20261225-534 (A-6): kunci baru = "tanggal|tripId" (satu baris per trip
+       supaya rencana panjang tidak menembus 48.000 karakter per sel). Kunci lama
+       (tanggal saja) tetap dibaca supaya data lama tidak hilang. */
+    var posPisah = key.indexOf('|');
+    if (posPisah > 0) {
+      var tglKunci = key.slice(0, posPisah);
+      var tripKunci = key.slice(posPisah + 1);
+      if (!out[tglKunci]) out[tglKunci] = {};
+      out[tglKunci][tripKunci] = nilaiRute;
+    } else {
+      out[key] = nilaiRute;
+    }
   }
   return out;
 }
@@ -10681,12 +10694,13 @@ function peta_storeWrite_(type, map, legacyProp) {
   var metaKey = 'MIGRATED_' + type;
   var stamp = peta_stamp_();
   var nextRows = [];
+  var oldSame = {};
   for (var i = 0; i < existing.length; i++) {
     var r = existing[i];
     var rType = String(r[0] == null ? '' : r[0]).trim();
     var rKey = String(r[1] == null ? '' : r[1]).trim();
     if (!rType && !rKey) continue;
-    if (rType === type) continue;
+    if (rType === type) { oldSame[rKey] = r; continue; }
     if (rType === 'META' && rKey === metaKey) continue;
     nextRows.push([r[0], r[1], r[2], r[3]]);
   }
@@ -10699,6 +10713,11 @@ function peta_storeWrite_(type, map, legacyProp) {
          seluruh penyimpanan — lewati record yang kegedean saja. */
       if (type === 'ROUTE_PLAN' || type === 'RENCANA') {
         try { Logger.log('[peta] lewati ' + type + ' ' + k + ' (' + json.length + ' karakter)'); } catch (eLog) {}
+        /* F79-20261225-534 (A-6): record LAMA untuk kunci yang sama dipertahankan.
+           Dulu semua baris tipe ini dibuang lebih awal, sehingga record yang
+           dilewati ikut terhapus dan rencana tanggal itu hilang tanpa pesan. */
+        var lamaSame = oldSame[String(k)];
+        if (lamaSame) nextRows.push([lamaSame[0], lamaSame[1], lamaSame[2], lamaSame[3]]);
         return;
       }
       throw new Error('Data ' + type + ' untuk marking ' + k + ' melebihi batas sel Sheet (48.000 karakter).');
@@ -11067,8 +11086,18 @@ function peta_googleGeocode_(address, variasi) {
   var slotDate = peta_dateKey_();
   var slot = peta_takeGeocodeSlot_();
   if (!slot) return { status: 'quota' };
+  /* F79-20261225-534 (A-8): hitung SEMUA slot yang terpakai (tiap variasi alamat
+     memakai 1 slot). Dulu hanya 1 slot dikembalikan walau 3 variasi sudah dipanggil,
+     jadi kuota cepat habis saat alamat salah ketik. */
+  var slotDipakai = 1;
+  var refundSlotSemua_ = function () {
+    while (slotDipakai > 0) {
+      try { peta_refundGeocodeSlot_(slotDate); } catch (eR) {}
+      slotDipakai--;
+    }
+  };
   if (typeof Maps === 'undefined' || !Maps.newGeocoder) {
-    peta_refundGeocodeSlot_(slotDate);
+    refundSlotSemua_();
     return { status: 'error', message: 'Layanan Google Maps tidak tersedia.' };
   }
   /* F79-20261225-330: coba beberapa variasi alamat sampai dapat hasil presisi.
@@ -11086,6 +11115,7 @@ function peta_googleGeocode_(address, variasi) {
     if (vi > 0) {
       var slotLagi = peta_takeGeocodeSlot_();
       if (!slotLagi) break;
+      slotDipakai++;
     }
     var res;
     try {
@@ -11100,11 +11130,15 @@ function peta_googleGeocode_(address, variasi) {
       if (/too many|quota|limit|exceed/i.test(msg)) return { status: 'quota', message: msg };
       /* F79-20261225-280: slot dikembalikan bila panggilan gagal, supaya kuota
          tidak habis hanya karena error layanan. */
-      if (!terbaik) peta_refundGeocodeSlot_(slotDate);
+      if (!terbaik) refundSlotSemua_();
       break;
     }
     var st = String((res && res.status) || '');
-    if (st === 'OVER_QUERY_LIMIT') return terbaik ? peta_tandaiOk_(terbaik) : { status: 'quota' };
+    if (st === 'OVER_QUERY_LIMIT') {
+      if (terbaik) return peta_tandaiOk_(terbaik);
+      refundSlotSemua_();
+      return { status: 'quota' };
+    }
     if (st === 'OK') {
       var hit = peta_extractGoogle_(res, kotaTeks);
       if (hit && hit.outside) { adaOutside = true; continue; }
@@ -11118,8 +11152,9 @@ function peta_googleGeocode_(address, variasi) {
     }
   }
   if (terbaik) return peta_tandaiOk_(terbaik);
-  if (adaOutside) { peta_refundGeocodeSlot_(slotDate); return { status: 'outside' }; }
-  if (adaMismatch) { peta_refundGeocodeSlot_(slotDate); return { status: 'mismatch' }; }
+  if (adaOutside) { refundSlotSemua_(); return { status: 'outside' }; }
+  if (adaMismatch) { refundSlotSemua_(); return { status: 'mismatch' }; }
+  refundSlotSemua_();
   return { status: 'invalid' };
 }
 
@@ -13552,7 +13587,10 @@ function peta_savePlan(payload, token) {
     var updatedAt = peta_stamp_();
     var tripsIn = Array.isArray(payload && payload.trips) ? payload.trips : [];
     var poolIn = Array.isArray(payload && payload.pool) ? payload.pool : [];
-    var routePlanMap = peta_readRoutePlanMap_();
+    /* F79-20261225-534 (A-7): ROUTE_PLAN dibaca DI DALAM lock (di bawah), bukan di
+       sini. Pembacaan di luar lock membuat simpan bersamaan antar admin saling
+       menimpa (rute/jadwal tanggal lain hilang). */
+    var routePlanMap = null;
     var routeForDate = {};
     var rows = [];
     var tripCount = 0;
@@ -13605,6 +13643,7 @@ function peta_savePlan(payload, token) {
     try {
       var sheet = peta_ensurePlanSheet_(ss);
       planSheet = sheet;
+      routePlanMap = peta_readRoutePlanMap_();
       var last = sheet.getLastRow();
       if (last >= 2) {
         var colA = sheet.getRange(2, 1, last - 1, 1).getValues();
@@ -13627,8 +13666,18 @@ function peta_savePlan(payload, token) {
         SpreadsheetApp.flush();
       }
 
-      routePlanMap[date] = routeForDate;
-      peta_storeWrite_('ROUTE_PLAN', routePlanMap, '');
+      /* F79-20261225-534 (A-6): satu baris ROUTE_PLAN per TRIP (kunci "tanggal|tripId")
+         supaya rencana panjang tidak menembus batas 48.000 karakter per sel. Kunci
+         lama untuk tanggal ini (format tanggal saja) dibuang. */
+      var petaRoutePlanBaru = {};
+      Object.keys(routePlanMap || {}).forEach(function (kRute) {
+        if (kRute === date || kRute.indexOf(date + '|') === 0) return;
+        petaRoutePlanBaru[kRute] = routePlanMap[kRute];
+      });
+      Object.keys(routeForDate || {}).forEach(function (tripKunci) {
+        petaRoutePlanBaru[date + '|' + tripKunci] = routeForDate[tripKunci];
+      });
+      peta_storeWrite_('ROUTE_PLAN', petaRoutePlanBaru, '');
 
       oldDeleteStarted = true;
       for (var j = oldRows.length - 1; j >= 0; j--) {
