@@ -855,3 +855,53 @@ jalur konfirmasi usulan di klien.
 
 **Verifikasi build 550**: `node .freepi/uji-550.js` 11 asersi LULUS; 14 suite lain dijalankan ulang tanpa regresi;
 live: build 550 · admin & client login normal · 104 destinasi / 8 notes · client HWC 0 kebocoran.
+
+---
+
+## 22. RONDE 2 (c) — INVENTARIS RUMUS SHEET + PERFORMA PAYLOAD (build 551–552)
+
+### Inventaris rumus (semua sheet, lewat alat sementara yang sudah dihapus)
+
+| Sheet | Baris | Sel berumus | Letak | Bentrok dengan aplikasi? |
+|---|---|---|---|---|
+| **Mark Tracking** | 505 | 1 | A2 `=LET(...)` → array 505 baris | ya (spill) — sudah dijaga (deteksi + cadangan + proteksi) |
+| **Summary** | 34 | 1 | A1 `=LET(...)` → array | ya (spill) — **sekarang ikut dijaga** |
+| Activity Entri | 1.170 | 500 | kolom **N** (`="SIN-0"&B2`) | tidak — aplikasi menulis kolom 1–13 |
+| Master Data | 3.343 | 1 | kolom AB (`=R2*S2*T2/1000`) | tidak (di luar kolom yang ditulis) |
+| Petty Cash | 14 | 1 | B1 (`=SUM(B3:B)-SUM(C3:C)`) | tidak — aplikasi menulis baris ≥ 2 |
+| Sisanya (16 sheet) | — | 0 | — | — |
+
+**Kesimpulan**: hanya Mark Tracking & Summary yang berupa **array spill** (satu sel mengisi ratusan baris).
+Keduanya kini dipantau `sheetSpillRusak_()`; payload membawa `trackingBroken` & `summaryBroken`,
+klien menampilkan peringatan merah dengan nama sheet yang rusak.
+
+### Performa payload (diukur live, admin)
+
+`getInitialData` **957 KB · 4.065 ms** (hangat; 10–12 dtk saat cache kosong).
+
+| Bagian | Ukuran |
+|---|---|
+| activities (1.157 baris) | 271 KB |
+| masterMarkDetails (504) | 215 KB |
+| tracking (504) | 135 KB |
+| master (504) | 126 KB |
+| activityAggregates | 77 KB |
+| dimensionMap | 64 KB |
+| podPhotos | 35 KB |
+| customers (106) | 20 KB |
+| summary / floorplan / pettyCash / armada | 11 KB total |
+
+Ukuran tersebar merata di banyak field kecil (field terbesar hanya 17 KB: `trackingNote`),
+jadi memangkas satu-dua field tidak banyak menolong — perbaikan nyata butuh paginasi/endpoint terpisah
+(risiko regresi tinggi). **Rekomendasi**: biarkan dulu; cache Drive 24 jam + `notModified` sudah menahan beban.
+Bila nanti perlu: kirim `activities` lebih dari 60 hari secara terpisah (endpoint riwayat).
+
+### Perbaikan build 552
+- `sheetSpillRusak_(ss, namaSheet, barisCek)` — pengecekan generik untuk sheet spill.
+- `summaryRusak_(ss)` + flag `summaryBroken` di `getInitialData` dan `buildSyncPayload_`.
+- Klien: banner peringatan menyebut nama sheet yang rusak (Mark Tracking **atau** Summary).
+- Proteksi warning-only juga dipasang pada sheet Summary saat cadangan harian jalan.
+
+**Verifikasi build 552**: `node .freepi/uji-552.js` 12 asersi LULUS; 15 suite lain tanpa regresi;
+live: build 552 · `trackingBroken false` · `summaryBroken false` · tracking 504 · `stockCheck []` ·
+alat sementara sudah mati (`FORBIDDEN`).
