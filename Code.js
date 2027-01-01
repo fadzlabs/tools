@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-538';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-539';
 
 
 
@@ -1084,6 +1084,12 @@ function buildActivityIndex_(activities) {
 
   const latestAnyPartaiMap = {};
 
+  /* F79-20261225-539 (S-16): penanda tanggal untuk tiap "nilai terakhir". Dulu
+     latest* ditimpa oleh baris TERAKHIR di array (urutan sheet), bukan oleh baris
+     dengan tanggal terbaru — input backdate mengacaukan TN/Partai/aktivitas terakhir. */
+  const latestTnDate = {};
+  const latestPartaiDate = {};
+
   (activities || []).forEach(a => {
 
     const cleanSin = normalizeSinNum_(a.sin);
@@ -1144,9 +1150,16 @@ function buildActivityIndex_(activities) {
 
     if (!isNeutralOut) {
 
-      stats.lastActivity = a.date || '-';
+      const tglAkt = String(a.date || '');
 
-      if (a.date) stats.lastDate = a.date;
+      /* hanya maju bila tanggalnya lebih baru (atau sama) */
+      if (!stats.lastDate || (tglAkt && tglAkt >= String(stats.lastDate))) {
+
+        stats.lastActivity = a.date || '-';
+
+        if (a.date) stats.lastDate = a.date;
+
+      }
 
     }
 
@@ -1174,19 +1187,35 @@ function buildActivityIndex_(activities) {
 
     if (a.activity === 'IN' && claimInQty <= 0 && a.tnRaw) {
 
-      latestAnyTnMap[key] = a.tnRaw;
+      const tglTn = String(a.date || '');
 
-      latestInTnMap[key] = a.tnRaw;
+      if (!latestTnDate[key] || tglTn >= latestTnDate[key]) {
 
-      latestInTnBySinMap[cleanSin] = a.tnRaw;
+        latestAnyTnMap[key] = a.tnRaw;
+
+        latestInTnMap[key] = a.tnRaw;
+
+        latestInTnBySinMap[cleanSin] = a.tnRaw;
+
+        latestTnDate[key] = tglTn;
+
+      }
 
     }
 
     if (a.activity === 'IN' && claimInQty <= 0 && a.partai) {
 
-      latestAnyPartaiMap[key] = a.partai;
+      const tglPt = String(a.date || '');
 
-      latestInPartaiMap[key] = a.partai;
+      if (!latestPartaiDate[key] || tglPt >= latestPartaiDate[key]) {
+
+        latestAnyPartaiMap[key] = a.partai;
+
+        latestInPartaiMap[key] = a.partai;
+
+        latestPartaiDate[key] = tglPt;
+
+      }
 
     }
 
@@ -1636,7 +1665,74 @@ function buildMasterMarkDetails_(masterList, activities, activityIndex, precompu
 
 
 
-  const list = (masterList || []).map(m => {
+  /* F79-20261225-539 (S-14): pembagian qty aktivitas ke beberapa client dulu
+     memakai Math.round terpisah per baris, sehingga jumlah hasil bagi tidak sama
+     dengan qty sebenarnya (dan status klop/balance jadi palsu). Sekarang dipakai
+     pembagian sisa-terbesar (largest remainder) untuk seluruh baris yang berbagi
+     kunci SIN||MARK, sehingga totalnya selalu utuh. */
+  const idxPerSinMark = {};
+
+  (masterList || []).forEach((m, i) => {
+
+    const smKeyI = normalizeSinNum_(m.sinNum) + '||' + safeStr_(m.mark).toUpperCase();
+
+    if (!idxPerSinMark[smKeyI]) idxPerSinMark[smKeyI] = [];
+
+    idxPerSinMark[smKeyI].push(i);
+
+  });
+
+  function bagiSisaTerbesar_(total, ratios) {
+
+    const hasil = new Array(ratios.length).fill(0);
+
+    if (!ratios.length || total <= 0) return hasil;
+
+    const mentah = ratios.map(r => total * r);
+
+    let sisa = total;
+
+    mentah.forEach((v, i) => { hasil[i] = Math.floor(v); sisa -= hasil[i]; });
+
+    mentah.map((v, i) => ({ i: i, frac: v - Math.floor(v) }))
+
+      .sort((a, b) => b.frac - a.frac)
+
+      .forEach(o => { if (sisa > 0) { hasil[o.i] += 1; sisa -= 1; } });
+
+    return hasil;
+
+  }
+
+  const allocIn = {};
+
+  const allocOut = {};
+
+  Object.keys(idxPerSinMark).forEach(smKeyA => {
+
+    const idxList = idxPerSinMark[smKeyA];
+
+    if (idxList.length <= 1) return; /* satu client → tidak dibagi */
+
+    const st = activityStats[smKeyA];
+
+    if (!st) return;
+
+    const totalMan = manifestPerSinMark[smKeyA] || 0;
+
+    const ratios = idxList.map(i => (totalMan > 0
+
+      ? (safeNum_(masterList[i].manifestQty, 0) / totalMan)
+
+      : (1 / idxList.length)));
+
+    allocIn[smKeyA] = bagiSisaTerbesar_(st.inQty, ratios);
+
+    allocOut[smKeyA] = bagiSisaTerbesar_(st.outQty, ratios);
+
+  });
+
+  const list = (masterList || []).map((m, mIdx) => {
 
     const cleanSin = normalizeSinNum_(m.sinNum);
 
@@ -1674,9 +1770,25 @@ function buildMasterMarkDetails_(masterList, activities, activityIndex, precompu
 
 
 
-    const inQty = clientCount > 1 ? Math.round(rawInQty * shareRatio) : rawInQty;
+    let inQty;
 
-    const outQty = clientCount > 1 ? Math.round(rawOutQty * shareRatio) : rawOutQty;
+    let outQty;
+
+    const posisiBagi = clientCount > 1 ? (idxPerSinMark[smKey] || []).indexOf(mIdx) : -1;
+
+    if (posisiBagi !== -1 && allocIn[smKey]) {
+
+      inQty = allocIn[smKey][posisiBagi] || 0;
+
+      outQty = allocOut[smKey][posisiBagi] || 0;
+
+    } else {
+
+      inQty = clientCount > 1 ? Math.round(rawInQty * shareRatio) : rawInQty;
+
+      outQty = clientCount > 1 ? Math.round(rawOutQty * shareRatio) : rawOutQty;
+
+    }
 
     const balanceQty = inQty - outQty;
 
@@ -1850,25 +1962,22 @@ function buildStockDiscrepancyCheck_(masterMarkDetails, tracking) {
 
   const actMap = {};
 
+  /* F79-20261225-539 (S-15): satu kunci SIN||MARK bisa punya beberapa baris
+     (multi client / baris master ganda). Dulu baris terakhir menimpa yang lain
+     sehingga selisih dilaporkan palsu. Sekarang dijumlahkan. */
   (masterMarkDetails || []).forEach(d => {
 
     const k = normalizeSinNum_(d.sinNum) + '||' + safeStr_(d.mark).toUpperCase();
 
-    actMap[k] = {
+    const cur = actMap[k] || { sin: d.sin, mark: d.mark, client: d.client, calcIn: 0, calcOut: 0, calcBal: 0 };
 
-      sin: d.sin,
+    cur.calcIn += safeNum_(d.inQty, 0);
 
-      mark: d.mark,
+    cur.calcOut += safeNum_(d.outQty, 0);
 
-      client: d.client,
+    cur.calcBal += safeNum_(d.balanceQty, 0);
 
-      calcIn: safeNum_(d.inQty, 0),
-
-      calcOut: safeNum_(d.outQty, 0),
-
-      calcBal: safeNum_(d.balanceQty, 0)
-
-    };
+    actMap[k] = cur;
 
   });
 
@@ -1882,9 +1991,14 @@ function buildStockDiscrepancyCheck_(masterMarkDetails, tracking) {
 
     const calc = actMap[k];
 
+    /* F79-20261225-539 (S-15): baris tracking tanpa padanan di master tidak bisa
+       dibandingkan — dulu dianggap balance 0 sehingga selalu muncul sebagai selisih. */
+
+    if (!calc) return;
+
     const sheetBal = safeNum_(t.balanceQty, 0);
 
-    const calcBal = calc ? calc.calcBal : 0;
+    const calcBal = calc.calcBal;
 
     if (sheetBal !== calcBal) {
 
@@ -6140,9 +6254,6 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
       }
     }
 
-    /* B-9: catat PENDING dulu supaya retry tidak menulis dobel */
-    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'KLAIM-HILANG', 1);
-
     const cleanSin = normalizeSinNum_(sinNum);
     const markRaw = safeStr_(mark);
     const markUp = markRaw.toUpperCase();
@@ -6180,8 +6291,14 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     const priorClaim = claimRows.reduce((s, a) => s + parseLostInQtyTag_(a.remark), 0);
     const target = claimRows[0] || null;
 
+    /* B-9 + F79-20261225-539 (S-35): PENDING dicatat setelah validasi lolos (dulu
+       sebelum validasi, jadi setiap permintaan tidak valid meninggalkan baris PENDING
+       yatim di Request_Log) dan ditutup juga pada jalur tanpa perubahan. */
+    const rowLogB9_ = reqLogMulai_(reqSheet, reqId, 'KLAIM-HILANG', 1);
+
     const noChange = qtyBaru === priorClaim && (qtyBaru === 0 ? claimRows.length === 0 : claimRows.length === 1);
     if (noChange) {
+      if (reqId) reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'KLAIM-HILANG', 1);
       const sameActivities = getActivitiesData_(ss);
       return JSON.parse(JSON.stringify(buildSyncPayload_(ss, sameActivities, true)));
     }
@@ -6346,17 +6463,33 @@ function savePettyCash(entry, token) {
 
         const outAmt = safeNum_(payload.outAmt, 0);
 
+        /* F79-20261225-539 (S-36): dulu hanya menolak bila KEDUANYA ≤ 0, sehingga
+           nominal negatif lolos (dibuang diam-diam) dan kas masuk+keluar bisa terisi
+           bersamaan. Tanggal juga tidak pernah divalidasi di jalur edit. */
+        if (inAmt < 0 || outAmt < 0) throw new Error('Nominal kas tidak boleh negatif.');
+
+        if (inAmt > 0 && outAmt > 0) throw new Error('Pilih salah satu: kas masuk ATAU kas keluar.');
+
         if (inAmt <= 0 && outAmt <= 0) throw new Error('Isi nominal lebih dari 0');
+
+        if (inAmt > 1e12 || outAmt > 1e12) throw new Error('Nominal kas terlalu besar.');
+
+        /* tanggal dari sel bisa berupa Date → normalkan lewat safeStr_ dulu */
+        const tglDariPayload = (payload.date === undefined || payload.date === null) ? '' : String(payload.date).trim();
+
+        const tglEdit = tglDariPayload || safeStr_(cur[0], tz);
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(tglEdit)) throw new Error('Tanggal kas tidak valid (format YYYY-MM-DD).');
 
         sheet.getRange(rowNumber, 1, 1, 4).setValues([[
 
-          payload.date || cur[0],
+          tglEdit,
 
           inAmt > 0 ? inAmt : '',
 
           outAmt > 0 ? outAmt : '',
 
-          safeStr_(payload.remark)
+          escapeSheetText_(safeStr_(payload.remark))
 
         ]]);
 
@@ -11503,7 +11636,10 @@ function peta_getTujuan(token) {
     try { peta_pastikanTriggerHarian_(); } catch (eTrg) {}
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheets = peta_ensureSheets_(ss);
-    peta_rapikanAlamatOnce_();
+    /* F79-20261225-539 (S-23): perapian duplikat Address Book (menghapus baris)
+       hanya boleh dipicu admin. Dulu peta_getTujuan (boleh role client) ikut
+       memicunya sehingga sesi client bisa menjalankan operasi destruktif. */
+    if (!sessionPeta || sessionPeta.role !== 'client') peta_rapikanAlamatOnce_();
     var book = peta_readAddressBook_(sheets.address);
     var origin = peta_readOrigin_(sheets.settings);
     var confirmData = peta_readConfirmMap_();
@@ -14044,9 +14180,24 @@ function peta_recalcHarian() {
         return { nama: a.nama, kapasitasCbm: a.kapasitasCbm || 0 };
       })
     };
-    var map = {};
-    map[besok] = hasil;
-    peta_storeWrite_('HARIAN', map, 'PETA_HARIAN_V1');
+    /* F79-20261225-539 (S-28): simpan dengan MENGGABUNG rekap lama. Dulu map
+       berisi satu kunci saja sehingga rekap tanggal lain hilang setiap kali job
+       jalan. Jumlah jadwal juga dibatasi (jadwalBesok bisa ratusan baris dan
+       menembus batas 48.000 karakter per sel di peta_storeWrite_). */
+    var mapLama = {};
+    try {
+      var bacaLama = peta_storeRead_('HARIAN', 'PETA_HARIAN_V1');
+      if (bacaLama && typeof bacaLama === 'object') mapLama = bacaLama;
+    } catch (eLamaH) {}
+    hasil.jadwalBesok = (hasil.jadwalBesok || []).slice(0, 200);
+    mapLama[besok] = hasil;
+    /* simpan maksimal 7 tanggal terbaru supaya tidak tumbuh tanpa batas */
+    var tanggalHarian = Object.keys(mapLama).sort();
+    while (tanggalHarian.length > 7) {
+      var buang = tanggalHarian.shift();
+      if (buang !== besok) delete mapLama[buang];
+    }
+    peta_storeWrite_('HARIAN', mapLama, 'PETA_HARIAN_V1');
     return hasil;
   } finally {
     try { lock.releaseLock(); } catch (eRel) {}

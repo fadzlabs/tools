@@ -518,3 +518,21 @@ eskalasi formula nyata di Google Sheets, perilaku lock lintas-pengguna, dan apak
 
 **Sisa temuan**: SEDANG 12 (S-14 qty multi-client, S-15 stockCheck false positive, S-16 urutan "terakhir", S-20/23/25/28/30/31/33/35/36/37/38), RENDAH 26.
 
+---
+
+## 11. PERBAIKAN BUILD 539
+
+| Temuan | Perubahan |
+|---|---|
+| **S-14** qty multi-client | `buildMasterMarkDetails_` memakai pembagian **sisa-terbesar** (largest remainder) per `SIN\|\|MARK` → jumlah qty hasil bagi selalu sama dengan qty sebenarnya (dulu `Math.round` terpisah per baris: 3 client, qty 5 → total 6) |
+| **S-15** stockCheck | `buildStockDiscrepancyCheck_` menjumlahkan semua baris berkunci sama (dulu baris terakhir menimpa) dan melewati baris tracking yang tidak punya padanan master (dulu dianggap balance 0 → selisih palsu) |
+| **S-16** "terakhir" | `buildActivityIndex_` menyimpan tanggal pembanding untuk TN/Partai/`lastActivity`/`lastDate` → nilai terakhir ikut **tanggal**, bukan urutan baris sheet |
+| **S-23** rapikan alamat | `peta_rapikanAlamatOnce_()` (menghapus baris Address Book) hanya dipicu bila pemanggil bukan role client |
+| **S-28** rekap harian | `peta_recalcHarian` menggabung rekap lama (bukan menulis map 1 kunci), `jadwalBesok` dibatasi 200, simpan maksimal 7 tanggal terbaru |
+| **S-35** PENDING yatim | `setSinLostNotIn` mencatat PENDING **setelah** validasi lolos dan menutupnya juga pada jalur `noChange` |
+| **S-36** kas edit | tolak nominal negatif, tolak masuk+keluar bersamaan, batas 1e12, validasi tanggal (`safeStr_` untuk sel Date), remark di-escape |
+
+**Verifikasi build 539**: `node .freepi/uji-540.js` (10 asersi: total qty utuh 5 untuk 3 client, sebaran 2/2/1, klop terdeteksi, satu client tak berubah, dua baris master dijumlahkan, selisih nyata tetap dilaporkan, tracking tanpa master dilewati) + `node .freepi/uji-541.js` (18 asersi: S-16 dua urutan array memberi hasil sama, S-23/S-28/S-35/S-36). Tujuh suite dijalankan, semua LULUS.
+
+**Sisa temuan**: SEDANG 5 (S-25 properti konfirmasi 9 KB, S-31 cache alamat terlalu sering bump, S-33 syncFloorplanItems, S-37 getAuditLog, S-38 audit armada/dimensi), RENDAH 26.
+
