@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-549';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-550';
 
 
 
@@ -9287,13 +9287,16 @@ function execAiTool_(ctx, toolName, args) {
 
     const stockMap = {};
 
+    /* F79-20261225-550: aturan netral disamakan dengan seluruh sistem — baris
+       [GAGAL:*] tidak mengurangi stok, [RETUR]/[PENYEIMBANG] tidak menambah.
+       Dulu tool ini memakai aturan lama sehingga usulan OUT bisa ditolak/diterima salah. */
     activities.forEach(act => {
 
       const stockKey = normalizeSinNum_(act.sin) + '||' + safeStr_(act.client).toUpperCase();
 
-      if (act.activity === 'IN' && !isLostInClaimRow_(act.remark)) stockMap[stockKey] = (stockMap[stockKey] || 0) + safeNum_(act.actualPackages, 0);
+      if (act.activity === 'IN' && !isLostInClaimRow_(act.remark) && !isReturRowRemark_(act.remark) && !isPenyeimbangRowRemark_(act.remark)) stockMap[stockKey] = (stockMap[stockKey] || 0) + safeNum_(act.actualPackages, 0);
 
-      else if (act.activity === 'OUT') stockMap[stockKey] = (stockMap[stockKey] || 0) - safeNum_(act.actualPackages, 0);
+      else if (act.activity === 'OUT' && !isGagalRowRemark_(act.remark)) stockMap[stockKey] = (stockMap[stockKey] || 0) - safeNum_(act.actualPackages, 0);
 
     });
 
@@ -10249,21 +10252,54 @@ function askAssistant(history, message, context, token) {
 
   const rateKey = 'AI_RATE_' + devId;
 
-  const curCount = Number(cache.get(rateKey) || '0');
+  /* F79-20261225-550: hitungan pemakaian asisten dibuat atomik (dulu baca-tambah-tulis
+     tanpa lock → permintaan paralel lolos) dan ditambah batas global per jam, karena
+     deviceId datang dari klien sehingga bisa diputar untuk melewati batas per-perangkat. */
+  var lockAi = LockService.getScriptLock();
 
-  if (curCount >= 30) {
+  var dapatAi = false;
 
-    return {
+  try { dapatAi = lockAi.tryLock(3000); } catch (eAi) { dapatAi = false; }
 
-      reply: 'Batas pemakaian asisten tercapai (maksimal 30 pesan per jam per perangkat). Silakan coba lagi nanti.',
+  try {
 
-      proposals: []
+    const curCount = Number(cache.get(rateKey) || '0');
 
-    };
+    if (curCount >= 30) {
+
+      return {
+
+        reply: 'Batas pemakaian asisten tercapai (maksimal 30 pesan per jam per perangkat). Silakan coba lagi nanti.',
+
+        proposals: []
+
+      };
+
+    }
+
+    const globalCount = Number(cache.get('AI_RATE_ALL') || '0');
+
+    if (globalCount >= 300) {
+
+      return {
+
+        reply: 'Batas pemakaian asisten per jam (300 pesan) tercapai. Silakan coba lagi nanti.',
+
+        proposals: []
+
+      };
+
+    }
+
+    cache.put(rateKey, String(curCount + 1), 3600);
+
+    cache.put('AI_RATE_ALL', String(globalCount + 1), 3600);
+
+  } finally {
+
+    if (dapatAi) { try { lockAi.releaseLock(); } catch (eAi2) {} }
 
   }
-
-  cache.put(rateKey, String(curCount + 1), 3600);
 
 
 
