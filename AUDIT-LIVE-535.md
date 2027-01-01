@@ -671,3 +671,51 @@ Belum diuji live (butuh skenario tulis yang mengubah data nyata): S-9, S-24, S-2
 - `clasp run` tetap tidak bisa: Apps Script API menolak (`403 PERMISSION_DENIED`) karena script menempel di GCP project bawaan Google sedangkan token clasp memakai project clasp. Syarat agar bisa: script dipindah ke GCP project standar + OAuth client sendiri (`clasp login --use-project-scopes --creds ...`) + deployment API Executable.
 - ID spreadsheet berhasil dibaca lewat `projects.get` (`parentId`, judul "Recap Fitur Kargo"), tetapi token clasp hanya punya scope `drive.file` → tidak boleh membaca sel spreadsheet.
 
+
+---
+
+## 16. KASUS DATA SIN-033 / C99/BSMG + bug antrean Re-Del (build 543–545)
+
+### Bug antrean Re-Del (build 543)
+Kartu & antrean OUT dicocokkan per `SIN||mark`, sehingga dua baris gagal kirim dengan marking sama
+(dua armada) dianggap satu: terlihat masuk antrean dua, tapi hanya satu yang terbaca.
+Perbaikan: `outQueueKey_()` menyertakan nomor baris induk untuk item Re-Del
+(`33||C99/BSMG||#R1154`); cek duplikat, penanda "Di antrean", dan kunci `OUT_STEPS_MAP` ikut memakai induk.
+Uji: `.freepi/uji-545.js` (8 asersi).
+
+### Koreksi data lewat API (30/12 gagal kirim → 31/12 Re-Del terkirim)
+| Baris | Tanggal | Aktivitas | Qty | Remark |
+|---|---|---|---|---|
+| 1154 | 2026-12-30 | OUT | 74 | `[GAGAL:ARM] Tutup` |
+| 1155 | 2026-12-30 | OUT | 9 | `[GAGAL:ARM] Tutup` |
+| 1156 | 2026-12-31 | OUT | 74 | `[REDEL:#1154]` |
+| 1157 | 2026-12-31 | IN | 74 | `[PENYEIMBANG:#1156]` |
+| 1158 | 2026-12-31 | OUT | 9 | `[REDEL:#1155]` |
+| 1159 | 2026-12-31 | IN | 9 | `[PENYEIMBANG:#1158]` |
+
+Dibuat lewat `saveActivityBatch` → `markGagalKirim` (ARM, "Tutup") → `saveActivityBatch` (Re-Del).
+Hasil aplikasi: in 83 · out 83 · balance 0 · `stockCheck` kosong.
+
+### Insiden sheet Mark Tracking (dan pemulihannya)
+Sheet `Mark Tracking` ternyata **satu rumus `=LET(...)` raksasa di A2** yang menghasilkan array (504 baris).
+Menulis 6 sel di baris 325 membuat ekspansi array terhalang → `#REF!` dan seluruh hasil rumus hilang.
+Pemulihan: sel-sel itu dikosongkan (`setFormula('')`) → rumus langsung mengisi lagi 504 baris.
+
+### Perbaikan rumus Mark Tracking
+Rumus lama tidak pernah membaca kolom Remark (`Activity Entri` kolom J), sehingga:
+- baris `[GAGAL:*]` ikut dihitung sebagai **delivered**, dan
+- baris `[PENYEIMBANG:*]` / `[RETUR:*]` ikut dihitung sebagai **received**.
+
+Ditambahkan ke rumus: variabel `ae_remark` + penanda `ae_void`, `ae_gagal`, `ae_penyeimbang`, `ae_retur`;
+kondisi itu dipakai di `in_col`, `out_col`, dan `pod_col`. Hasil setelah perbaikan
+(SIN-033 / C99/BSMG): manifest 83 · received 83 · variance 0 · delivered 83 · balance 0 · pending POD 83 · status "On Progress".
+
+### Alat sementara yang dipakai (sudah dihapus, build 545)
+`adminTrackingTool_` (baca/tulis rumus + nilai sheet Mark Tracking, khusus admin) dipasang di build 544
+untuk membaca & memperbaiki rumus, lalu **dihapus di build 545** — sudah diverifikasi mati:
+`FORBIDDEN: Fungsi tidak tersedia.`
+
+**Verifikasi akhir (build 545, live)**: tracking 504 baris · `stockCheck` kosong ·
+BSMG SIN-033 manifest 83 / received 83 / delivered 83 / balance 0 / "On Progress" ·
+11 baris aktivitas BSMG utuh (termasuk 2 gagal kirim + 2 Re-Del + 2 penyeimbang) ·
+11 suite uji (`uji-536`…`uji-545`) semua LULUS.
