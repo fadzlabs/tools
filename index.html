@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-551';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-552';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15423,6 +15423,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   window.terapkanDataServer = function (res) {
     if (!res || typeof res !== 'object') return;
     if (typeof res.trackingBroken === 'boolean') APP_DATA.trackingBroken = res.trackingBroken;
+    if (typeof res.summaryBroken === 'boolean') APP_DATA.summaryBroken = res.summaryBroken;
     if (Array.isArray(res.activities)) APP_DATA.activities = res.activities;
     if (typeof applyCargoAggregates === 'function' && Array.isArray(res.activityAggregates)) applyCargoAggregates(APP_DATA.activities, res.activityAggregates);
     if (Array.isArray(res.masterMarkDetails)) APP_DATA.masterMarkDetails = res.masterMarkDetails;
@@ -28020,11 +28021,12 @@ const KAS_PER_PAGE = 20;
        rumusnya tertimpa), tampilkan peringatan — dulu aplikasi diam saja dan
        stockCheck malah tampak bersih. */
     if (box && count && list) {
-      if (APP_DATA.trackingBroken === true) {
+      if (APP_DATA.trackingBroken === true || APP_DATA.summaryBroken === true) {
+        const namaRusak = APP_DATA.trackingBroken === true ? 'Mark Tracking' : 'Summary';
         count.textContent = '!';
         box.style.display = 'block';
         box.style.borderLeftColor = 'var(--over)';
-        list.innerHTML = '<div class="extension-warning-item" style="font-weight:700;">Sheet <b>Mark Tracking</b> rusak atau kosong (mis. #REF! karena area rumusnya tertimpa). Data tracking tidak terbaca — admin dapat memulihkannya dari sheet cadangan <b>Mark Tracking Backup</b>.</div>';
+        list.innerHTML = '<div class="extension-warning-item" style="font-weight:700;">Sheet <b>' + namaRusak + '</b> rusak atau kosong (mis. #REF! karena area rumusnya tertimpa). Datanya tidak terbaca — perbaiki rumusnya di sheet (kosongkan sel yang menghalangi) atau admin dapat memulihkan Mark Tracking dari sheet cadangan <b>Mark Tracking Backup</b>.</div>';
       } else {
         box.style.borderLeftColor = '';
         count.textContent = String(diffs.length);

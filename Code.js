@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-551';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-552';
 
 
 
@@ -185,7 +185,6 @@ var CARGO_AUTH_POLICY_ = {
   peta_clientAlamatLog: ['admin', 'client'],
   peta_clientAlamatLogCsv: ['admin', 'client'],
   peta_saveNote: ['admin'],
-  adminSheetInventory_: ['admin'],
   adminTrackingJaga_: ['admin'],
   peta_syncInfo: ['admin'],
   ai_saranRute: ['admin'],
@@ -1012,6 +1011,8 @@ function getInitialData(token, expectedRevision) {
       /* F79-20261225-546: tandai bila sheet Mark Tracking rusak/kosong supaya klien
          bisa menampilkan peringatan (dulu diam saja dan stockCheck tampak bersih). */
       trackingBroken: trackingRusak_(ss),
+
+      summaryBroken: summaryRusak_(ss),
 
       appName: 'Cargo Tally & Warehouse OS',
 
@@ -4563,6 +4564,7 @@ function buildSyncPayload_(ss, activities, duplicate) {
     success: true,
     duplicate: duplicate === true,
     trackingBroken: trackingRusak_(ss),
+    summaryBroken: summaryRusak_(ss),
     masterMarkDetails: masterMarkDetails,
     floorplan: floorplan,
     activities: trimActivitiesForClient_(acts),
@@ -10689,7 +10691,6 @@ function levenshtein_(a, b) {
 // Front-end di Netlify memanggil fungsi yang sama lewat fetch POST text/plain,
 // bukan google.script.run. Auth tetap per fungsi (token), sama seperti HtmlService.
 var CARGO_API_ALLOWED_ = {
-  adminSheetInventory_: true, /* SEMENTARA */
   adminTrackingJaga_: true,
   login: true,
   authStatus: true,
@@ -14773,15 +14774,25 @@ function peta_dismissAlamatDb(payload, token) {
    → #REF! dan seluruh baris hilang. Aplikasi tidak pernah menulis ke sheet ini,
    jadi risikonya dari tangan manusia / proses lain. */
 
-function trackingRusak_(ss) {
+/* F79-20261225-552: pengecekan generik untuk sheet hasil rumus spill (=LET(...) di A1/A2).
+   Dipakai Mark Tracking (A2) dan Summary (A1); keduanya satu rumus array besar. */
+function sheetSpillRusak_(ss, namaSheet, barisCek) {
   try {
-    var sh = ss.getSheetByName(SHEET_NAMES.TRACKING);
+    var sh = ss.getSheetByName(namaSheet);
     if (!sh) return true;
     if (sh.getLastRow() < 2) return true;
-    var a2 = String(sh.getRange(2, 1).getValue() || '');
-    if (a2.indexOf('#') === 0 || /error/i.test(a2)) return true;
+    var sel = String(sh.getRange(barisCek || 2, 1).getValue() || '');
+    if (sel.indexOf('#') === 0 || /error/i.test(sel)) return true;
     return false;
   } catch (e) { return false; }
+}
+
+function trackingRusak_(ss) {
+  return sheetSpillRusak_(ss, SHEET_NAMES.TRACKING, 2);
+}
+
+function summaryRusak_(ss) {
+  return sheetSpillRusak_(ss, SHEET_NAMES.SUMMARY, 1);
 }
 
 function pastikanProteksiTracking_(sh) {
@@ -14804,6 +14815,7 @@ function backupMarkTracking_(ss) {
     var sh = ss.getSheetByName(SHEET_NAMES.TRACKING);
     if (!sh) return { ok: false, alasan: 'sheet tidak ada' };
     pastikanProteksiTracking_(sh);
+    try { var shSum = ss.getSheetByName(SHEET_NAMES.SUMMARY); if (shSum) pastikanProteksiTracking_(shSum); } catch (eSumPro) {}
     if (trackingRusak_(ss)) return { ok: false, alasan: 'sheet sedang rusak/kosong — cadangan tidak ditimpa' };
     var last = sh.getLastRow();
     var cols = Math.max(sh.getLastColumn(), 14);
@@ -14857,55 +14869,4 @@ function adminTrackingJaga_(token, aksi) {
   if (aksi === 'backup') return backupMarkTracking_(ss);
   if (aksi === 'pulihkan') return pulihkanMarkTracking_(ss);
   throw new Error('Aksi tidak dikenal.');
-}
-
-/* ===== SEMENTARA (akan dihapus): inventaris rumus semua sheet, READ-ONLY ===== */
-function adminSheetInventory_(token, namaSheet, barisLihat) {
-  requireAuth_(token, 'adminSheetInventory_');
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (namaSheet) {
-    var shT = ss.getSheetByName(String(namaSheet));
-    if (!shT) throw new Error('Sheet tidak ada: ' + namaSheet);
-    var nT = Number(barisLihat) || 2;
-    var fT = shT.getRange(nT, 1, 1, Math.min(shT.getLastColumn(), 20)).getFormulas()[0];
-    var vT = shT.getRange(nT, 1, 1, Math.min(shT.getLastColumn(), 20)).getValues()[0];
-    var daftar = [];
-    for (var k = 0; k < fT.length; k++) {
-      if (fT[k] || vT[k] !== '') daftar.push({ kolom: k + 1, huruf: String.fromCharCode(65 + k), nilai: String(vT[k]).slice(0, 40), rumus: fT[k] ? String(fT[k]).slice(0, 160) : '' });
-    }
-    return { baris: nT, sel: daftar };
-  }
-  var out = [];
-  ss.getSheets().forEach(function (sh) {
-    try {
-      var lr = sh.getLastRow();
-      var lc = sh.getLastColumn();
-      var info = {
-        nama: sh.getName(),
-        baris: lr,
-        kolom: lc,
-        selBerumus: 0,
-        contohRumus: '',
-        kolomRumus: []
-      };
-      if (lr > 0 && lc > 0) {
-        var f = sh.getRange(1, 1, Math.min(lr, 3000), Math.min(lc, 30)).getFormulas();
-        var kolomSet = {};
-        for (var i = 0; i < f.length; i++) {
-          for (var j = 0; j < f[i].length; j++) {
-            if (f[i][j]) {
-              info.selBerumus++;
-              if (!info.contohRumus) info.contohRumus = String(f[i][j]).slice(0, 100);
-              kolomSet[String.fromCharCode(65 + j)] = true;
-            }
-          }
-        }
-        info.kolomRumus = Object.keys(kolomSet);
-      }
-      out.push(info);
-    } catch (e) {
-      out.push({ nama: sh.getName(), error: String(e && e.message ? e.message : e) });
-    }
-  });
-  return { sheets: out };
 }
