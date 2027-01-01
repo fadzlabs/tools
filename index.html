@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-547';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-548';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15431,7 +15431,6 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (Array.isArray(res.tracking)) APP_DATA.tracking = res.tracking;
     if (Array.isArray(res.stockCheck)) APP_DATA.stockCheck = res.stockCheck;
   };
-  function terapkanDataServer(res) { window.terapkanDataServer(res); }
 
   /* F79-20261225-537 (B-10): kosongkan seluruh state aplikasi di memori saat sesi
      berakhir, supaya data user sebelumnya tidak tampil ke user berikutnya di tab
@@ -16571,7 +16570,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
                 <div class="queue-info-qty" style="color:${col.hex};">${q.qty} Koli</div>
 
-                <button type="button" class="btn btn-outline btn-sm" style="padding:1px 8px; font-size:10.5px;" data-queue-key="${escapeHtml(String(q.sinNum) + '||' + q.mark)}" onclick="discardOutQueueFromBtn(this)">Buang</button>
+                <button type="button" class="btn btn-outline btn-sm" style="padding:1px 8px; font-size:10.5px;" data-queue-key="${escapeHtml(outQueueKey_(q))}" onclick="discardOutQueueFromBtn(this)">Buang</button>
 
               </div>
 
@@ -18120,6 +18119,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     showToast(SEARCH_ALL_SINS ? 'Pencarian lintas semua SIN aktif' : 'Pencarian fokus ke SIN tercentang');
 
+  }
+
+  /* F79-20261225-548 (regresi R-25): mark custom yang SUDAH ada di Master Data tidak boleh
+     ditampilkan dua kali (kartu ganda + total manifest dihitung dobel). */
+  function customMarksTersisa() {
+    const ada = new Set((APP_DATA.master || []).map(m => String(m.sinNum) + '||' + String(m.mark).toUpperCase()));
+    return (CUSTOM_MARKS || []).filter(c => !ada.has(String(c.sinNum) + '||' + String(c.mark).toUpperCase()));
   }
 
   function updateHideKlopChip(hiddenCount) {
@@ -21952,9 +21958,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
        renderTallyList, jadi basi setelah +1 / ketik qty langsung. Jadwalkan
        render ulang setelah jeda idle (applyTallyResort sudah menahan saat mengetik). */
 
+    /* F79-20261225-548 (regresi R-24): jeda diperpanjang ke TALLY_FREEZE_MS supaya daftar
+       tidak bergeser tepat setelah ketukan +1 (dulu 400 ms → kartu melompat ke atas dan
+       ketukan berikutnya mengenai kartu lain). */
     if (HIDE_KLOP_IN_TALLY && !IS_SAVING && typeof scheduleTallyResort === 'function') {
 
-      scheduleTallyResort(400);
+      scheduleTallyResort(typeof TALLY_FREEZE_MS === 'number' ? TALLY_FREEZE_MS : 3000);
 
     }
 
@@ -22005,7 +22014,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const sourceMaster = (APP_DATA.master || []).filter(m => sinSet.has(m.sinNum));
 
-    const sourceCustom = CUSTOM_MARKS.filter(c => sinSet.has(c.sinNum));
+    const sourceCustom = customMarksTersisa().filter(c => sinSet.has(c.sinNum));
 
     const allItems = [...sourceMaster, ...sourceCustom];
 
@@ -22477,7 +22486,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const activeSinSet = new Set(activeSins);
 
-    const allMaster = [...(APP_DATA.master || []), ...CUSTOM_MARKS];
+    const allMaster = [...(APP_DATA.master || []), ...customMarksTersisa()];
 
     let sourceItems = [];
 
@@ -23233,7 +23242,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         const vehClearEl = document.getElementById('inVehicle');
         if (vehClearEl) vehClearEl.value = '';
         renderInArmadaHint();
-        terapkanDataServer(res);
+        window.terapkanDataServer(res);
         renderExtensionPanel();
 
         Object.keys(DRAFT_COUNTS).forEach(k => {
@@ -24082,7 +24091,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (!item) return;
 
-    const key = String(item.sinNum) + '||' + item.mark;
+    const key = outQueueKey_(item); /* F79-20261225-548 (regresi R-06): ikut kunci per induk */
 
     const cap = item.maxStock !== undefined ? item.maxStock : Infinity;
 
@@ -24190,7 +24199,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const key = String(el.dataset.queueKey || '');
 
-    const idx = OUT_QUEUE.findIndex(q => String(q.sinNum) + '||' + q.mark === key);
+    const idx = OUT_QUEUE.findIndex(q => outQueueKey_(q) === key);
 
     if (idx < 0) return;
 
@@ -24317,7 +24326,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         document.getElementById('outSessionNo').value = 'AUTO';
 
-        terapkanDataServer(res);
+        window.terapkanDataServer(res);
         renderExtensionPanel();
 
         syncOutSessionBadge();

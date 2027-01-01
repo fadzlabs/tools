@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-547';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-548';
 
 
 
@@ -264,14 +264,21 @@ function getMasterRingkasUntukScope_(ss) {
   var head = header.map(function (h) { return String(h == null ? '' : h).trim(); });
   var idxSin = head.indexOf('Code LCL');
   var idxMark = head.indexOf('Shipping marks');
+  var idxMarkCat = head.indexOf('Mark Catagory');
   var idxCust = head.indexOf('Customer');
   if (idxSin < 0 || idxMark < 0 || idxCust < 0) return [];
   var colSin = sheet.getRange(2, idxSin + 1, last - 1, 1).getValues();
   var colMark = sheet.getRange(2, idxMark + 1, last - 1, 1).getValues();
+  /* F79-20261225-548 (regresi S-5): getMasterSummary_ memakai 'Mark Catagory'
+     lebih dulu (baris 3177), lalu 'Shipping marks'. Pembaca ringan ini tadi hanya
+     'Shipping marks', sehingga pairCount bisa 0 → login client ditolak padahal
+     akunnya sah. Logikanya disamakan persis. */
+  var colMarkCat = idxMarkCat >= 0 ? sheet.getRange(2, idxMarkCat + 1, last - 1, 1).getValues() : null;
   var colCust = sheet.getRange(2, idxCust + 1, last - 1, 1).getValues();
   var out = [];
   for (var i = 0; i < last - 1; i++) {
-    out.push({ sinNum: colSin[i][0], mark: colMark[i][0], customer: colCust[i][0] });
+    var markPakai = (colMarkCat && String(colMarkCat[i][0] || '').trim()) ? colMarkCat[i][0] : colMark[i][0];
+    out.push({ sinNum: colSin[i][0], mark: markPakai, customer: colCust[i][0] });
   }
   return out;
 }
@@ -1616,7 +1623,10 @@ function activityDateToIso_(dateStr) {
 
   if (m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
 
-  m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/);
+  /* F79-20261225-548: terima juga bentuk dengan jam di belakang ('25/12/2026 14:30'). */
+  const sTanpaJam = s.replace(/[ T]\d{1,2}[:.]\d{2}([:.]\d{2})?\s*$/, '').trim();
+
+  m = sTanpaJam.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})$/);
 
   if (m) {
 
@@ -1656,9 +1666,10 @@ function trimActivitiesForClient_(activities) {
 
     const iso = activityDateToIso_(a && a.date);
 
-    /* F79-20261225-541 (R-10): tanggal yang tidak terbaca tidak lagi selalu lolos
-       (dulu `!iso` membuat baris bertanggal aneh selalu terkirim ke client). */
-    return Boolean(iso) && iso >= cutoffStr;
+/* F79-20261225-548 (regresi R-10): baris bertanggal kosong/aneh DIPERTAHANKAN.
+       R-10 membuatnya terbuang sehingga baris lama / input manual lenyap dari layar
+       admin & klien padahal masih dihitung di agregat & stok. */
+    return !iso || iso >= cutoffStr;
 
   });
 
@@ -4023,6 +4034,12 @@ function saveActivityBatch(payload, token) {
 
       const rawQty = item.actualQty;
 
+      /* F79-20261225-548 (regresi S-12): dulu seluruh blok validasi dilewati ketika
+         actualQty === '' sehingga qty 0 bisa masuk ledger. */
+      if (rawQty === undefined || rawQty === null || String(rawQty).trim() === '') {
+        throw new Error(`Qty ${actType} kosong untuk mark ${safeStr_(item.mark)}.`);
+      }
+
       if (rawQty !== undefined && rawQty !== null && rawQty !== '') {
 
         const n = Number(rawQty);
@@ -4565,9 +4582,11 @@ function verifyActivityExpected_(targetRow, expected) {
 
   const expSin = normalizeSinNum_(expected.sin);
 
-  /* F79-20261225-541 (R-13): SIN yang tidak bisa dinormalkan (mis. 'ABC') dulu
-     membuat cek SIN dilewati sama sekali → verifikasi identitas baris bisa dibobol. */
+  /* F79-20261225-541 (R-13) + F79-20261225-548: normalizeSinNum_ mengembalikan huruf
+     besar apa adanya untuk SIN non-numerik, jadi guard `!expSin` saja tidak cukup.
+     Bentuknya harus angka atau kode huruf-angka (mis. 'SMG-9'). */
   if (!expSin) return false;
+  if (!/^(\d+|[A-Z]+-\d+)$/.test(expSin)) return false;
 
   const expMark = safeStr_(expected.mark).toUpperCase();
 
@@ -11695,19 +11714,21 @@ function peta_osmGeocode_(address) {
     var props = PropertiesService.getScriptProperties();
     var lockOsm = LockService.getScriptLock();
     var dapatLock = false;
-    try { dapatLock = lockOsm.tryLock(3000); } catch (eOsmLock) { dapatLock = false; }
+    /* F79-20261225-548 (regresi R-17): lock DIPEGANG sampai fetch + cap waktu selesai.
+       Dulu lock dilepas sebelum fetch sehingga jeda 1 detik tidak terjamin. */
+    try { dapatLock = lockOsm.tryLock(5000); } catch (eOsmLock) { dapatLock = false; }
     try {
       var last = Number(props.getProperty(PETA_OSM_LAST_PROP_) || 0) || 0;
       var wait = 1000 - (Date.now() - last);
       if (wait > 0) Utilities.sleep(wait);
+      var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=id&limit=1&q=' +
+        encodeURIComponent(address);
+      var resp = UrlFetchApp.fetch(url, {
+        muteHttpExceptions: true,
+        headers: { 'User-Agent': PETA_OSM_UA_, 'Accept': 'application/json' }
+      });
+      try { props.setProperty(PETA_OSM_LAST_PROP_, String(Date.now())); } catch (eOsmProp) {}
     } finally { if (dapatLock) { try { lockOsm.releaseLock(); } catch (eOsmL2) {} } }
-    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=id&limit=1&q=' +
-      encodeURIComponent(address);
-    var resp = UrlFetchApp.fetch(url, {
-      muteHttpExceptions: true,
-      headers: { 'User-Agent': PETA_OSM_UA_, 'Accept': 'application/json' }
-    });
-    try { props.setProperty(PETA_OSM_LAST_PROP_, String(Date.now())); } catch (eOsmProp) {}
     if (!resp || Number(resp.getResponseCode()) !== 200) return { status: 'error' };
     var list = JSON.parse(resp.getContentText() || '[]');
     if (!list || !list.length) return { status: 'invalid-osm' };
