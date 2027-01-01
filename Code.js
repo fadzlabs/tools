@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-552';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-553';
 
 
 
@@ -1013,6 +1013,9 @@ function getInitialData(token, expectedRevision) {
       trackingBroken: trackingRusak_(ss),
 
       summaryBroken: summaryRusak_(ss),
+
+      /* F79-20261225-553: saldo minus (OUT lebih besar dari IN) ikut dikirim agar klien bisa memperingatkan. */
+      balanceMinus: daftarSaldoMinus_(masterMarkDetails),
 
       appName: 'Cargo Tally & Warehouse OS',
 
@@ -2047,6 +2050,14 @@ function buildMasterMarkDetails_(masterList, activities, activityIndex, precompu
 }
 
 
+
+/* F79-20261225-553: daftar marking dengan saldo NEGATIF (OUT melebihi IN).
+   stockCheck hanya membandingkan Tracking vs hitungan, jadi saldo minus yang
+   "cocok" di kedua sisi tidak pernah muncul sebagai peringatan. */
+function daftarSaldoMinus_(masterMarkDetails) {
+  return (masterMarkDetails || []).filter(function (d) { return Number(d && d.balanceQty) < 0; })
+    .map(function (d) { return { sin: d.sin, mark: d.mark, client: d.client, balanceQty: Number(d.balanceQty), inQty: Number(d.inQty), outQty: Number(d.outQty) }; });
+}
 
 function buildStockDiscrepancyCheck_(masterMarkDetails, tracking) {
 
@@ -4565,6 +4576,7 @@ function buildSyncPayload_(ss, activities, duplicate) {
     duplicate: duplicate === true,
     trackingBroken: trackingRusak_(ss),
     summaryBroken: summaryRusak_(ss),
+    balanceMinus: daftarSaldoMinus_(masterMarkDetails),
     masterMarkDetails: masterMarkDetails,
     floorplan: floorplan,
     activities: trimActivitiesForClient_(acts),
