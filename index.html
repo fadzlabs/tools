@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-529';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-530';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -2084,9 +2084,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           <div>
 
-            <label>Batch IN</label>
+            <label>Batch IN (otomatis per SIN)</label>
 
-            <input type="number" id="tallyBatch" value="1" min="1" onchange="onManualBatchChange()">
+            <div id="batchAutoInfo" style="min-height:38px; display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:4px 8px; border:1px solid var(--line); border-radius:8px; background:var(--surface-2);"></div>
 
           </div>
 
@@ -16123,7 +16123,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const out = [];
 
-    const curBatch = document.getElementById('tallyBatch').value || '1';
+
 
     Object.keys(DRAFT_COUNTS).forEach(key => {
 
@@ -16149,7 +16149,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const prevSheetQty = ensureCargoIndex().inBySinMark[cargoIdxSinKey(sinNum) + '||' + cargoIdxMark(mark)] || 0;
 
-      const batch = getAutoBatchForSin(sinNum) || curBatch;
+      const batch = getAutoBatchForSin(sinNum);
 
       const tn = getAutoTnForSin(sinNum) || '-';
 
@@ -16993,8 +16993,6 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function getAutoBatchForSin(sinNum) {
 
     const cleanSin = lclKey(sinNum || '');
-
-    if (SIN_BATCH_OVERRIDE[cleanSin]) return String(SIN_BATCH_OVERRIDE[cleanSin]);
 
     const latest = getLatestRecordedBatchForSin(cleanSin);
 
@@ -17903,32 +17901,30 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-530: Batch IN diisi otomatis per SIN — input manual dihapus.
+     Tiap SIN punya nomor batch sendiri walau beberapa SIN dibongkar sekaligus. */
+  function renderBatchAutoInfo() {
+
+    const box = document.getElementById('batchAutoInfo');
+
+    if (!box) return;
+
+    const sins = getActiveCheckedSinNums();
+
+    box.innerHTML = sins.length
+
+      ? sins.map(n => '<span class="badge badge-idle" style="font-size:11px; font-weight:700;">' + escapeHtml(lclLabel(n)) + ': B' + escapeHtml(getAutoBatchForSin(n)) + '</span>').join('')
+
+      : '<span style="font-size:11px; color:var(--muted);">-</span>';
+
+  }
+
   function syncBatchForSin(sinNum) {
 
-    const clean = lclKey(sinNum || '');
-
-    if (!clean) return;
-
-    document.getElementById('tallyBatch').value = getAutoBatchForSin(clean);
+    renderBatchAutoInfo();
 
   }
 
-  function onManualBatchChange() {
-
-    /* F79-20261225-528: hanya ke SIN aktif (getPrimarySelectedSinNum sudah menjaga keanggotaan) */
-    const sinNum = getPrimarySelectedSinNum();
-
-    const val = String(document.getElementById('tallyBatch').value || '').trim();
-
-    if (!sinNum) { showToast('Pilih SIN dulu.'); return; }
-
-    if (val) SIN_BATCH_OVERRIDE[sinNum] = val; else delete SIN_BATCH_OVERRIDE[sinNum];
-
-    persistSinBatchOverride();
-
-    updateTallyMetricsOnly();
-
-  }
 
   function toggleSearchScope() {
 
@@ -21789,7 +21785,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const sinSet = new Set(scopeSins);
 
-    const batchNum = document.getElementById('tallyBatch').value || '1';
+
 
     const sinTitle = scopeSins.length > 0
 
@@ -21811,7 +21807,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       .join(' | ');
 
-    document.getElementById('bannerSinTitle').textContent = `${sinTitle} • Batch IN ${batchNum}${scopeNote}`;
+    const batchLabel = scopeSins.length ? scopeSins.map(n => 'B' + getAutoBatchForSin(n)).join(' / ') : 'B1';
+
+    document.getElementById('bannerSinTitle').textContent = `${sinTitle} • Batch IN ${batchLabel}${scopeNote}`;
+
+    renderBatchAutoInfo();
 
     document.getElementById('bannerSinTnInfo').textContent = tnSummary ? `TN: ${tnSummary}` : '';
 
@@ -22900,7 +22900,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const itemPartai = getClientSinPartai(itemSin, mark) || '';
 
-      const itemBatch = itemSin === currentSinNum ? document.getElementById('tallyBatch').value : getAutoBatchForSin(itemSin);
+      const itemBatch = getAutoBatchForSin(itemSin);
 
       const itemPayload = {
 
@@ -22977,7 +22977,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       sinTnMap[s] = getAutoTnForSin(s) || '';
 
-      sinBatchMap[s] = s === currentSinNum ? document.getElementById('tallyBatch').value : getAutoBatchForSin(s);
+      sinBatchMap[s] = getAutoBatchForSin(s);
 
     });
 
@@ -29268,7 +29268,6 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
 
   window.getAutoBatchForSin = function (sinNum) {
     var cleanSin = cargoIdxSin(sinNum);
-    if (SIN_BATCH_OVERRIDE[cleanSin]) return String(SIN_BATCH_OVERRIDE[cleanSin]);
     var keySin = cargoIdxSinKey(sinNum);
     var latest = window.getLatestRecordedBatchForSin(keySin);
     return ensureCargoIndex().hasInBySin[keySin] ? String(Number(latest) + 1) : '1';
