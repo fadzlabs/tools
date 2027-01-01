@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-540';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-541';
 
 
 
@@ -202,7 +202,10 @@ function ensureUsersSheet_(ss) {
     } catch (e) {}
   }
   try {
-    sheet.getRange('A2:A1000').setNumberFormat('@');
+    /* F79-20261225-541 (R-6): seluruh kolom PIN diberi format teks. Dulu hanya sampai
+       baris 1000 — PIN bernomor nol di depan ('012345') terpotong jadi angka 12345
+       sehingga pemiliknya tidak pernah bisa login. */
+    sheet.getRange('A2:A').setNumberFormat('@');
   } catch (e) {}
   return sheet;
 }
@@ -324,7 +327,10 @@ function buildClientPayload_(payload, scope, session, fullActivities) {
   var _jkFull = payload.jadwalKirim || {};
   var _jkClient = {};
   Object.keys(_jkFull).forEach(function (k) {
-    if (_markSetClient[String(k).toUpperCase()]) _jkClient[k] = _jkFull[k];
+    /* F79-20261225-541 (R-4): kunci pembanding disanitasi SAMA seperti himpunan di
+       atas. Dulu kunci lama berspasi ('AB 12') tidak pernah cocok → jadwal kirim
+       hilang dari sisi client. */
+    if (_markSetClient[String(k).toUpperCase().replace(/[^A-Z0-9_-]+/g, '')]) _jkClient[k] = _jkFull[k];
   });
   out.jadwalKirim = _jkClient;
 
@@ -571,7 +577,8 @@ function loginCore_(pinInput) {
     var clientMaster = getMasterSummary_(ss, {});
     var clientScope = buildClientScope_(row.client, clientMaster);
     if (clientScope.pairCount === 0) {
-      throw new Error('LOGIN_FAILED: Client "' + normalizeAuthText_(row.client) + '" tidak ditemukan di Master Data.');
+      /* F79-20261225-541 (R-2): nama client tidak dibocorkan di pesan login. */
+      throw new Error('LOGIN_FAILED: PIN tidak dikenal atau akun nonaktif.');
     }
   } else {
     throw new Error('LOGIN_FAILED: Role tidak dikenal (isi admin atau client).');
@@ -1290,11 +1297,14 @@ function isGagalRowRemark_(remark) {
 }
 
 function isReturRowRemark_(remark) {
-  return parseReturOfTag_(remark) > 0;
+  /* F79-20261225-541 (R-7): keberadaan TAG yang menentukan, bukan angkanya.
+     Dulu [RETUR:#0] menghasilkan 0 → dianggap bukan baris retur. */
+  return !isVoidedRemark_(remark) && /\[RETUR:#\d+\]/i.test(String(remark || ''));
 }
 
 function isPenyeimbangRowRemark_(remark) {
-  return parsePenyeimbangOfTag_(remark) > 0;
+  /* F79-20261225-541 (R-7): idem, [PENYEIMBANG:#0] tetap baris penyeimbang. */
+  return !isVoidedRemark_(remark) && /\[PENYEIMBANG:#\d+\]/i.test(String(remark || ''));
 }
 
 function isNeutralActivityRow_(a) {
@@ -1431,8 +1441,12 @@ function buildActivityAggregates_(activities) {
       /* F79-20261225-460: rincian IN per batch (B1/B2/...) per (SIN||mark) supaya kartu
          Bongkar bisa menampilkan semua batch, bukan cuma yang terakhir. */
       const bKeyIn = 'B' + (bNum > 0 ? bNum : 1);
-      if (!agg.inBatchBySinMark[key]) agg.inBatchBySinMark[key] = {};
-      agg.inBatchBySinMark[key][bKeyIn] = (agg.inBatchBySinMark[key][bKeyIn] || 0) + qty;
+      /* F79-20261225-541 (R-8): hanya bila mark terisi — dulu mark kosong
+         meninggalkan entri hantu "12||" di agregat. */
+      if (markUp) {
+        if (!agg.inBatchBySinMark[key]) agg.inBatchBySinMark[key] = {};
+        agg.inBatchBySinMark[key][bKeyIn] = (agg.inBatchBySinMark[key][bKeyIn] || 0) + qty;
+      }
 
     } else if (activity === 'OUT') {
 
@@ -1535,6 +1549,12 @@ function buildActivityAggregates_(activities) {
 // D5: hanya untuk payload klien. Baris tanpa tanggal yang bisa dibaca tetap dikirim (aman).
 function activityDateToIso_(dateStr) {
 
+  /* F79-20261225-541 (R-10): objek Date (dari sel sheet) ikut ditangani —
+     dulu String(Date) tidak cocok pola apa pun sehingga tanggalnya dianggap kosong. */
+  if (dateStr instanceof Date && !isNaN(dateStr.getTime())) {
+    return Utilities.formatDate(dateStr, CARGO_TZ, 'yyyy-MM-dd');
+  }
+
   const s = String(dateStr || '').trim();
 
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -1581,7 +1601,9 @@ function trimActivitiesForClient_(activities) {
 
     const iso = activityDateToIso_(a && a.date);
 
-    return !iso || iso >= cutoffStr;
+    /* F79-20261225-541 (R-10): tanggal yang tidak terbaca tidak lagi selalu lolos
+       (dulu `!iso` membuat baris bertanggal aneh selalu terkirim ke client). */
+    return Boolean(iso) && iso >= cutoffStr;
 
   });
 
@@ -2294,9 +2316,19 @@ function computeFloorplan_(ss, masterList, tracking, activities, activityIndex, 
 
     } else {
 
-      const colOffset = Math.floor(newDoorCounter / 4) * 17;
+      /* F79-20261225-541 (R-9): kisi 5×6 (30 slot) lalu bergeser sedikit tiap putaran.
+         Dulu 4 kolom × 4 baris = 16 slot, dan setelah itu x mentok 10 + y mentok 76
+         sehingga semua pintu baru menumpuk di koordinat yang sama. */
+      const KOLOM_PINTU = 5;
+      const BARIS_PINTU = 6;
+      const slotPintu = newDoorCounter;
+      const kolPintu = slotPintu % KOLOM_PINTU;
+      const barPintu = Math.floor(slotPintu / KOLOM_PINTU) % BARIS_PINTU;
+      const putaranPintu = Math.floor(slotPintu / (KOLOM_PINTU * BARIS_PINTU));
+      const geserPintu = (putaranPintu % 4) * 1.5;
+      const colOffset = kolPintu * 16;
 
-      const rowOffset = (newDoorCounter % 4) * 20;
+      const rowOffset = barPintu * 14;
 
       newDoorCounter++;
 
@@ -2320,9 +2352,9 @@ function computeFloorplan_(ss, masterList, tracking, activities, activityIndex, 
 
         qty: st.balanceQty,
 
-        x: Math.max(10, 74 - colOffset),
+        x: Math.max(6, Math.min(88, 78 - colOffset + geserPintu)),
 
-        y: Math.min(76, 8 + rowOffset),
+        y: Math.max(4, Math.min(84, 6 + rowOffset + geserPintu)),
 
         note: '',
 
@@ -4076,7 +4108,8 @@ function saveActivityBatch(payload, token) {
 
 
 
-    const lastRow = Math.max(sheet.getLastRow(), 35);
+    /* F79-20261225-541 (R-12): jepit ke jumlah baris sheet supaya getRange tidak melempar di sheet baru. */
+  const lastRow = Math.min(Math.max(sheet.getLastRow(), 35), sheet.getMaxRows());
 
     const data = sheet.getRange(1, 1, lastRow, 6).getValues();
 
@@ -4436,6 +4469,10 @@ function verifyActivityExpected_(targetRow, expected) {
   if (!expected.sin || !expected.mark || !expected.activity) return false;
 
   const expSin = normalizeSinNum_(expected.sin);
+
+  /* F79-20261225-541 (R-13): SIN yang tidak bisa dinormalkan (mis. 'ABC') dulu
+     membuat cek SIN dilewati sama sekali → verifikasi identitas baris bisa dibobol. */
+  if (!expSin) return false;
 
   const expMark = safeStr_(expected.mark).toUpperCase();
 
@@ -4994,7 +5031,8 @@ function appendNewActivityRowServer_(sheet, o) {
 
   }
 
-  const lastRow = Math.max(sheet.getLastRow(), 35);
+  /* F79-20261225-541 (R-12): jepit ke jumlah baris sheet supaya getRange tidak melempar di sheet baru. */
+  const lastRow = Math.min(Math.max(sheet.getLastRow(), 35), sheet.getMaxRows());
 
   const data = sheet.getRange(1, 1, lastRow, 6).getValues();
 
@@ -6329,7 +6367,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
         const cleaned = safeStr_(target.remark).replace(/\s*\[HILANG-IN:\d+\]\s*/gi, ' ').replace(/\s+/g, ' ').trim();
         sheet.getRange(target.rowNumber, 10).setValue((cleaned ? cleaned + ' ' : '') + '[HILANG-IN:' + qtyBaru + ']');
       } else {
-        const lastRowScan = Math.max(sheet.getLastRow(), 35);
+        const lastRowScan = Math.min(Math.max(sheet.getLastRow(), 35), sheet.getMaxRows()); /* R-12 */
         const scan = sheet.getRange(1, 1, lastRowScan, 6).getValues();
         let headerRowIdx = -1;
         for (let i = 0; i < Math.min(scan.length, 35); i++) {
@@ -11070,8 +11108,11 @@ function peta_readDispatch_(optRows) {
   var out = {};
   Object.keys(raw).forEach(function (k) {
     var rec = raw[k];
-    if (!rec || (rec.status !== 'ready' && rec.status !== 'urgent' && rec.status !== 'siap' && rec.status !== 'pickup')) return;
-    out[k] = { status: rec.status, at: String(rec.at || '') };
+    /* F79-20261225-541 (R-15): status tak dikenal (data lama / ditulis manual) tetap
+       dipertahankan apa adanya. Dulu dibuang saat dibaca, lalu peta hasil baca
+       ditulis balik → record itu hilang dari sheet tanpa peringatan. */
+    if (!rec || !rec.status) return;
+    out[k] = { status: String(rec.status), at: String(rec.at || '') };
   });
   return out;
 }
@@ -11510,17 +11551,25 @@ function peta_tandaiOk_(hit) {
 
 function peta_osmGeocode_(address) {
   try {
+    /* F79-20261225-541 (R-17): jeda 1 detik ke Nominatim diatur DI DALAM lock supaya
+       dua eksekusi paralel tidak lolos bersamaan (bisa diblokir IP), dan cap waktu
+       ditulis SETELAH fetch (dulu sebelum) agar kegagalan tidak mengunci jeda. */
     var props = PropertiesService.getScriptProperties();
-    var last = Number(props.getProperty(PETA_OSM_LAST_PROP_) || 0) || 0;
-    var wait = 1000 - (Date.now() - last);
-    if (wait > 0) Utilities.sleep(wait);
-    props.setProperty(PETA_OSM_LAST_PROP_, String(Date.now()));
+    var lockOsm = LockService.getScriptLock();
+    var dapatLock = false;
+    try { dapatLock = lockOsm.tryLock(3000); } catch (eOsmLock) { dapatLock = false; }
+    try {
+      var last = Number(props.getProperty(PETA_OSM_LAST_PROP_) || 0) || 0;
+      var wait = 1000 - (Date.now() - last);
+      if (wait > 0) Utilities.sleep(wait);
+    } finally { if (dapatLock) { try { lockOsm.releaseLock(); } catch (eOsmL2) {} } }
     var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=id&limit=1&q=' +
       encodeURIComponent(address);
     var resp = UrlFetchApp.fetch(url, {
       muteHttpExceptions: true,
       headers: { 'User-Agent': PETA_OSM_UA_, 'Accept': 'application/json' }
     });
+    try { props.setProperty(PETA_OSM_LAST_PROP_, String(Date.now())); } catch (eOsmProp) {}
     if (!resp || Number(resp.getResponseCode()) !== 200) return { status: 'error' };
     var list = JSON.parse(resp.getContentText() || '[]');
     if (!list || !list.length) return { status: 'invalid-osm' };
@@ -11532,6 +11581,8 @@ function peta_osmGeocode_(address) {
     if (addr.country_code && String(addr.country_code).toLowerCase() !== 'id') return { status: 'invalid-osm' };
     if (!isFinite(lat) || !isFinite(lng) || !peta_inIndonesia_(lat, lng)) return { status: 'invalid-osm' };
     if (!peta_provinceAllowed_(addr.state || addr.region)) return { status: 'outside' };
+    /* F79-20261225-541 (R-17): hasil OSM juga harus masuk kotak area layanan. */
+    if (!peta_inServiceArea_(lat, lng)) return { status: 'outside' };
     /* F79-20261225-322: wilayah dari OSM (dipakai bila Google tidak memberi). */
     var kecOsm = String(addr.city_district || addr.district || addr.suburb || addr.village || '').trim();
     var kotaOsm = String(addr.city || addr.county || addr.town || addr.municipality || '').trim();
@@ -11789,7 +11840,8 @@ function peta_getTujuan(token) {
           phone: safeStr_(r[5], CARGO_TZ).replace(/\.0$/, ''),
           vehicle: safeStr_(r[6], CARGO_TZ),
           note: safeStr_(r[7], CARGO_TZ),
-          dbRow: i + 2,
+          /* F79-20261225-541 (R-18): nomor baris internal tidak dikirim ke role client. */
+          dbRow: (sessionPeta && sessionPeta.role === 'client') ? undefined : (i + 2),
           dbAddressEmpty: !safeStr_(r[3], CARGO_TZ)
         };
         if (!map[key]) {
@@ -12048,10 +12100,14 @@ function peta_routeMirrorKey_(origin, stops, returnToOrigin) {
   for (var i = 0; i < stops.length; i++) {
     seq.push(peta_routeRound4_(stops[i].lat) + ',' + peta_routeRound4_(stops[i].lng));
   }
+  /* F79-20261225-541 (R-19): mirror cache ikut bucket jam (3 jam) supaya ETA jam
+     sibuk tidak dilayani dari hasil jam sepi. */
+  var jamBucket = Math.floor(new Date().getHours() / 3);
   var raw = [
     peta_routeRound4_(origin.lat) + ',' + peta_routeRound4_(origin.lng),
     seq.join(';'),
-    returnToOrigin ? 'R1' : 'R0'
+    returnToOrigin ? 'R1' : 'R0',
+    'J' + jamBucket
   ].join('|');
   var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, raw, Utilities.Charset.UTF_8);
   var hex = '';
@@ -13359,8 +13415,10 @@ function peta_clientPilihAlamat(payload, token) {
         marking: marking,
         addressId: target,
         address: String(row[1] || teks),
-        lat: Number(row[2]),
-        lng: Number(row[3]),
+        /* F79-20261225-541 (R-21): sel kosong → Number('') = 0, yang tampak seperti
+           titik sah di (0,0). Kini null bila tidak ada titik. */
+        lat: (String(row[2] === null || row[2] === undefined ? '' : row[2]).trim() === '' ? null : Number(row[2])),
+        lng: (String(row[3] === null || row[3] === undefined ? '' : row[3]).trim() === '' ? null : Number(row[3])),
         presisi: String(row[4] || ''),
         sumber: String(row[5] || ''),
         kecamatan: String(row[11] || ''),
@@ -13659,14 +13717,15 @@ function peta_syncInfo(payload, token) {
     if (!keyList.length) return peta_ok_({ updated: 0, added: 0, checked: 0, skipped: 0, throttled: false });
 
     var props = PropertiesService.getScriptProperties();
-    var last = Number(props.getProperty(PETA_INFO_SYNC_PROP_) || 0) || 0;
-    if (!force && Date.now() - last < 30000) {
-      return peta_ok_({ updated: 0, checked: keyList.length, skipped: 0, throttled: true });
-    }
-
     var lock = LockService.getScriptLock();
     lock.waitLock(15000);
     try {
+      /* F79-20261225-541 (R-23): throttle diperiksa DI DALAM lock. Dulu di luar, jadi
+         dua permintaan bersamaan sama-sama lolos ambang 30 detik lalu menulis ganda. */
+      var last = Number(props.getProperty(PETA_INFO_SYNC_PROP_) || 0) || 0;
+      if (!force && Date.now() - last < 30000) {
+        return peta_ok_({ updated: 0, checked: keyList.length, skipped: 0, throttled: true });
+      }
       var rows = cust.getRange(2, 1, cust.getLastRow() - 1, 8).getValues();
       var updated = 0;
       var added = 0;
@@ -13820,12 +13879,21 @@ function peta_planDateKey_(val) {
   if (val instanceof Date && !isNaN(val.getTime())) return Utilities.formatDate(val, CARGO_TZ, 'yyyy-MM-dd');
   var s = String(val == null ? '' : val).trim();
   var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (m) return m[1] + '-' + m[2] + '-' + m[3];
+  /* F79-20261225-541 (R-20): tanggal yang tidak ada di kalender tidak dianggap sah. */
+  if (m) {
+    var isoCoba = m[1] + '-' + m[2] + '-' + m[3];
+    if (typeof peta_tanggalSah_ === 'function' && !peta_tanggalSah_(isoCoba)) return '';
+    return isoCoba;
+  }
   /* F79-20261225-306: sel tanggal yang ditulis manual bisa berupa dd/MM/yyyy.
      Dulu baris seperti itu tidak pernah cocok dengan tanggal rencana sehingga
      menumpuk atau rencana terlihat hilang. */
   var m2 = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/.exec(s);
-  if (m2) return m2[3] + '-' + ('0' + m2[2]).slice(-2) + '-' + ('0' + m2[1]).slice(-2);
+  if (m2) {
+    var isoCoba2 = m2[3] + '-' + ('0' + m2[2]).slice(-2) + '-' + ('0' + m2[1]).slice(-2);
+    if (typeof peta_tanggalSah_ === 'function' && !peta_tanggalSah_(isoCoba2)) return '';
+    return isoCoba2;
+  }
   return '';
 }
 

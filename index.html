@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-540';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-541';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15676,16 +15676,22 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     try { localStorage.setItem('CARGO_CUSTOM_MARKS_V1', JSON.stringify(CUSTOM_MARKS || [])); } catch (e) {}
   }
 
+  let RENDER_DRAFT_TIMER = 0;
   function persistDraft() {
 
     /* F79-20261225-528: storage penuh / private mode tidak boleh memutus rantai update UI. */
     try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
 
-    renderSinChecklistGrid();
+    /* F79-20261225-541 (R-26): tiga render penuh dijalankan pada SETIAP ketukan +1.
+       Digabung dengan jeda pendek supaya ketukan beruntun hanya di-render sekali. */
+    if (RENDER_DRAFT_TIMER) return;
 
-    renderCheckedSinFilterChips(); /* F79-20261225-528: chip filter SIN ikut sinkron setelah +1/undo/catatan */
-
-    updateGlobalNavAndFloatingBar();
+    RENDER_DRAFT_TIMER = setTimeout(function () {
+      RENDER_DRAFT_TIMER = 0;
+      renderSinChecklistGrid();
+      renderCheckedSinFilterChips(); /* F79-20261225-528: chip filter SIN ikut sinkron setelah +1/undo/catatan */
+      updateGlobalNavAndFloatingBar();
+    }, 120);
 
   }
 
@@ -21906,6 +21912,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     }
 
+    /* F79-20261225-541 (R-24): chip "Sembunyi (n)" dulu hanya dihitung di
+       renderTallyList, jadi basi setelah +1 / ketik qty langsung. Jadwalkan
+       render ulang setelah jeda idle (applyTallyResort sudah menahan saat mengetik). */
+
+    if (HIDE_KLOP_IN_TALLY && !IS_SAVING && typeof scheduleTallyResort === 'function') {
+
+      scheduleTallyResort(400);
+
+    }
+
   }
 
   function updateTallyMetricsOnly() {
@@ -23214,7 +23230,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           delete SIN_TN_OVERRIDE[s];
 
-          CUSTOM_MARKS = CUSTOM_MARKS.filter(c => c.sinNum !== s);
+          /* F79-20261225-541 (R-25): mark custom JANGAN dibuang setelah simpan —
+             kartunya tidak akan muncul lagi karena tidak ada di APP_DATA.master,
+             sehingga riwayat kerja user hilang dari layar. */
 
         });
 

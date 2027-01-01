@@ -599,6 +599,38 @@ baris SIN-033 / C99/BSMG — kolom **G (Delivered Qty)** 83 → **0**, kolom **H
 
 S-9 (pembuangan tag sistem), S-24 (rencana kosong), S-25 (tulis peta konfirmasi ke `Peta_Data`), S-29/S-30 (lock) — semuanya butuh skenario tulis yang mengubah data nyata; buktinya masih unit test sandbox + kode live identik dengan repo.
 
+## 14. PERBAIKAN BUILD 541 (RENDAH)
+
+| Temuan | Perubahan |
+|---|---|
+| **R-2** pesan login | nama client dihapus dari pesan gagal login (jalur `loginCore_`) |
+| **R-4** jadwal kirim | kunci dibandingkan setelah disanitasi sama seperti himpunan pembanding → kunci lama berspasi tidak hilang |
+| **R-6** PIN ternol di depan | format teks dipasang untuk seluruh kolom (`A2:A`), dulu hanya sampai baris 1000 |
+| **R-7** tag `#0` | `[RETUR:#0]` / `[PENYEIMBANG:#0]` dikenali dari keberadaan tag, bukan angkanya |
+| **R-8** entri hantu | bucket `inBatchBySinMark` hanya dibuat bila marking terisi |
+| **R-9** pintu denah menumpuk | kisi 5×6 (30 slot) + geser halus tiap putaran, menggantikan 4×4 yang mentok |
+| **R-10** tanggal aktivitas | `Date` dari sel ikut dikonversi; baris bertanggal tak terbaca tidak lagi selalu lolos ke payload client |
+| **R-12** deteksi header | `lastRow` dijepit `getMaxRows()` (3 tempat) |
+| **R-13** verifikasi baris | `expected.sin` yang tidak bisa dinormalkan → verifikasi gagal (dulu cek SIN dilewati) |
+| **R-15** dispatch tak dikenal | status tak dikenal dipertahankan (dulu dibuang lalu terhapus dari sheet) |
+| **R-17** OSM | jeda 1 dtk di dalam lock, cap waktu ditulis setelah fetch, hasil diuji `peta_inServiceArea_` |
+| **R-18** metadata internal | `dbRow` tidak lagi dikirim ke role client |
+| **R-19** cache rute | mirror key ikut bucket jam (3 jam) |
+| **R-20** tanggal rencana | tanggal yang tidak ada di kalender ditolak (`peta_tanggalSah_`) |
+| **R-21** titik (0,0) | `peta_clientPilihAlamat` mengembalikan `null` untuk sel koordinat kosong |
+| **R-23** throttle syncInfo | diperiksa di dalam lock (dulu di luar → bisa lolos bersamaan) |
+| **R-24** chip "Sembunyi (n)" | dijadwalkan `scheduleTallyResort(400)` setelah kartu diperbarui langsung |
+| **R-25** mark custom hilang | `CUSTOM_MARKS` tidak lagi dibuang setelah simpan IN |
+| **R-26** render berlebihan | tiga render penuh di `persistDraft` di-debounce 120 ms |
+
+**Verifikasi build 541**: `node .freepi/uji-543.js` — 32 asersi LULUS; delapan suite sebelumnya dijalankan ulang tanpa regresi; `node --check` + seluruh blok `<script>` lolos.
+
+**Sengaja belum dikerjakan (3 butir)**:
+- **R-5** `XFrameOptionsMode.ALLOWALL` → diganti bisa mematahkan kalau aplikasi di-embed di situs/Google Sites; perlu kepastian dari pemilik sebelum diubah.
+- **R-11** lock dipegang terlalu luas (perakitan respons di dalam lock) → butuh perombakan alur `saveActivityBatch`; risiko regresi lebih besar daripada manfaatnya untuk temuan RENDAH.
+- **R-16** pemotongan data di lapisan baca (notes 200 char, kontak maks 10) → jalur tulis (`peta_saveNote`/`peta_saveContacts`) sudah membatasi angka yang sama, jadi hanya data yang diedit di luar aplikasi yang terpengaruh. Dicatat sebagai perilaku yang diterima.
+- **R-22** `peta_seedAddressBookDariDb_` (dead code) — dibiarkan dengan alasan sama (tidak dipanggil).
+
 ### Catatan akses
 
 - `clasp run` tetap tidak bisa: Apps Script API menolak (`403 PERMISSION_DENIED`) karena script menempel di GCP project bawaan Google sedangkan token clasp memakai project clasp. Syarat agar bisa: script dipindah ke GCP project standar + OAuth client sendiri (`clasp login --use-project-scopes --creds ...`) + deployment API Executable.
