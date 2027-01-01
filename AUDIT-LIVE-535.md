@@ -786,3 +786,38 @@ Skrip: `.freepi/verif-tulis-live.js` (memakai PIN admin, menulis lalu mengembali
 **Keadaan akhir diverifikasi**: build 547 · tracking 504 baris · `stockCheck []` · baris 953 remark `""` qty 13.
 
 Catatan: uji S-25 menandai marking **C99/HLD** sebagai "terkonfirmasi hari ini" (alamat default-nya, aksi yang sama seperti operator menekan Konfirmasi) — akan kedaluwarsa sendiri besok.
+
+---
+
+## 20. RONDE 2 — AUDIT REGRESI 24 BUILD (build 548–549)
+
+Perubahan build 536–547 (+2.252 / −326 baris) ditinjau ulang. 3 dari 4 peninjau paralel gagal
+(kuota), satu berhasil (rentang 541–543) dan sisanya ditinjau manual.
+
+### Regresi yang ditemukan dan sudah diperbaiki
+
+| No | Tanda | Temuan | Perbaikan |
+|---|---|---|---|
+| G-1 | **TINGGI** | `getMasterRingkasUntukScope_` (S-5) hanya memakai `Shipping marks`, sedangkan `getMasterSummary_` memilih **`Mark Catagory`** lebih dulu → `pairCount` bisa 0 → **login client ditolak** padahal akun sah, atau payload kosong | logika disamakan (`Mark Catagory` → fallback `Shipping marks`) |
+| G-2 | **TINGGI** | R-10 (`trimActivitiesForClient_`) membuang baris bertanggal kosong/aneh dari **semua** payload (termasuk admin) → baris lama/input manual lenyap dari layar setelah simpan | dikembalikan: `!iso \|\| iso >= cutoff`; `activityDateToIso_` kini juga menerima `25/12/2026 14:30` |
+| G-3 | SEDANG | R-25: `CUSTOM_MARKS` tidak lagi dihapus, tetapi digabung ke master **tanpa dedupe** → kartu & total manifest ganda setelah mark masuk Master | `customMarksTersisa()` menyaring mark yang sudah ada di Master |
+| G-4 | SEDANG | R-24: `scheduleTallyResort(400)` setelah tiap `+1` → daftar menyortir ulang 400 ms kemudian (kartu meloncat ke atas, ketukan berikutnya kena kartu lain) | jeda pakai `TALLY_FREEZE_MS` (3000 ms) |
+| G-5 | SEDANG | R-17: lock OSM dilepas **sebelum** fetch → jeda 1 detik tidak terjamin | lock dipegang sampai fetch + cap waktu selesai |
+| G-6 | SEDANG | Bug Re-Del: `outQueueKey_` hanya dipakai di tulis; pembaca (`stepOutQueueItem`, tombol "Buang", `discardOutQueueFromBtn`) masih kunci polos → jejak/undo Re-Del hilang & tombol Buang bisa menghapus item armada yang salah | semua konsumen memakai `outQueueKey_` |
+| G-7 | RENDAH | R-13 tidak efektif: `normalizeSinNum_` mengembalikan huruf besar apa adanya, jadi `if (!expSin)` tak pernah kena | validasi bentuk: harus angka atau `HURUF-ANGKA` |
+| G-8 | RENDAH | R-7 tidak konsisten: agregat (`saveActivityLostQty`/klien) masih memakai `parsePenyeimbangOfTag() > 0` → `[PENYEIMBANG:#0]` dianggap bukan penyeimbang | server & klien memakai keberadaan tag |
+| G-9 | RENDAH | R-8 tidak dicerminkan di klien (`ensureCargoIndex` masih membuat entri `SIN\|\|`) | ditambah guard `if (markUp)` |
+| G-10 | RENDAH | R-19: bucket jam memakai `getHours()` (TZ proyek) bukan `CARGO_TZ` | pakai `Utilities.formatDate(..., CARGO_TZ, 'H')` |
+| G-11 | RENDAH | R-6: `getRange('A2:A')` dibungkus `catch` kosong → perbaikan bisa senyap tidak berlaku | rentang eksplisit `getRange(2,1,maxRows-1,1)` |
+| G-12 | RENDAH | S-12: pengecekan qty baru berada di dalam blok `if (rawQty !== '')`, jadi `actualQty === ''` melewati semua validasi → qty 0 masuk | guard qty kosong dipindah ke luar blok |
+| G-13 | RENDAH | Dua definisi `terapkanDataServer` (wrapper + assignment) — ranjau rekursi | wrapper dihapus, pemanggil memakai `window.terapkanDataServer` |
+
+### Catatan yang TIDAK diperbaiki (dianggap dapat diterima)
+- `INITIAL_DATA_CACHE_MAX = 8` (S-6): CacheService memang sudah gagal sebelumnya; payload admin dilayani salinan Drive.
+- `peta_syncInfo` throttle di dalam lock (R-23): frekuensi rendah (sekali per sesi).
+- R-9 koordinat pintu berulang setelah ±120 pintu (kosmetik).
+
+### Verifikasi
+`node .freepi/uji-548.js` 23 asersi LULUS; 13 suite lain dijalankan ulang (2 asersi lama disesuaikan ke perilaku baru) → semua LULUS.
+Live build 549: admin & **client login normal** (G-1), 104 destinasi / 8 notes, client HWC 0 kebocoran,
+tracking 504 · `trackingBroken false` · `stockCheck []`.
