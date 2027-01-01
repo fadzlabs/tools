@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-544';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-545';
 
 
 
@@ -185,7 +185,6 @@ var CARGO_AUTH_POLICY_ = {
   peta_clientAlamatLog: ['admin', 'client'],
   peta_clientAlamatLogCsv: ['admin', 'client'],
   peta_saveNote: ['admin'],
-  adminTrackingTool_: ['admin'], /* SEMENTARA: alat rumus Mark Tracking (akan dihapus) */
   peta_syncInfo: ['admin'],
   ai_saranRute: ['admin'],
   saveMarkDimension: ['admin'],
@@ -10615,7 +10614,6 @@ function levenshtein_(a, b) {
 // Front-end di Netlify memanggil fungsi yang sama lewat fetch POST text/plain,
 // bukan google.script.run. Auth tetap per fungsi (token), sama seperti HtmlService.
 var CARGO_API_ALLOWED_ = {
-  adminTrackingTool_: true, /* SEMENTARA: akan dihapus setelah rumus Mark Tracking dirapikan */
   login: true,
   authStatus: true,
   getInitialData: true,
@@ -14691,101 +14689,4 @@ function peta_dismissAlamatDb(payload, token) {
       try { lock.releaseLock(); } catch (e) {}
     }
   });
-}
-
-/* ===== SEMENTARA (akan dihapus): alat baca/tulis rumus sheet Mark Tracking ===== */
-function adminTrackingTool_(token, aksi, data) {
-  requireAuth_(token, 'adminTrackingTool_');
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sh = ss.getSheetByName(SHEET_NAMES.TRACKING);
-  if (!sh) throw new Error('Sheet Mark Tracking tidak ditemukan.');
-  var lastRow = sh.getLastRow();
-  var lastCol = sh.getLastColumn();
-  if (aksi === 'baca') {
-    var f = sh.getRange(1, 1, lastRow, lastCol).getFormulas();
-    var v = sh.getRange(1, 1, lastRow, lastCol).getValues();
-    var cariMark = String((data && data.mark) || '').toUpperCase();
-    var cariSin = String((data && data.sin) || '').toUpperCase();
-    var baris = [];
-    for (var i = 0; i < lastRow; i++) {
-      var sinSel = String(v[i][0] || '').toUpperCase();
-      var markSel = String(v[i][2] || '').toUpperCase();
-      if (i === 0 || (data && data.semua === true) || (cariSin && sinSel.indexOf(cariSin) !== -1 && (!cariMark || markSel === cariMark))) {
-        baris.push({ baris: i + 1, nilai: v[i], rumus: f[i] });
-      }
-    }
-    return { lastRow: lastRow, lastCol: lastCol, baris: baris };
-  }
-  if (aksi === 'tulis') {
-    var daftar = (data && data.sel) || [];
-    daftar.forEach(function (x) { sh.getRange(x.baris, x.kolom).setFormula(String(x.rumus || '')); });
-    SpreadsheetApp.flush();
-    return { ditulis: daftar.length };
-  }
-  if (aksi === 'cariCache') {
-    var outF = [];
-    try {
-      var itF = DriveApp.getFiles();
-      var n = 0;
-      while (itF.hasNext() && n < 400) {
-        var fF = itF.next();
-        n++;
-        var nmF = String(fF.getName() || '');
-        if (nmF.indexOf('ini_') !== 0) continue;
-        var trk = -1;
-        try {
-          var tF = fF.getBlob().getDataAsString();
-          var jF = JSON.parse(tF);
-          trk = (jF && jF.tracking) ? jF.tracking.length : -1;
-        } catch (eF) {}
-        outF.push({ nama: nmF, sampah: fF.isTrashed(), ukuran: fF.getSize(), tracking: trk, diubah: fF.getLastUpdated().toISOString() });
-      }
-    } catch (eCari) {}
-    outF.sort(function (a, b) { return (a.diubah < b.diubah) ? 1 : -1; });
-    return { files: outF.slice(0, 40) };
-  }
-  if (aksi === 'cekCache') {
-    var propsC = PropertiesService.getScriptProperties();
-    var mapC = {};
-    try { mapC = JSON.parse(propsC.getProperty('INIT_CACHE_KEYS') || '{}'); } catch (eC) {}
-    var outC = [];
-    Object.keys(mapC).forEach(function (kN) {
-      try {
-        var itC = DriveApp.getFilesByName(kN);
-        while (itC.hasNext()) {
-          var fC = itC.next();
-          if (fC.isTrashed()) continue;
-          var txtC = fC.getBlob().getDataAsString();
-          var jC = null; try { jC = JSON.parse(txtC); } catch (eP) {}
-          outC.push({ key: kN, updated: fC.getLastUpdated().toISOString(), size: txtC.length, tracking: (jC && jC.tracking) ? jC.tracking.length : -1 });
-        }
-      } catch (e3) {}
-    });
-    return { keys: outC };
-  }
-  if (aksi === 'pulihkan') {
-    var keyT = String((data && data.key) || '');
-    var txtT = driveCacheReadInitial_(keyT);
-    if (!txtT) throw new Error('Cache tidak ditemukan atau sudah kedaluwarsa.');
-    var jT = JSON.parse(txtT);
-    var trT = jT.tracking || [];
-    if (!trT.length) throw new Error('Payload tidak memuat data tracking.');
-    var barisBaru = trT.map(function (t) {
-      return [t.sin, t.client, t.mark, t.manifestQty, t.receivedQty, t.variance, t.deliveredQty, t.balanceQty, t.podQty, t.pendingPod, '', t.status, '', t.trackingNote];
-    });
-    var lrT = sh.getLastRow();
-    if (lrT >= 2) sh.getRange(2, 1, lrT - 1, Math.max(sh.getLastColumn(), 14)).clearContent();
-    var perluT = barisBaru.length + 1;
-    if (sh.getMaxRows() < perluT) sh.insertRowsAfter(sh.getMaxRows(), perluT - sh.getMaxRows());
-    sh.getRange(2, 1, barisBaru.length, 14).setValues(barisBaru);
-    SpreadsheetApp.flush();
-    return { dipulihkan: barisBaru.length, key: keyT };
-  }
-  if (aksi === 'tulisNilai') {
-    var daftarNilai = (data && data.sel) || [];
-    daftarNilai.forEach(function (x) { sh.getRange(x.baris, x.kolom).setValue(typeof x.nilai === 'string' ? x.nilai : x.nilai); });
-    SpreadsheetApp.flush();
-    return { ditulis: daftarNilai.length };
-  }
-  throw new Error('Aksi tidak dikenal.');
 }
