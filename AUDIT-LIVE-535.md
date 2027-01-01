@@ -495,3 +495,26 @@ Enam perbaikan pertama dari urutan di bagian 6 sudah diterapkan di `Code.js`:
 
 eskalasi formula nyata di Google Sheets, perilaku lock lintas-pengguna, dan apakah pengguna benar-benar diminta login ulang setelah 6–12 jam (token ber-slot).
 
+---
+
+## 10. PERBAIKAN BUILD 538
+
+| Temuan | Perubahan |
+|---|---|
+| **S-8** requestId per aksi | `reqLogSudahSelesai_(sheet, reqId, tag)` kini ikut membandingkan kolom Aksi; 7 pemanggil mengirim tag masing-masing (`SAVE_IN/OUT`, `EDIT`, `VOID`, `GAGAL`, `BATALGAGAL`, `HILANG`, `KLAIM-HILANG`) |
+| **S-8** kas | `savePettyCash` memakai `reqLogSudahSelesai_` + `reqLogMulai_/reqLogSelesai_` (PENDING → mutasi → SELESAI) dan `aksiKas`; keterangan kas di-escape |
+| **S-9** injeksi tag sistem | `buangTagSistem_()` membuang `[GAGAL:*]`, `[REDEL:#n]`, `[RETUR:#n]`, `[PENYEIMBANG:#n]`, `[HILANG:n]`, `[HILANG-IN:n]`, `[VOID]` dari remark kiriman klien di `saveActivityBatch` dan `editActivityRow` (tag lama yang sah dipasang kembali server) |
+| **S-18** sisa tag | `stripSystemRemarkTags_` memakai `buangTagSistem_` → `[HILANG:n]`/`[HILANG-IN:n]` tidak lagi bocor ke laporan |
+| **S-21** titik hilang | `peta_saveAddress`: bila geocode otomatis gagal tetapi baris lama sudah punya titik sah, titik lama dipertahankan |
+| **S-22** lost update dispatch | blok auto-Urgent menulis di dalam lock berdasarkan `peta_readDispatch_()` **segar**, hanya menambah kunci yang baru urgent |
+| **S-24** rencana terhapus | `peta_savePlan` menolak payload tanpa trip & pool kecuali `kosongkan:true`; klien konfirmasi dulu sebelum mengirim flag itu |
+| **S-26** tanggal & log | `peta_clientSaveKirim` memakai `peta_tanggalSah_` (2026-02-31 ditolak) dan membaca nilai lama SEBELUM menulis |
+| **S-27** cache klop | `peta_clientUrgent` menghitung ulang `peta_klopMarkSet_(ss,true)` sebelum menolak "belum klop" |
+| **S-29** counter geocode | `peta_writeCounter_` mengembalikan status; slot tidak diberikan bila pencatatan gagal; counter rusak = kuota penuh, bukan 0 |
+| **S-17** Updated_At denah | `writeFloorplanRowsInternal_` memakai `it.updatedAt` bila ada |
+| **S-34** upload foto POD | cek ukuran 3 MB SEBELUM decode base64; idempotensi hanya cocok baris `AKTIF` dengan nomor baris sama |
+
+**Verifikasi build 538**: `node .freepi/uji-538.js` (36 asersi) + `node .freepi/uji-539.js` (26 asersi) semua LULUS; 4 suite sebelumnya dijalankan ulang tanpa regresi; `node --check` + semua blok `<script>` index.html lolos.
+
+**Sisa temuan**: SEDANG 12 (S-14 qty multi-client, S-15 stockCheck false positive, S-16 urutan "terakhir", S-20/23/25/28/30/31/33/35/36/37/38), RENDAH 26.
+

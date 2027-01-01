@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-537';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-538';
 
 
 
@@ -1283,11 +1283,21 @@ function isNeutralActivityRow_(a) {
   return false;
 }
 
+/* F79-20261225-538 (S-9): tag sistem menentukan hitungan stok dan status baris.
+   Dulu teks bebas dari klien masuk ke kolom Remark apa adanya, jadi `[GAGAL:GDG]`
+   bisa disuntik untuk mengeluarkan baris dari total OUT (stok naik palsu), `[RETUR:#n]`
+   atau `[PENYEIMBANG:#n]` untuk mengeluarkan baris dari total IN, `[HILANG-IN:n]`
+   untuk mengabaikan baris, dan `[VOID]` untuk membuat baris tampak dibatalkan.
+   Fungsi ini membuang SEMUA tag sistem dari teks pengguna; server menambahkannya
+   sendiri bila memang perlu. */
+const TAG_SISTEM_RE_ = /\s*\[(?:GAGAL:(?:GDG|ARM)|REDEL:#\d+|RETUR:#\d+|PENYEIMBANG:#\d+|HILANG:\d+|HILANG-IN:\d+|VOID)\]/gi;
+
+function buangTagSistem_(remark) {
+  return String(remark == null ? '' : remark).replace(TAG_SISTEM_RE_, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function stripSystemRemarkTags_(remark) {
-  return String(remark == null ? '' : remark)
-    .replace(/\s*\[(?:GAGAL:(?:GDG|ARM)|REDEL:#\d+|RETUR:#\d+|PENYEIMBANG:#\d+)\]\s*/gi, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return buangTagSistem_(remark);
 }
 
 function buildActivityAggregates_(activities) {
@@ -2272,7 +2282,10 @@ function writeFloorplanRowsInternal_(sheet, items, nowStr) {
 
         safeStr_(it.note),
 
-        nowStr
+        /* F79-20261225-538 (S-17): pakai waktu perubahan milik item bila ada.
+           Dulu selalu nowStr sehingga setiap sinkronisasi me-reset Updated_At
+           semua pintu dan jejak audit denah hilang. */
+        safeStr_(it.updatedAt) || nowStr
 
       ];
 
@@ -2341,15 +2354,22 @@ function reqLogSelesai_(reqSheet, rowLog, reqId, tag, jumlah) {
    selesai (status bukan PENDING_*). Dulu baris PENDING dari percobaan yang gagal
    ikut dianggap selesai, sehingga retry dibalas duplicate:true padahal tidak ada
    data yang tersimpan. */
-function reqLogSudahSelesai_(reqSheet, reqId) {
+function reqLogSudahSelesai_(reqSheet, reqId, tag) {
   if (!reqId) return false;
   var lastReq = reqSheet.getLastRow();
   if (lastReq < 2) return false;
   var valsReq = reqSheet.getRange(2, 1, lastReq - 1, 3).getValues();
+  /* F79-20261225-538 (S-8): baris log hanya dianggap selesai bila AKSINYA sama.
+     Dulu kolom Aksi tidak dibandingkan sama sekali, jadi requestId yang dipakai
+     ulang untuk aksi lain (mis. SAVE_IN lalu EDIT) dibalas duplicate:true dan
+     aksi kedua hilang tanpa error. */
+  var tagCari = tag ? String(tag).toUpperCase() : '';
   for (var i = 0; i < valsReq.length; i++) {
     if (safeStr_(valsReq[i][0]) !== String(reqId)) continue;
     var stReq = safeStr_(valsReq[i][2]).toUpperCase();
-    if (stReq.indexOf('PENDING') !== 0) return true;
+    if (stReq.indexOf('PENDING') === 0) continue;
+    if (tagCari && stReq !== tagCari) continue;
+    return true;
   }
   return false;
 }
@@ -3731,7 +3751,7 @@ function saveActivityBatch(payload, token) {
       if (reqLastRow > 1) {
 
 
-        if (reqLogSudahSelesai_(reqSheet, requestId)) {
+        if (reqLogSudahSelesai_(reqSheet, requestId, 'SAVE_' + safeStr_(payload && payload.activity).toUpperCase())) {
 
           const activities = getActivitiesData_(ss);
 
@@ -4094,7 +4114,8 @@ function saveActivityBatch(payload, token) {
 
       const curRowNum = startRow + leftCols.length;
 
-      let finalRemark = item.remark || '';
+      /* F79-20261225-538 (S-9): tag sistem dari klien dibuang dulu. */
+      let finalRemark = buangTagSistem_(item.remark || '');
 
       const redelParent = redelParentByItem[itemIdx];
 
@@ -4357,7 +4378,7 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
       if (reqLastRow > 1) {
 
 
-        if (reqLogSudahSelesai_(reqSheet, reqId)) {
+        if (reqLogSudahSelesai_(reqSheet, reqId, 'EDIT')) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -4436,9 +4457,11 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
     if (newRemark !== undefined && newRemark !== null) {
 
-      remarkToSave = safeStr_(newRemark);
+      /* F79-20261225-538 (S-9): buang tag sistem dari teks pengguna; tag yang
+         memang sudah ada di baris lama dipasang kembali oleh loop di bawah. */
+      remarkToSave = buangTagSistem_(safeStr_(newRemark));
 
-      const oldSysTags = oldRemarkForEdit.match(/\[(?:GAGAL:(?:GDG|ARM)|REDEL:#\d+|RETUR:#\d+|PENYEIMBANG:#\d+)\]/gi) || [];
+      const oldSysTags = oldRemarkForEdit.match(/\[(?:GAGAL:(?:GDG|ARM)|REDEL:#\d+|RETUR:#\d+|PENYEIMBANG:#\d+|HILANG:\d+|HILANG-IN:\d+)\]/gi) || [];
 
       oldSysTags.forEach(tag => {
 
@@ -4616,7 +4639,7 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
       if (reqLastRow > 1) {
 
 
-        if (reqLogSudahSelesai_(reqSheet, reqId)) {
+        if (reqLogSudahSelesai_(reqSheet, reqId, 'VOID')) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -4940,7 +4963,7 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
       if (reqLastRow > 1) {
 
 
-        if (reqLogSudahSelesai_(reqSheet, reqId)) {
+        if (reqLogSudahSelesai_(reqSheet, reqId, 'GAGAL')) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -5148,7 +5171,7 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
       if (reqLastRow > 1) {
 
 
-        if (reqLogSudahSelesai_(reqSheet, reqId)) {
+        if (reqLogSudahSelesai_(reqSheet, reqId, 'BATALGAGAL')) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -5803,6 +5826,10 @@ function uploadPodPhoto(payload, token) {
 
   const mime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1];
 
+  /* F79-20261225-538 (S-34): cek ukuran SEBELUM decode base64. Dulu string 40 MB
+     dialokasikan penuh di memori lalu baru ditolak. */
+  if (m[2].length > 4100000) throw new Error('Ukuran foto maksimal 3 MB.');
+
   const bytes = Utilities.base64Decode(m[2]);
 
   if (!bytes.length) throw new Error('Foto kosong.');
@@ -5842,15 +5869,32 @@ function uploadPodPhoto(payload, token) {
 
       if (barisFoto > 1) {
 
-        const idsFoto = photoSheet.getRange(2, 12, barisFoto - 1, 1).getValues().flat().map(v => safeStr_(v));
+        /* F79-20261225-538 (S-34): hanya baris AKTIF milik baris POD yang sama yang
+           dianggap duplikat. Dulu baris yang sudah di-VOID ikut cocok sehingga klien
+           menerima URL foto yang sudah dibuang ke tempat sampah. */
+        const dataFoto = photoSheet.getRange(2, 1, barisFoto - 1, 12).getValues();
 
-        const idxFoto = idsFoto.indexOf(reqFoto);
+        let fotoLama = null;
 
-        if (idxFoto !== -1) {
+        for (let fi = 0; fi < dataFoto.length; fi++) {
 
-          const lama = photoSheet.getRange(idxFoto + 2, 1, 1, 8).getValues()[0];
+          const rF = dataFoto[fi];
 
-          return { success: true, duplicate: true, url: safeStr_(lama[7]), fileId: safeStr_(lama[6]), shared: true };
+          if (safeStr_(rF[11]) !== reqFoto) continue;
+
+          if (String(rF[10] || '').toUpperCase() !== 'AKTIF') continue;
+
+          if (Number(rF[1]) !== rowNumber) continue;
+
+          fotoLama = rF;
+
+          break;
+
+        }
+
+        if (fotoLama) {
+
+          return { success: true, duplicate: true, url: safeStr_(fotoLama[7]), fileId: safeStr_(fotoLama[6]), shared: true };
 
         }
 
@@ -5994,7 +6038,7 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
     if (reqId) {
       const reqLastRow = reqSheet.getLastRow();
       if (reqLastRow > 1) {
-        if (reqLogSudahSelesai_(reqSheet, reqId)) {
+        if (reqLogSudahSelesai_(reqSheet, reqId, 'HILANG')) {
           const dupActivities = getActivitiesData_(ss);
           return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
         }
@@ -6089,7 +6133,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     if (reqId) {
       const reqLastRow = reqSheet.getLastRow();
       if (reqLastRow > 1) {
-        if (reqLogSudahSelesai_(reqSheet, reqId)) {
+        if (reqLogSudahSelesai_(reqSheet, reqId, 'KLAIM-HILANG')) {
           const dupActivities = getActivitiesData_(ss);
           return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
         }
@@ -6387,15 +6431,18 @@ function savePettyCash(entry, token) {
 
     const reqIdKas = safeStr_(payload.requestId);
 
+    /* F79-20261225-538 (S-8): cek duplikat kas ikut membandingkan AKSI dan status
+       (dulu hanya kolom 1, sehingga baris PENDING atau requestId milik aksi lain
+       dibalas "duplicate" padahal kas tidak tersimpan). */
+    const aksiKas = newIn > 0 ? 'KAS_IN' : 'KAS_OUT';
+
     if (reqIdKas) {
 
       const reqLastKas = reqSheetKas.getLastRow();
 
       if (reqLastKas > 1) {
 
-        const idsKas = reqSheetKas.getRange(2, 1, reqLastKas - 1, 1).getValues().flat().map(v => safeStr_(v));
-
-        if (idsKas.indexOf(reqIdKas) !== -1) {
+        if (reqLogSudahSelesai_(reqSheetKas, reqIdKas, aksiKas)) {
 
           return JSON.parse(JSON.stringify({
 
@@ -6413,6 +6460,11 @@ function savePettyCash(entry, token) {
 
     }
 
+    /* F79-20261225-538: baris PENDING ditulis SEBELUM mutasi, ditandai selesai di
+       akhir. Dulu idempotensi ditulis paling akhir sehingga crash di tengah jalan
+       membuat nominal tercatat dua kali. */
+    const rowLogKas_ = reqIdKas ? reqLogMulai_(reqSheetKas, reqIdKas, aksiKas, 1) : 0;
+
     sheet.getRange(targetRow, 1, 1, 4).setValues([[
 
       payload.date,
@@ -6421,7 +6473,7 @@ function savePettyCash(entry, token) {
 
       newOut > 0 ? newOut : '',
 
-      safeStr_(payload.remark)
+      escapeSheetText_(safeStr_(payload.remark))
 
     ]]);
 
@@ -6441,7 +6493,7 @@ function savePettyCash(entry, token) {
 
     });
 
-    if (reqIdKas) reqSheetKas.appendRow([reqIdKas, Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd HH:mm:ss'), newIn > 0 ? 'KAS_IN' : 'KAS_OUT', 1]);
+    if (reqIdKas) reqLogSelesai_(reqSheetKas, rowLogKas_, reqIdKas, aksiKas, 1);
 
     return JSON.parse(JSON.stringify({
 
@@ -10604,11 +10656,16 @@ function peta_readAddressBook_(sheet) {
 
 function peta_readCounter_() {
   var date = peta_dateKey_();
+  var txt = null;
+  try { txt = PropertiesService.getScriptProperties().getProperty(PETA_GEO_COUNTER_PROP_); } catch (e) {}
+  if (!txt) return { date: date, count: 0 };
   var raw = null;
-  try {
-    raw = JSON.parse(PropertiesService.getScriptProperties().getProperty(PETA_GEO_COUNTER_PROP_) || 'null');
-  } catch (e) {}
-  if (!raw || raw.date !== date || !isFinite(Number(raw.count))) return { date: date, count: 0 };
+  try { raw = JSON.parse(txt); } catch (e) {}
+  /* F79-20261225-538 (S-29): data counter rusak tidak boleh diam-diam dianggap 0
+     (itu me-reset kuota harian). Perlakukan sebagai kuota penuh. */
+  if (!raw || typeof raw !== 'object') return { date: date, count: PETA_GEO_LIMIT_ };
+  if (raw.date !== date) return { date: date, count: 0 };
+  if (!isFinite(Number(raw.count))) return { date: date, count: PETA_GEO_LIMIT_ };
   return { date: date, count: Math.max(0, Number(raw.count) || 0) };
 }
 
@@ -10621,7 +10678,8 @@ function peta_writeCounter_(count, date) {
       PETA_GEO_COUNTER_PROP_,
       JSON.stringify({ date: String(date || peta_dateKey_()), count: Math.max(0, Number(count) || 0) })
     );
-  } catch (e) {}
+    return true;
+  } catch (e) { return false; }
 }
 
 /* Kembalikan satu slot geocode yang tidak jadi terpakai (mis. Maps tidak tersedia). */
@@ -10644,7 +10702,9 @@ function peta_takeGeocodeSlot_() {
     var c = peta_readCounter_();
     if (c.count >= PETA_GEO_LIMIT_) return null;
     c.count += 1;
-    peta_writeCounter_(c.count, c.date);
+    /* F79-20261225-538 (S-29): bila pencatatan gagal, slot tidak diberikan.
+       Dulu tetap diberikan sehingga limit bisa ditembus tanpa jejak. */
+    if (!peta_writeCounter_(c.count, c.date)) return null;
     return c.count;
   } finally {
     try { lock.releaseLock(); } catch (e) {}
@@ -11564,6 +11624,15 @@ function peta_getTujuan(token) {
       var klopHariH = (peta_stokKlopSet_(ss) || {}).klop || {};
       var urgentHariH = peta_urgentHariHMap_(dispatchData, kirimData, klopHariH, destinations.map(function (x) { return x.marking; }));
       if (urgentHariH.changed) {
+        /* F79-20261225-538 (S-22): catat dulu kunci yang BARU jadi urgent, lalu tulis
+           di dalam lock berdasarkan data segar. Dulu snapshot dispatchData dari awal
+           request ditulis balik seluruhnya, sehingga peta_setDispatch /
+           peta_clearDispatches yang berjalan bersamaan hilang tanpa pesan. */
+        var kunciUrgentBaru = Object.keys(urgentHariH.map || {}).filter(function (k) {
+          var baruU = urgentHariH.map[k];
+          var lamaU = dispatchData[k];
+          return baruU && baruU.status === 'urgent' && (!lamaU || lamaU.status !== 'urgent');
+        });
         dispatchData = urgentHariH.map;
         destinations.forEach(function (d) {
           var keyU = String(d.marking || '').toUpperCase();
@@ -11571,7 +11640,11 @@ function peta_getTujuan(token) {
         });
         try {
           var lockUH = LockService.getScriptLock(); lockUH.waitLock(15000);
-          try { peta_writeDispatch_(dispatchData); } finally { try { lockUH.releaseLock(); } catch (eLkU) {} }
+          try {
+            var dispatchSegar = peta_readDispatch_();
+            kunciUrgentBaru.forEach(function (kU) { dispatchSegar[kU] = urgentHariH.map[kU]; });
+            peta_writeDispatch_(dispatchSegar);
+          } finally { try { lockUH.releaseLock(); } catch (eLkU) {} }
         } catch (eLkUH) {}
       }
     } catch (eUrH) {}
@@ -12266,6 +12339,7 @@ function peta_saveAddress(payload, token) {
          diabaikan; server mencari titik otomatis SEKALI di sini. Bila tidak
          ketemu, alamat tetap disimpan tanpa titik + client diberi tahu. */
       var auto = null;
+      var geoKosong = false;
       try { auto = peta_geocodeCore_({ address: address }); } catch (eAuto) { auto = null; }
       if (auto && isFinite(Number(auto.lat)) && isFinite(Number(auto.lng)) && peta_inServiceArea_(Number(auto.lat), Number(auto.lng))) {
         lat = Number(auto.lat);
@@ -12284,6 +12358,7 @@ function peta_saveAddress(payload, token) {
         presisi = '';
         sumber = 'manual';
         placeId = '';
+        geoKosong = true;
       }
     } else if (!isFinite(lat) || !isFinite(lng) || !peta_inServiceArea_(lat, lng)) {
       throw new Error('Koordinat di luar area layanan (hanya Banten, DKI Jakarta, Jawa Barat).');
@@ -12324,6 +12399,23 @@ function peta_saveAddress(payload, token) {
           if (String(rows[pi][8] || '').trim().toLowerCase() === 'yes') { praAlamat = String(rows[pi][1] || ''); break; }
         }
       } catch (ePra) {}
+      /* F79-20261225-538 (S-21): bila geocode otomatis gagal (kuota habis / layanan
+         down) sementara baris lama SUDAH punya titik yang sah, titik itu dipertahankan.
+         Dulu lat/lng ditimpa string kosong sehingga alamat yang bisa dirutekan jadi
+         tanpa titik dan semua trip untuk marking itu kehilangan stop. */
+      if (geoKosong && target) {
+        var barisLama = rows[target - 2] || [];
+        var latLama = Number(barisLama[2]);
+        var lngLama = Number(barisLama[3]);
+        if (isFinite(latLama) && isFinite(lngLama) && (latLama !== 0 || lngLama !== 0) && peta_inServiceArea_(latLama, lngLama)) {
+          lat = latLama;
+          lng = lngLama;
+          presisi = String(barisLama[4] || 'OTOMATIS').slice(0, 60);
+          sumber = String(barisLama[5] || 'manual');
+          placeId = String(barisLama[6] || '').slice(0, 300);
+        }
+      }
+
       if (target) {
         /* F79-20261225-537 (S-19): teks dari klien di-escape supaya tidak dieksekusi
            sebagai formula saat admin membuka sheet. */
@@ -12731,6 +12823,8 @@ function peta_clientSaveKirim(payload, token) {
     if (['pickup', 'kirim', ''].indexOf(metode) === -1) metode = '';
     var tanggal = String((payload && payload.tanggal) || '').trim().slice(0, 10);
     if (tanggal && !/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal tidak valid.');
+    /* F79-20261225-538 (S-26): tanggal harus ada di kalender (2026-02-31 ditolak). */
+    if (tanggal && !peta_tanggalSah_(tanggal)) throw new Error('Tanggal tidak ada di kalender: ' + tanggal + '.');
     if (metode === '' && tanggal) tanggal = '';
     var key = peta_contactsKey_(marking);
     var lock = LockService.getScriptLock();
@@ -12741,15 +12835,12 @@ function peta_clientSaveKirim(payload, token) {
       /* F79-20261225-505: jadwal dari client langsung tercatat (tanpa approval)
          + cap waktu permintaan & siapa yang tau — dipakai sebagai pengingat di
          Peta Pengiriman dan kartu Muat. */
+      /* F79-20261225-538 (S-26): nilai lama diambil SEBELUM menulis. Dulu dibaca
+         setelah peta_storeWrite_ sehingga kolom "Sebelumnya" selalu mencatat nilai baru. */
+      var lamaKirim = (map[key] && map[key].metode) ? String(map[key].metode) : '';
       if (metode) map[key] = { metode: metode, tanggal: tanggal, diminta: peta_stamp_(), oleh: String(session.role || '') };
       else delete map[key];
       peta_storeWrite_('KIRIM', map, 'PETA_KIRIM_V1');
-      /* F79-20261225-492: riwayat perubahan cara kirim. */
-      var lamaKirim = '';
-      try {
-        var lamaRec = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', peta_readStoreRows_())[key];
-        lamaKirim = lamaRec ? String(lamaRec.metode || '') : '';
-      } catch (eLama) {}
       peta_logTulis_({
         marking: marking, aksi: 'Cara kirim', oleh: String((session && (session.name || session.role)) || 'client'),
         role: session.role || '', metode: metode, tanggal: tanggal,
@@ -12776,8 +12867,13 @@ function peta_clientUrgent(payload, token) {
     var minta = payload && payload.urgent === true;
     var key = marking.toUpperCase();
     if (minta) {
-      var klopSet = peta_klopMarkSet_(SpreadsheetApp.getActiveSpreadsheet());
+      var ssKlop = SpreadsheetApp.getActiveSpreadsheet();
+      var klopSet = peta_klopMarkSet_(ssKlop);
       var normKey = key.replace(/[^A-Z0-9]+/g, '');
+      /* F79-20261225-538 (S-27): cache klop 120 dtk bisa basi — hitung ulang paksa
+         sebelum menolak (peta_setDispatch sudah begitu). Dulu client ditolak
+         "belum klop" padahal marking baru saja klop. */
+      if (!klopSet[normKey]) klopSet = peta_klopMarkSet_(ssKlop, true);
       if (!klopSet[normKey]) {
         throw new Error('Marking "' + marking + '" belum klop (qty masuk belum sama dengan manifest). Urgent hanya untuk marking Siap Kirim.');
       }
@@ -13690,6 +13786,12 @@ function peta_savePlan(payload, token) {
     var updatedAt = peta_stamp_();
     var tripsIn = Array.isArray(payload && payload.trips) ? payload.trips : [];
     var poolIn = Array.isArray(payload && payload.pool) ? payload.pool : [];
+    /* F79-20261225-538 (S-24): payload tanpa trip dan tanpa pool menghapus SELURUH
+       rencana tanggal itu. Dulu tanpa penjaga, jadi payload rusak/typo menghapus
+       rencana permanen tanpa konfirmasi. Sekarang wajib flag eksplisit. */
+    if (!tripsIn.length && !poolIn.length && !(payload && payload.kosongkan === true)) {
+      throw new Error('Rencana kosong. Isi minimal satu trip/stop, atau kirim kosongkan:true bila memang ingin menghapus rencana tanggal ini.');
+    }
     /* F79-20261225-534 (A-7): ROUTE_PLAN dibaca DI DALAM lock (di bawah), bukan di
        sini. Pembacaan di luar lock membuat simpan bersamaan antar admin saling
        menimpa (rute/jadwal tanggal lain hilang). */
