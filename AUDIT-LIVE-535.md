@@ -652,6 +652,20 @@ S-9 (pembuangan tag sistem), S-24 (rencana kosong), S-25 (tulis peta konfirmasi 
 
 **Verifikasi build 542**: `node .freepi/uji-544.js` — 30 asersi LULUS; sembilan suite sebelumnya dijalankan ulang tanpa regresi; `node --check` + seluruh blok `<script>` lolos.
 
+**Verifikasi live build 542** (sheet asli, read-only + `--uji-tulis`): build terpasang = 542 · login admin & client (setelah perubahan `loginCore_`) berhasil · Peta admin 104 destinasi / 8 notes · client HWC 0 kunci bocor · S-37 lolos · S-33 & S-36 ditolak benar · **`stockCheck` sudah kosong** (sheet Mark Tracking sudah dikoreksi untuk SIN-033 / C99/BSMG).
+
+### Status akhir semua tahap
+
+| Tingkat | Jumlah | Selesai | Sisa |
+|---|---|---|---|
+| BERAT | 16 | 16 | 0 |
+| SEDANG | 46 | 46 | 0 |
+| RENDAH | 26 | 21 | **5** (R-5, R-11, R-14, R-16, R-22) |
+
+Lima RENDAH yang tidak dikerjakan: **R-5** `XFrameOptions ALLOWALL` (bisa mematahkan embed), **R-11** lock dipegang terlalu luas (butuh perombakan alur simpan), **R-14** `peta_ensureSheets_` jalur cepat menulis header tanpa lock, **R-16** pemotongan data di lapisan baca (batas sama dengan jalur tulis), **R-22** dead code `peta_seedAddressBookDariDb_`.
+
+Belum diuji live (butuh skenario tulis yang mengubah data nyata): S-9, S-24, S-25 (tulis), S-29/S-30 (lock) — buktinya unit test sandbox + kode live identik dengan repo.
+
 ### Catatan akses
 
 - `clasp run` tetap tidak bisa: Apps Script API menolak (`403 PERMISSION_DENIED`) karena script menempel di GCP project bawaan Google sedangkan token clasp memakai project clasp. Syarat agar bisa: script dipindah ke GCP project standar + OAuth client sendiri (`clasp login --use-project-scopes --creds ...`) + deployment API Executable.
