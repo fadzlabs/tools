@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-542';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-543';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -23343,7 +23343,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const qty = Number(a.actualPackages) || 0;
 
-      const queued = OUT_QUEUE.find(q => String(q.sinNum) === sinNum && String(q.mark || '').toUpperCase() === mark.toUpperCase());
+      /* Dicocokkan ke baris induk, bukan ke marking — kalau tidak, baris induk kedua
+         ikut tampil "Di antrean" dan tombol +Re-Del-nya hilang. */
+      const queued = OUT_QUEUE.find(q => Number(q.redelOf) === Number(a.rowNumber));
 
       const note = stripLossTag(a.remark);
 
@@ -23405,6 +23407,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-543 (bug antrean Re-Del): kunci antrean/key langkah dulu hanya
+     SIN||mark, jadi dua baris gagal kirim dengan marking sama (dua armada) saling
+     menimpa — terlihat masuk antrean tapi hanya satu yang terbaca. Untuk Re-Del,
+     kuncinya kini memakai nomor baris induknya. */
+  function outQueueKey_(q) {
+    const base = String(q && q.sinNum) + '||' + String((q && q.mark) || '');
+    return (q && q.redelOf) ? (base + '||#R' + Number(q.redelOf)) : base;
+  }
+
   function queueRedelRow(rowNumber) {
 
     const a = findActivityByRow(rowNumber);
@@ -23421,9 +23432,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (!sinNum || !mark) return showToast('SIN/mark baris tidak lengkap.');
 
-    const dupIdx = OUT_QUEUE.findIndex(q => String(q.sinNum) === sinNum && String(q.mark || '').toUpperCase() === mark.toUpperCase());
+    /* Hanya baris gagal kirim YANG SAMA yang dianggap duplikat — induk berbeda
+       (armada berbeda) boleh masuk antrean bersama-sama. */
+    const dupIdx = OUT_QUEUE.findIndex(q => Number(q.redelOf) === Number(a.rowNumber));
 
-    if (dupIdx >= 0) return showToast('Mark ini sudah ada di antrean sesi ini — selesaikan/buang dulu.');
+    if (dupIdx >= 0) return showToast('Baris gagal kirim ini sudah ada di antrean sesi ini.');
 
     const qty = Number(a.actualPackages) || 0;
 
@@ -23431,7 +23444,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const meta = findAutoMetaForMark(sinNum, mark) || {};
 
-    const key = sinNum + '||' + mark;
+    const key = outQueueKey_({ sinNum: sinNum, mark: mark, redelOf: Number(a.rowNumber) });
 
     OUT_QUEUE.push({
 
@@ -23994,7 +24007,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function enqueueOutItem(entry, isCustomInput = true) {
 
-    const key = entry.sinNum + '||' + entry.mark;
+    const key = outQueueKey_(entry);
 
     const existingIdx = OUT_QUEUE.findIndex(
 
@@ -24006,7 +24019,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (addQ === 0) return false;
 
-    const redelIdx = OUT_QUEUE.findIndex(q => q.redelOf && q.sinNum === entry.sinNum && q.mark.toUpperCase() === entry.mark.toUpperCase());
+    const redelIdx = OUT_QUEUE.findIndex(q => q.redelOf && q.sinNum === entry.sinNum && q.mark.toUpperCase() === entry.mark.toUpperCase() && Number(q.redelOf) === Number(entry.redelOf || 0));
 
     if (redelIdx >= 0) {
 
@@ -24102,7 +24115,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const item = OUT_QUEUE[idx];
 
-    if (item) delete OUT_STEPS_MAP[String(item.sinNum) + '||' + item.mark];
+    if (item) delete OUT_STEPS_MAP[outQueueKey_(item)];
 
     OUT_QUEUE.splice(idx, 1);
 
@@ -24220,7 +24233,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const itemsPayload = OUT_QUEUE.map(q => {
 
-      const key = q.sinNum + '||' + q.mark;
+      const key = outQueueKey_(q);
 
       const trail = formatStepsTrail(OUT_STEPS_MAP[key] || []);
 
