@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-531';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-532';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -795,6 +795,15 @@
       display: inline-block; max-width: 110px; overflow: hidden; text-overflow: ellipsis;
 
       vertical-align: bottom; font-size: 10.5px; font-weight: 800; opacity: 0.92;
+
+    }
+
+    /* F79-20261225-532: partai di pill SIN AKTIF — kecil & redup supaya tidak makan tempat. */
+    .sin-partai-tag {
+
+      display: inline-block; max-width: 74px; overflow: hidden; text-overflow: ellipsis;
+
+      vertical-align: bottom; font-size: 10px; font-weight: 700; opacity: 0.72;
 
     }
 
@@ -17663,6 +17672,28 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-532: Partai per SIN (dari masterMarkDetails). Satu SIN bisa punya
+     beberapa nilai partai → tampil "P 260 (+1)" dan daftarnya di tooltip. */
+  function getSinPartaiList(sinNum) {
+
+    const clean = lclKey(sinNum || '');
+
+    const set = new Set();
+
+    (APP_DATA.masterMarkDetails || []).forEach(d => {
+
+      if (!d || lclKey(d.sinNum || '') !== clean) return;
+
+      const p = String(d.partai || '').trim();
+
+      if (p) set.add(p);
+
+    });
+
+    return Array.from(set).sort((a, b) => (Number(b) - Number(a)) || String(a).localeCompare(String(b)));
+
+  }
+
   function renderSinChecklistGrid() {
 
     const grid = document.getElementById('sinMultiCheckGrid');
@@ -17687,6 +17718,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const tnLabel = tnVal ? ` • ${tnVal}` : '';
 
+      const partaiList = getSinPartaiList(num);
+
+      const partaiLabel = partaiList.length ? (' • P ' + partaiList[0] + (partaiList.length > 1 ? ' (+' + (partaiList.length - 1) + ')' : '')) : '';
+
       return `
 
         <label class="sin-pill-check ${isChecked ? 'checked' : ''}"
@@ -17702,6 +17737,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           <span>${escapeHtml(code)}${isLocked ? '•' : ''}</span>
 
           <span class="sin-tn-tag" data-sin-tn-pill="${escapeHtml(num)}">${escapeHtml(tnLabel)}</span>
+
+          <span class="sin-partai-tag" data-sin-partai-pill="${escapeHtml(num)}" title="${escapeHtml(partaiList.length ? 'Partai: ' + partaiList.join(', ') : '')}">${escapeHtml(partaiLabel)}</span>
 
         </label>
 
