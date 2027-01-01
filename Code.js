@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-545';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-546';
 
 
 
@@ -185,6 +185,7 @@ var CARGO_AUTH_POLICY_ = {
   peta_clientAlamatLog: ['admin', 'client'],
   peta_clientAlamatLogCsv: ['admin', 'client'],
   peta_saveNote: ['admin'],
+  adminTrackingJaga_: ['admin'],
   peta_syncInfo: ['admin'],
   ai_saranRute: ['admin'],
   saveMarkDimension: ['admin'],
@@ -990,6 +991,10 @@ function getInitialData(token, expectedRevision) {
     const dimInfo = getDimensionCatalogInternal_(ss, masterDataCache.data, masterDataCache.dimensionAgg);
 
     const payload = {
+
+      /* F79-20261225-546: tandai bila sheet Mark Tracking rusak/kosong supaya klien
+         bisa menampilkan peringatan (dulu diam saja dan stockCheck tampak bersih). */
+      trackingBroken: trackingRusak_(ss),
 
       appName: 'Cargo Tally & Warehouse OS',
 
@@ -4527,6 +4532,7 @@ function buildSyncPayload_(ss, activities, duplicate) {
   return {
     success: true,
     duplicate: duplicate === true,
+    trackingBroken: trackingRusak_(ss),
     masterMarkDetails: masterMarkDetails,
     floorplan: floorplan,
     activities: trimActivitiesForClient_(acts),
@@ -10614,6 +10620,7 @@ function levenshtein_(a, b) {
 // Front-end di Netlify memanggil fungsi yang sama lewat fetch POST text/plain,
 // bukan google.script.run. Auth tetap per fungsi (token), sama seperti HtmlService.
 var CARGO_API_ALLOWED_ = {
+  adminTrackingJaga_: true,
   login: true,
   authStatus: true,
   getInitialData: true,
@@ -14457,6 +14464,8 @@ function peta_recalcHarian() {
       if (buang !== besok) delete mapLama[buang];
     }
     peta_storeWrite_('HARIAN', mapLama, 'PETA_HARIAN_V1');
+    /* F79-20261225-546: cadangan harian sheet Mark Tracking + pastikan proteksi area rumus. */
+    try { backupMarkTracking_(ss); } catch (eBk) {}
     return hasil;
   } finally {
     try { lock.releaseLock(); } catch (eRel) {}
@@ -14689,4 +14698,96 @@ function peta_dismissAlamatDb(payload, token) {
       try { lock.releaseLock(); } catch (e) {}
     }
   });
+}
+
+/* ===== F79-20261225-546: penjaga sheet Mark Tracking =====
+   Sheet "Mark Tracking" adalah SATU rumus =LET(...) di A2 yang menghasilkan array
+   sampai ±505 baris. Kalau ada yang menulis di area array itu, ekspansinya terhalang
+   → #REF! dan seluruh baris hilang. Aplikasi tidak pernah menulis ke sheet ini,
+   jadi risikonya dari tangan manusia / proses lain. */
+
+function trackingRusak_(ss) {
+  try {
+    var sh = ss.getSheetByName(SHEET_NAMES.TRACKING);
+    if (!sh) return true;
+    if (sh.getLastRow() < 2) return true;
+    var a2 = String(sh.getRange(2, 1).getValue() || '');
+    if (a2.indexOf('#') === 0 || /error/i.test(a2)) return true;
+    return false;
+  } catch (e) { return false; }
+}
+
+function pastikanProteksiTracking_(sh) {
+  try {
+    var prots = sh.getProtections(SpreadsheetApp.ProtectionType.RANGE) || [];
+    for (var i = 0; i < prots.length; i++) {
+      if (String(prots[i].getDescription() || '').indexOf('Area rumus Mark Tracking') !== -1) return true;
+    }
+    var cols = Math.max(1, sh.getMaxColumns());
+    var rows = Math.max(1, sh.getMaxRows() - 1);
+    var p = sh.getRange(2, 1, rows, cols).protect();
+    p.setDescription('Area rumus Mark Tracking (peringatan saja)');
+    p.setWarningOnly(true);
+    return true;
+  } catch (e) { return false; }
+}
+
+function backupMarkTracking_(ss) {
+  try {
+    var sh = ss.getSheetByName(SHEET_NAMES.TRACKING);
+    if (!sh) return { ok: false, alasan: 'sheet tidak ada' };
+    pastikanProteksiTracking_(sh);
+    if (trackingRusak_(ss)) return { ok: false, alasan: 'sheet sedang rusak/kosong — cadangan tidak ditimpa' };
+    var last = sh.getLastRow();
+    var cols = Math.max(sh.getLastColumn(), 14);
+    if (last < 2) return { ok: false, alasan: 'tidak ada data' };
+    var nilai = sh.getRange(1, 1, last, cols).getValues();
+    var nama = SHEET_NAMES.TRACKING + ' Backup';
+    var bk = ss.getSheetByName(nama);
+    if (!bk) bk = ss.insertSheet(nama);
+    if (bk.getMaxRows() < nilai.length) bk.insertRowsAfter(bk.getMaxRows(), nilai.length - bk.getMaxRows());
+    if (bk.getMaxColumns() < cols) bk.insertColumnsAfter(bk.getMaxColumns(), cols - bk.getMaxColumns());
+    bk.getRange(1, 1, nilai.length, cols).setValues(nilai);
+    var sisa = bk.getLastRow() - nilai.length;
+    if (sisa > 0) bk.getRange(nilai.length + 1, 1, sisa, cols).clearContent();
+    PropertiesService.getScriptProperties().setProperty('TRACKING_BACKUP_AT', String(Date.now()));
+    return { ok: true, baris: nilai.length };
+  } catch (e) {
+    return { ok: false, alasan: String(e && e.message ? e.message : e) };
+  }
+}
+
+function pulihkanMarkTracking_(ss) {
+  var nama = SHEET_NAMES.TRACKING + ' Backup';
+  var bk = ss.getSheetByName(nama);
+  var sh = ss.getSheetByName(SHEET_NAMES.TRACKING);
+  if (!bk) throw new Error('Sheet cadangan Mark Tracking tidak ditemukan.');
+  if (!sh) throw new Error('Sheet Mark Tracking tidak ditemukan.');
+  var nilai = bk.getValues();
+  if (!nilai || nilai.length < 2) throw new Error('Cadangan kosong.');
+  var cols = Math.max(bk.getLastColumn(), 14);
+  if (sh.getMaxRows() < nilai.length) sh.insertRowsAfter(sh.getMaxRows(), nilai.length - sh.getMaxRows());
+  if (sh.getMaxColumns() < cols) sh.insertColumnsAfter(sh.getMaxColumns(), cols - sh.getMaxColumns());
+  /* Sel A2 berisi rumus → pulihkan dengan NILAI cadangan (rumus akan hilang).
+     Itu disengaja: dipakai hanya saat rumus sudah rusak dan hasilnya tidak benar. */
+  sh.getRange(1, 1, nilai.length, cols).setValues(nilai);
+  SpreadsheetApp.flush();
+  return { dipulihkan: nilai.length - 1 };
+}
+
+function adminTrackingJaga_(token, aksi) {
+  requireAuth_(token, 'adminTrackingJaga_');
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (aksi === 'status') {
+    var props = PropertiesService.getScriptProperties();
+    var at = Number(props.getProperty('TRACKING_BACKUP_AT') || 0);
+    return {
+      rusak: trackingRusak_(ss),
+      cadanganAda: Boolean(ss.getSheetByName(SHEET_NAMES.TRACKING + ' Backup')),
+      cadanganAt: at ? Utilities.formatDate(new Date(at), CARGO_TZ, 'yyyy-MM-dd HH:mm') : ''
+    };
+  }
+  if (aksi === 'backup') return backupMarkTracking_(ss);
+  if (aksi === 'pulihkan') return pulihkanMarkTracking_(ss);
+  throw new Error('Aksi tidak dikenal.');
 }

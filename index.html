@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-545';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-546';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15422,6 +15422,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
      data tampilan (daftar tally, denah, tracking) sampai sinkron ulang. */
   window.terapkanDataServer = function (res) {
     if (!res || typeof res !== 'object') return;
+    if (typeof res.trackingBroken === 'boolean') APP_DATA.trackingBroken = res.trackingBroken;
     if (Array.isArray(res.activities)) APP_DATA.activities = res.activities;
     if (typeof applyCargoAggregates === 'function' && Array.isArray(res.activityAggregates)) applyCargoAggregates(APP_DATA.activities, res.activityAggregates);
     if (Array.isArray(res.masterMarkDetails)) APP_DATA.masterMarkDetails = res.masterMarkDetails;
@@ -28005,10 +28006,21 @@ const KAS_PER_PAGE = 20;
     const box = document.getElementById('stockCheckWarningBox');
     const count = document.getElementById('stockCheckCount');
     const list = document.getElementById('stockCheckItems');
+    /* F79-20261225-546: kalau sheet Mark Tracking rusak/kosong (mis. #REF! karena area
+       rumusnya tertimpa), tampilkan peringatan — dulu aplikasi diam saja dan
+       stockCheck malah tampak bersih. */
     if (box && count && list) {
-      count.textContent = String(diffs.length);
-      box.style.display = diffs.length ? 'block' : 'none';
-      list.innerHTML = diffs.slice(0, 50).map(d => `<div class="extension-warning-item"><b>${escapeHtml(d.sin || '')}</b> • ${escapeHtml(d.mark || '')} (${escapeHtml(d.client || '')})<br>Tracking: ${Number(d.sheetBalance) || 0} Koli • Hitung aktivitas: ${Number(d.computedBalance) || 0} Koli • Selisih: ${Number(d.diff) || 0}</div>`).join('');
+      if (APP_DATA.trackingBroken === true) {
+        count.textContent = '!';
+        box.style.display = 'block';
+        box.style.borderLeftColor = 'var(--over)';
+        list.innerHTML = '<div class="extension-warning-item" style="font-weight:700;">Sheet <b>Mark Tracking</b> rusak atau kosong (mis. #REF! karena area rumusnya tertimpa). Data tracking tidak terbaca — admin dapat memulihkannya dari sheet cadangan <b>Mark Tracking Backup</b>.</div>';
+      } else {
+        box.style.borderLeftColor = '';
+        count.textContent = String(diffs.length);
+        box.style.display = diffs.length ? 'block' : 'none';
+        list.innerHTML = diffs.slice(0, 50).map(d => `<div class="extension-warning-item"><b>${escapeHtml(d.sin || '')}</b> • ${escapeHtml(d.mark || '')} (${escapeHtml(d.client || '')})<br>Tracking: ${Number(d.sheetBalance) || 0} Koli • Hitung aktivitas: ${Number(d.computedBalance) || 0} Koli • Selisih: ${Number(d.diff) || 0}</div>`).join('');
+      }
     }
     const dim = APP_DATA.dimensionMeta || {};
     const dimLabel = document.getElementById('dimCatalogStatusText');
