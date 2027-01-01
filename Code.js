@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-550';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-551';
 
 
 
@@ -185,6 +185,7 @@ var CARGO_AUTH_POLICY_ = {
   peta_clientAlamatLog: ['admin', 'client'],
   peta_clientAlamatLogCsv: ['admin', 'client'],
   peta_saveNote: ['admin'],
+  adminSheetInventory_: ['admin'],
   adminTrackingJaga_: ['admin'],
   peta_syncInfo: ['admin'],
   ai_saranRute: ['admin'],
@@ -14855,4 +14856,43 @@ function adminTrackingJaga_(token, aksi) {
   if (aksi === 'backup') return backupMarkTracking_(ss);
   if (aksi === 'pulihkan') return pulihkanMarkTracking_(ss);
   throw new Error('Aksi tidak dikenal.');
+}
+
+/* ===== SEMENTARA (akan dihapus): inventaris rumus semua sheet, READ-ONLY ===== */
+function adminSheetInventory_(token) {
+  requireAuth_(token, 'adminSheetInventory_');
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var out = [];
+  ss.getSheets().forEach(function (sh) {
+    try {
+      var lr = sh.getLastRow();
+      var lc = sh.getLastColumn();
+      var info = {
+        nama: sh.getName(),
+        baris: lr,
+        kolom: lc,
+        selBerumus: 0,
+        contohRumus: '',
+        kolomRumus: []
+      };
+      if (lr > 0 && lc > 0) {
+        var f = sh.getRange(1, 1, Math.min(lr, 3000), Math.min(lc, 30)).getFormulas();
+        var kolomSet = {};
+        for (var i = 0; i < f.length; i++) {
+          for (var j = 0; j < f[i].length; j++) {
+            if (f[i][j]) {
+              info.selBerumus++;
+              if (!info.contohRumus) info.contohRumus = String(f[i][j]).slice(0, 100);
+              kolomSet[String.fromCharCode(65 + j)] = true;
+            }
+          }
+        }
+        info.kolomRumus = Object.keys(kolomSet);
+      }
+      out.push(info);
+    } catch (e) {
+      out.push({ nama: sh.getName(), error: String(e && e.message ? e.message : e) });
+    }
+  });
+  return { sheets: out };
 }
