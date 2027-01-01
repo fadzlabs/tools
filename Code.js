@@ -14722,6 +14722,43 @@ function adminTrackingTool_(token, aksi, data) {
     SpreadsheetApp.flush();
     return { ditulis: daftar.length };
   }
+  if (aksi === 'cekCache') {
+    var propsC = PropertiesService.getScriptProperties();
+    var mapC = {};
+    try { mapC = JSON.parse(propsC.getProperty('INIT_CACHE_KEYS') || '{}'); } catch (eC) {}
+    var outC = [];
+    Object.keys(mapC).forEach(function (kN) {
+      try {
+        var itC = DriveApp.getFilesByName(kN);
+        while (itC.hasNext()) {
+          var fC = itC.next();
+          if (fC.isTrashed()) continue;
+          var txtC = fC.getBlob().getDataAsString();
+          var jC = null; try { jC = JSON.parse(txtC); } catch (eP) {}
+          outC.push({ key: kN, updated: fC.getLastUpdated().toISOString(), size: txtC.length, tracking: (jC && jC.tracking) ? jC.tracking.length : -1 });
+        }
+      } catch (e3) {}
+    });
+    return { keys: outC };
+  }
+  if (aksi === 'pulihkan') {
+    var keyT = String((data && data.key) || '');
+    var txtT = driveCacheReadInitial_(keyT);
+    if (!txtT) throw new Error('Cache tidak ditemukan atau sudah kedaluwarsa.');
+    var jT = JSON.parse(txtT);
+    var trT = jT.tracking || [];
+    if (!trT.length) throw new Error('Payload tidak memuat data tracking.');
+    var barisBaru = trT.map(function (t) {
+      return [t.sin, t.client, t.mark, t.manifestQty, t.receivedQty, t.variance, t.deliveredQty, t.balanceQty, t.podQty, t.pendingPod, '', t.status, '', t.trackingNote];
+    });
+    var lrT = sh.getLastRow();
+    if (lrT >= 2) sh.getRange(2, 1, lrT - 1, Math.max(sh.getLastColumn(), 14)).clearContent();
+    var perluT = barisBaru.length + 1;
+    if (sh.getMaxRows() < perluT) sh.insertRowsAfter(sh.getMaxRows(), perluT - sh.getMaxRows());
+    sh.getRange(2, 1, barisBaru.length, 14).setValues(barisBaru);
+    SpreadsheetApp.flush();
+    return { dipulihkan: barisBaru.length, key: keyT };
+  }
   if (aksi === 'tulisNilai') {
     var daftarNilai = (data && data.sel) || [];
     daftarNilai.forEach(function (x) { sh.getRange(x.baris, x.kolom).setValue(typeof x.nilai === 'string' ? x.nilai : x.nilai); });
