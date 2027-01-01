@@ -552,3 +552,33 @@ eskalasi formula nyata di Google Sheets, perilaku lock lintas-pengguna, dan apak
 
 **Catatan tes lama**: `.freepi/uji-502-alamat.js` gagal di satu asersi "tautan Navigasi" — tes itu sudah basi sejak build 513 menghapus tombol Navigasi di sisi client, bukan akibat perubahan ini.
 
+---
+
+## 13. VERIFIKASI TERHADAP SHEET LIVE (2027-01-01, build 540)
+
+Akses didapat lewat web app endpoint memakai PIN (login → token). Skrip: `.freepi/verif-live-540.js` (admin, read-only) dan `.freepi/verif-client-540.js` (client, read-only).
+
+### Hasil
+
+| Cek | Hasil |
+|---|---|
+| Login admin (nama: Faris) + client HWC | **LULUS** |
+| `authStatus` menerima token ber-slot | **LULUS** — ini risiko utama build 537 (kalau gagal, klien ter-logout tiap 30 dtk) |
+| Build terpasang | **F79-20261225-540** |
+| `getInitialData` | 12.294 ms · 979.344 B · 504 baris masterMarkDetails |
+| **B-1** notes lintas client | **TERBUKTI AMAN** — client HWC menerima 87 destinasi / 86 addressBook / 17 contacts / 8 notes / 0 dispatch dan **0 kunci** milik marking client lain |
+| `peta_clientAlamat` (client) | 183 marking, alamat + PIC ikut |
+| `peta_getTujuan` (admin) | 104 destinasi / 102 addressBook / 19 contacts / 8 notes / 0 dispatch · 3.282 ms |
+| **S-37** validasi tanggal | tanggal salah format & rentang terbalik **ditolak**; respons memuat `truncated` (false, 1.415 baris terpindai dari 1.415) |
+| **S-15** stockCheck | jalan; **1 selisih nyata**: `SIN-033 / C99/BSMG` — hitungan aktivitas 83 (IN 83, OUT 0), sheet Tracking mencatat 0. Ini data yang memang perlu dicek operator, bukan bug kode |
+| **S-14** pembagian qty | **tidak bisa diverifikasi** dengan data sekarang: 0 dari 504 kunci punya >1 baris (tidak ada SIN+mark multi-client) |
+
+### Yang belum diverifikasi live (butuh endpoint tulis)
+
+S-9 (pembuangan tag sistem), S-24 (rencana kosong), S-33 (penjaga denah), S-36 (validasi kas edit), S-25 (tulis peta konfirmasi ke `Peta_Data`), S-29/S-30 (lock). Semuanya menulis data produksi, jadi tidak dijalankan; bukti untuk semuanya masih unit test sandbox + kode live identik dengan repo.
+
+### Catatan akses
+
+- `clasp run` tetap tidak bisa: Apps Script API menolak (`403 PERMISSION_DENIED`) karena script menempel di GCP project bawaan Google sedangkan token clasp memakai project clasp. Syarat agar bisa: script dipindah ke GCP project standar + OAuth client sendiri (`clasp login --use-project-scopes --creds ...`) + deployment API Executable.
+- ID spreadsheet berhasil dibaca lewat `projects.get` (`parentId`, judul "Recap Fitur Kargo"), tetapi token clasp hanya punya scope `drive.file` → tidak boleh membaca sel spreadsheet.
+
