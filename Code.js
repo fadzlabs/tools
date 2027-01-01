@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-533';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-534';
 
 
 
@@ -2290,6 +2290,23 @@ function reqLogSelesai_(reqSheet, rowLog, reqId, tag, jumlah) {
   reqSheet.getRange(rowLog, 1, 1, 4).setValues([[reqId, now, tag, jumlah]]);
 }
 
+/* F79-20261225-534 (A-2): cek duplikat HANYA untuk baris yang benar-benar sudah
+   selesai (status bukan PENDING_*). Dulu baris PENDING dari percobaan yang gagal
+   ikut dianggap selesai, sehingga retry dibalas duplicate:true padahal tidak ada
+   data yang tersimpan. */
+function reqLogSudahSelesai_(reqSheet, reqId) {
+  if (!reqId) return false;
+  var lastReq = reqSheet.getLastRow();
+  if (lastReq < 2) return false;
+  var valsReq = reqSheet.getRange(2, 1, lastReq - 1, 3).getValues();
+  for (var i = 0; i < valsReq.length; i++) {
+    if (safeStr_(valsReq[i][0]) !== String(reqId)) continue;
+    var stReq = safeStr_(valsReq[i][2]).toUpperCase();
+    if (stReq.indexOf('PENDING') !== 0) return true;
+  }
+  return false;
+}
+
 function ensureRequestLogSheet_(ss) {
 
   let sheet = ss.getSheetByName(SHEET_NAMES.REQUEST_LOG);
@@ -3666,9 +3683,8 @@ function saveActivityBatch(payload, token) {
 
       if (reqLastRow > 1) {
 
-        const existingIds = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
 
-        if (existingIds.indexOf(requestId) !== -1) {
+        if (reqLogSudahSelesai_(reqSheet, requestId)) {
 
           const activities = getActivitiesData_(ss);
 
@@ -3795,6 +3811,19 @@ function saveActivityBatch(payload, token) {
         if (existingRedelChildren[parentNum]) throw new Error('Baris gagal kirim #' + parentNum + ' sudah di-Re-Del.');
 
         seenRedelParents[parentNum] = true;
+
+        /* F79-20261225-534 (A-4): qty Re-Del tidak boleh melebihi qty baris gagal kirim
+           induknya. Dulu tidak dibatasi sama sekali dan item mode ARM dilewati dari
+           validasi stok, sehingga baris PENYEIMBANG (tidak dihitung sebagai stok masuk)
+           membuat stok mark bisa minus. */
+        const qtyRedel = safeNum_(item.actualQty, 0);
+        const qtyIndukRedel = safeNum_(parent.actualPackages, 0);
+
+        if (qtyRedel < 0) throw new Error('Qty Re-Del tidak boleh negatif.');
+
+        if (qtyRedel > qtyIndukRedel) {
+          throw new Error('Qty Re-Del (' + qtyRedel + ') melebihi qty gagal kirim baris #' + parentNum + ' (' + qtyIndukRedel + ').');
+        }
 
         redelParentByItem[idx] = { rowNumber: parentNum, mode: pMode };
 
@@ -4281,9 +4310,8 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
       if (reqLastRow > 1) {
 
-        const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
 
-        if (ids.indexOf(reqId) !== -1) {
+        if (reqLogSudahSelesai_(reqSheet, reqId)) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -4543,9 +4571,8 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
       if (reqLastRow > 1) {
 
-        const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
 
-        if (ids.indexOf(reqId) !== -1) {
+        if (reqLogSudahSelesai_(reqSheet, reqId)) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -4870,9 +4897,8 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
       if (reqLastRow > 1) {
 
-        const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
 
-        if (ids.indexOf(reqId) !== -1) {
+        if (reqLogSudahSelesai_(reqSheet, reqId)) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -5079,9 +5105,8 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
       if (reqLastRow > 1) {
 
-        const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
 
-        if (ids.indexOf(reqId) !== -1) {
+        if (reqLogSudahSelesai_(reqSheet, reqId)) {
 
           const dupActivities = getActivitiesData_(ss);
 
@@ -5329,6 +5354,12 @@ function toggleDoStatus_(rowNumber, newStatus, deviceInfo) {
     if (!sheet) throw new Error('Sheet Activity Entri tidak ditemukan');
 
     const rNum = Number(rowNumber);
+
+    /* F79-20261225-460 (B-7): rowNumber dari klien wajib integer & dalam rentang
+       data, supaya tidak menulis di luar area aktivitas. */
+    if (!Number.isInteger(rNum) || rNum < 2 || rNum > sheet.getLastRow()) {
+      throw new Error('Baris aktivitas tidak valid.');
+    }
 
     const valBool = Boolean(newStatus);
 
@@ -5916,8 +5947,7 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
     if (reqId) {
       const reqLastRow = reqSheet.getLastRow();
       if (reqLastRow > 1) {
-        const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
-        if (ids.indexOf(reqId) !== -1) {
+        if (reqLogSudahSelesai_(reqSheet, reqId)) {
           const dupActivities = getActivitiesData_(ss);
           return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
         }
@@ -6012,8 +6042,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     if (reqId) {
       const reqLastRow = reqSheet.getLastRow();
       if (reqLastRow > 1) {
-        const ids = reqSheet.getRange(2, 1, reqLastRow - 1, 1).getValues().flat().map(v => safeStr_(v));
-        if (ids.indexOf(reqId) !== -1) {
+        if (reqLogSudahSelesai_(reqSheet, reqId)) {
           const dupActivities = getActivitiesData_(ss);
           return JSON.parse(JSON.stringify(buildSyncPayload_(ss, dupActivities, true)));
         }
@@ -10757,17 +10786,21 @@ function peta_klopMarkSet_(ss, paksa) {
 // Mengembalikan { map, changed } — pemanggil menyimpan perubahan lewat peta_writeDispatch_.
 function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
   var today = peta_dateKey_();
-  /* F79-20261225-286: klop set hanya dihitung bila memang ada dispatch urgent.
-     Dulu setiap buka tab Peta memicu hitung ulang Master Data + Activity Entri
-     walau daftar dispatch kosong — request terberat di aplikasi ini. */
-  var adaUrgent = Object.keys(dispatchData || {}).some(function (k) {
+  /* F79-20261225-286 + C-1/C-11: klop set hanya dihitung bila memang ada dispatch
+     yang perlu diperiksa (urgent/ready/siap/pickup). Dulu setiap buka tab Peta
+     memicu hitung ulang Master Data + Activity Entri walau daftar dispatch kosong
+     — request terberat di aplikasi ini. */
+  var adaDispatch = Object.keys(dispatchData || {}).some(function (k) {
     var r = dispatchData[k];
-    return r && typeof r === 'object' && r.status === 'urgent';
+    if (!r || typeof r !== 'object') return false;
+    return r.status === 'urgent' || r.status === 'ready' || r.status === 'siap' || r.status === 'pickup';
   });
   var klopSet = null;
   /* F79-20261225-460 (C-11): set klop dihitung juga saat hanya ada status ready,
      supaya status 'ready' yang sudah tidak klop ikut dibersihkan. */
-  try { klopSet = peta_klopMarkSet_(ss); } catch (e) { klopSet = null; }
+  if (adaDispatch) {
+    try { klopSet = peta_klopMarkSet_(ss); } catch (e) { klopSet = null; }
+  }
   var out = {};
   var changed = false;
   Object.keys(dispatchData || {}).forEach(function (k) {
@@ -11453,15 +11486,30 @@ function peta_getTujuan(token) {
        halaman Alamat dan Peta memakai keranjang yang sama persis. */
     if (sessionPeta && sessionPeta.role === 'client') {
       var scopePeta = buildClientScope_(sessionPeta.client, getMasterSummary_(ss, {}));
+      /* F79-20261225-534 (A-1): himpunan marking milik client dibangun SEKALI (O(P))
+         lalu dipakai untuk menyaring destinations, addressBook, contacts, dan
+         dispatches. Dulu hanya destinations yang disaring, sehingga satu PIN client
+         bisa membaca alamat, PIC, nomor HP, dan jadwal kirim semua customer. */
+      var markMilikClient = {};
+      Object.keys((scopePeta && scopePeta.pairs) || {}).forEach(function (pk) {
+        var bagianPk = String(pk).split('||');
+        var markPk = peta_normMarkKey_(bagianPk[1] || '');
+        if (markPk) markMilikClient[markPk] = true;
+      });
       destinations = destinations.filter(function (d) {
         if (!d || !d.marking) return false;
-        var norm = peta_normMarkKey_(d.marking);
-        return Boolean(scopePeta.pairs && Object.keys(scopePeta.pairs).some(function (pk) {
-          var bagian = String(pk).split('||');
-          var markPair = peta_normMarkKey_(bagian[1] || '');
-          return markPair === norm;
-        }));
+        return Boolean(markMilikClient[peta_normMarkKey_(d.marking)]);
       });
+      var saringPetaClient_ = function (obj) {
+        var outPeta = {};
+        Object.keys(obj || {}).forEach(function (k) {
+          if (markMilikClient[peta_normMarkKey_(k)]) outPeta[k] = obj[k];
+        });
+        return outPeta;
+      };
+      byMarking = saringPetaClient_(byMarking);
+      dispatchData = saringPetaClient_(dispatchData);
+      contactsData = saringPetaClient_(contactsData);
     }
 
     destinations.sort(function (a, b) {
@@ -12843,7 +12891,7 @@ function peta_clientPilihAlamat(payload, token) {
       peta_applyDefault_(sheet, markingKey, target);
       peta_alamatVerBump_();
       var row = rows[target - 2];
-      if (peta_normalAlamat_(lama) !== peta_normalAlamat(teks)) {
+      if (peta_normalAlamat_(lama) !== peta_normalAlamat_(teks)) {
         peta_logTulis_({
           marking: marking, aksi: 'Pilih alamat', oleh: oleh, role: session.role || '',
           alamatLama: lama, alamatBaru: String(row[1] || teks),
