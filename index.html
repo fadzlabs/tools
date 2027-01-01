@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-532';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-533';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -17672,8 +17672,27 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
-  /* F79-20261225-532: Partai per SIN (dari masterMarkDetails). Satu SIN bisa punya
-     beberapa nilai partai → tampil "P 260 (+1)" dan daftarnya di tooltip. */
+  /* F79-20261225-533: Partai SIN = TOTAL GLOBAL semua partai (semua client) dalam SIN itu,
+     bukan per-client. Nilainya = jumlah semua partai = total manifest SIN. */
+  function getSinPartaiTotal(sinNum) {
+
+    const clean = lclKey(sinNum || '');
+
+    let total = 0;
+
+    (APP_DATA.masterMarkDetails || []).forEach(d => {
+
+      if (!d || lclKey(d.sinNum || '') !== clean) return;
+
+      total += Number(d.manifestQty) || 0;
+
+    });
+
+    return total;
+
+  }
+
+  /* F79-20261225-532: daftar nilai partai dalam SIN (untuk tooltip). */
   function getSinPartaiList(sinNum) {
 
     const clean = lclKey(sinNum || '');
@@ -17720,7 +17739,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const partaiList = getSinPartaiList(num);
 
-      const partaiLabel = partaiList.length ? (' • P ' + partaiList[0] + (partaiList.length > 1 ? ' (+' + (partaiList.length - 1) + ')' : '')) : '';
+      const partaiTotal = getSinPartaiTotal(num);
+
+      const partaiLabel = partaiTotal > 0 ? (' • P ' + partaiTotal) : '';
 
       return `
 
@@ -17738,7 +17759,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
           <span class="sin-tn-tag" data-sin-tn-pill="${escapeHtml(num)}">${escapeHtml(tnLabel)}</span>
 
-          <span class="sin-partai-tag" data-sin-partai-pill="${escapeHtml(num)}" title="${escapeHtml(partaiList.length ? 'Partai: ' + partaiList.join(', ') : '')}">${escapeHtml(partaiLabel)}</span>
+          <span class="sin-partai-tag" data-sin-partai-pill="${escapeHtml(num)}" title="${escapeHtml(partaiList.length ? 'Total partai ' + partaiTotal + ' (semua client) = ' + partaiList.join(' + ') : '')}">${escapeHtml(partaiLabel)}</span>
 
         </label>
 
