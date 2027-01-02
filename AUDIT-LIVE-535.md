@@ -1654,3 +1654,52 @@ aktivitas tetap tampil sebagai 0. Bila ketujuh hari kosong, grafik tetap menampi
 `verif594.js` (grafik dashboard) normal — 7 kolom tanggal 27/12…02/01 tampil; `uji-604` 15/15.
 
 **Deploy**: `@479`, versi live `F79-20261225-606`.
+
+---
+
+## 44. Build 607 — jadwal "cara kirim" kedaluwarsa (sebab marking masih terlihat terjadwal)
+
+**Laporan pengguna**: di Peta Pengiriman masih ada pengiriman terjadwal padahal sebelumnya
+sudah terkirim.
+
+**Akar masalah** — state yatim (audit §D1): store `KIRIM` (`PETA_KIRIM_V1`, isi
+`{metode, tanggal, diminta, oleh}` per marking dari `peta_clientSaveKirim` maupun modal admin
+`peta-jadwal-save`) **tidak pernah dibersihkan**. Tidak ada padanan
+`peta_saringDispatchKadaluarsa_` untuk jadwal ini. Bukti live sebelum perbaikan:
+
+```
+destinasi: 105 | berjadwal: 2
+ - C99/BENNY123  kirim 2026-12-28   (semua SIN sudah Terkirim Penuh; SIN-037 masuk 2/1)
+ - C99/BW888     kirim 2026-12-28   (idem, OUT terakhir 2026-12-30)
+payload jadwalKirim: {"C99BW888":{"tanggal":"2026-12-28"},"C99BENNY123":{"tanggal":"2026-12-28"}}
+```
+
+Jadi jadwal 28/12 tetap menempel (tag "Kirim 28/12/2026" di kartu Peta, baris "Jadwal kirim"
+di detail, dan pengingat di kartu Muat) walau kirimannya sudah selesai.
+
+**Perbaikan (607)**
+- Fungsi baru `peta_saringKirimKadaluarsa_(kirimData)`: entri yang punya `tanggal` sah
+  **sebelum hari ini (WIB)** dibuang; entri tanpa tanggal (hanya preferensi cara kirim)
+  dan entri bertanggal hari ini/akan datang dipertahankan.
+- Dipakai di tiga titik baca: `peta_getTujuan` (Peta Pengiriman) — sekaligus **membersihkan
+  store** dengan lock seperti pembersihan dispatch, (hanya kunci kedaluwarsa yang dihapus),
+  `getInitialData` (kartu Muat / `jadwalKirim`), dan `peta_clientAlamat` (halaman Alamat).
+
+**Uji `uji-607.js` — 9 lulus, 0 gagal**
+- Logika fungsi (dari `Code.js` asli, tanggal di-stub): lewat → dibuang, hari ini/besok →
+  disimpan, tanpa tanggal → disimpan, entri rusak → dibuang, `buang` & `changed` benar.
+- Live sesudah deploy: `destinasi 105 | berjadwal 0 | lewat tanggal 0`, `jadwalKirim` payload
+  `{}` → bersih.
+
+**Deploy**: `@480`, versi live `F79-20261225-607`.
+
+**Pemeriksaan keseimbangan (state yatim lain di Peta)** — semuanya sudah aman:
+`DISPATCH` dibuang otomatis saat tidak klop / urgent lewat tanggal (`peta_saringDispatchKadaluarsa_`),
+`CONFIRM` per tanggal (lewat hari → map kosong), `HARIAN` per tanggal besok,
+`ROUTE_PLAN`/RENCANA per tanggal, `BONGKAR_DRAFT` punya pembersih lama (`buangLama`),
+`NOTES`/`CONTACTS` memang disengaja tetap.
+Sisa yang masih menempel hanya `KIRIM` — sudah ditutup di build ini.
+
+**Lain-lain**: `uji-605.js` kini mencoba memuat ulang sampai 3 kali bila data live belum masuk
+(menghindari gagal palsu saat `/exec` lambat). `uji-605` 24/24 dan `uji-604` 15/15 dijalankan
+ulang setelah perubahan.
