@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-568';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-569';
 
 
 
@@ -6474,6 +6474,9 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
       reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'HILANG', 1);
     }
 
+    /* F79-20261225-569: qty aktivitas berubah → daftar klop/stok Peta (cache 10 menit) wajib batal. */
+    try { peta_lupakanCacheKlop_(); } catch (eKlopHilang) {}
+
     const master = getMasterSummary_(ss);
     const activities = getActivitiesData_(ss);
     const tracking = getMarkTrackingData_(ss, activities);
@@ -6635,6 +6638,9 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     if (reqId) {
       reqLogSelesai_(reqSheet, rowLogB9_, reqId, 'KLAIM-HILANG', 1);
     }
+
+    /* F79-20261225-569: baris KLAIM/hilang-IN mengubah qty → cache klop Peta dibuang. */
+    try { peta_lupakanCacheKlop_(); } catch (eKlopKlaim) {}
 
     const activities = getActivitiesData_(ss);
     const tracking = getMarkTrackingData_(ss, activities);
@@ -14158,6 +14164,8 @@ function peta_saveOrigin(payload, token) {
           sheet.getRange(row, 2).setValue(vals[key]);
         }
       });
+      /* F79-20261225-569: titik gudang berubah → cache respon Peta (kunci versi alamat) batal. */
+      try { peta_alamatVerBump_(); } catch (eVerOrigin) {}
       return peta_ok_(clear ? null : { lat: lat, lng: lng, address: address });
     } finally {
       try { lock.releaseLock(); } catch (e) {}
