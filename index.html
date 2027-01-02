@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-603';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-604';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -352,11 +352,11 @@
     .topbar-actions { display: flex; align-items: center; gap: 6px; }
 
     .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
-    /* F79-20261225-603: sapaan pengguna di bar atas */
+    /* F79-20261225-604: sapaan pengguna di bar atas */
     .topbar .brand { flex: 0 0 auto; white-space: nowrap; }
     .topbar-halo { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 3px; margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--muted, #64748b); white-space: nowrap; overflow: hidden; }
     .topbar-halo .halo-nama { overflow: hidden; text-overflow: ellipsis; color: var(--text, #0f172a); }
-    /* F79-20261225-603: di HP ruang bar atas sempit (sisa < 10px) -> sapaan pindah ke
+    /* F79-20261225-604: di HP ruang bar atas sempit (sisa < 10px) -> sapaan pindah ke
        strip status di bawah bar atas lewat ::before, supaya badge versi tetap tampil. */
     @media (max-width: 520px) {
       .topbar-halo { display: none; }
@@ -1298,7 +1298,7 @@
       .kpi-val-xl { font-size: 30px; }
     }
     @media (min-width: 1180px) { .dash-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-    /* F79-20261225-603: laptop dashboard penuh (tanpa batas 1280px), HP tetap menyesuaikan */
+    /* F79-20261225-604: laptop dashboard penuh (tanpa batas 1280px), HP tetap menyesuaikan */
     @media (min-width: 1000px) {
       body:has(#view-dashboard.active) .container { max-width: none; padding-left: 14px; padding-right: 14px; }
       body:has(#view-dashboard.active) .dash-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); }
@@ -15859,7 +15859,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     restorePodPending();
 
-    /* F79-20261225-603: sebelum login jangan panggil server. Dulu loadData() tetap jalan
+    /* F79-20261225-604: sebelum login jangan panggil server. Dulu loadData() tetap jalan
        tanpa token -> AUTH_REQUIRED -> toast "Gagal memuat data…" muncul menumpuk di
        panel PIN. Setelah login, panel auth sendiri yang memanggil window.loadData(). */
     var adaSesiAwal = false;
@@ -17632,7 +17632,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         showToast('Mode Lokal: tanpa server. Untuk data tim, buka URL deployment Apps Script /exec.');
         return;
       }
-      /* F79-20261225-603: kalau memang belum ada sesi, jangan tampilkan toast merah
+      /* F79-20261225-604: kalau memang belum ada sesi, jangan tampilkan toast merah
          AUTH_REQUIRED — cukup status netral (panel PIN sudah tampil). */
       var tanpaSesi = false;
       try { var ss2 = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null'); tanpaSesi = !(ss2 && ss2.token); } catch (e) {}
@@ -19087,13 +19087,25 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const master = APP_DATA.master || [];
 
-    const clients = Array.from(new Set([
+    /* F79-20261225-604: daftar filter client diambil dari kolom G (Customer) pada sheet
+       Master Data, bukan kolom D (Customer Category) — sama dengan identitas login client. */
+    const customers = Array.from(new Set([
 
-      ...details.map(d => d.client).filter(Boolean),
+      ...details.map(d => d.customer).filter(Boolean),
 
-      ...master.map(m => m.client).filter(Boolean)
+      ...master.map(m => m.customer).filter(Boolean)
 
     ])).sort();
+
+    /* client yang login hanya boleh melihat namanya sendiri di daftar filter */
+    const clients = (function () {
+      if (!window.__cargoClientMode) return customers;
+      const label = String(window.__cargoClientLabel || '').trim();
+      if (!label) return customers;
+      const kunci = label.toUpperCase();
+      const cocok = customers.filter(c => String(c || '').trim().toUpperCase() === kunci);
+      return cocok.length ? cocok : [label];
+    })();
 
     const clientSel = document.getElementById('globalFilterClient');
 
@@ -20076,13 +20088,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function getMarksForClientFilter(clientKey) {
     const out = new Set();
+    /* F79-20261225-604: nilai filter = kolom G (Customer) */
     (APP_DATA.master || []).forEach(m => {
-      if (getMarkKeyRincian(m.client) !== clientKey) return;
+      if (getMarkKeyRincian(m.customer) !== clientKey) return;
       const mk = getMarkKeyRincian(m.mark);
       if (mk) out.add(mk);
     });
     (APP_DATA.masterMarkDetails || []).forEach(d => {
-      if (getMarkKeyRincian(d.client) !== clientKey) return;
+      if (getMarkKeyRincian(d.customer) !== clientKey) return;
       const mk = getMarkKeyRincian(d.mark);
       if (mk) out.add(mk);
     });
@@ -20824,7 +20837,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function buildSinDetailHtml(sinNum, clientFilter) {
     const col = getSinColor(sinNum);
     const cf = String(clientFilter || '').trim().toUpperCase();
-    const masterRows = (APP_DATA.master || []).filter(m => String(m.sinNum || '').trim() === sinNum && (!cf || String(m.client || '').toUpperCase() === cf));
+    const masterRows = (APP_DATA.master || []).filter(m => String(m.sinNum || '').trim() === sinNum && (!cf || String(m.customer || '').toUpperCase() === cf));
     const allowedMarks = new Set(masterRows.map(m => String(m.mark || '').toUpperCase()));
     const acts = (APP_DATA.activities || []).filter(a => lclKey(a.sin || '').trim() === sinNum && (!cf || allowedMarks.has(String(a.client || '').toUpperCase())));
     const marks = {};
@@ -21089,7 +21102,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       const masterRows = (APP_DATA.master || []).filter(m =>
 
-        m.sinNum === sinNum && (!clientFilter || String(m.client || '').toUpperCase() === clientFilter.toUpperCase())
+        m.sinNum === sinNum && (!clientFilter || String(m.customer || '').toUpperCase() === clientFilter.toUpperCase())
 
       );
 
@@ -30740,7 +30753,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     }).map(function (sinNum) {
       var sinCode = lclLabel(sinNum);
       var masterRows = (APP_DATA.master || []).filter(function (m) {
-        return m.sinNum === sinNum && (!clientFilter || String(m.client || '').toUpperCase() === cf);
+        return m.sinNum === sinNum && (!clientFilter || String(m.customer || '').toUpperCase() === cf);
       });
       if (clientFilter && masterRows.length === 0) return null;
 
@@ -30843,7 +30856,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
   window.buildSinDetailHtml = function (sinNum, clientFilter) {
     var col = getSinColor(sinNum);
     var cf = String(clientFilter || '').trim().toUpperCase();
-    var masterRows = (APP_DATA.master || []).filter(function (m) { return String(m.sinNum || '').trim() === sinNum && (!cf || String(m.client || '').toUpperCase() === cf); });
+    var masterRows = (APP_DATA.master || []).filter(function (m) { return String(m.sinNum || '').trim() === sinNum && (!cf || String(m.customer || '').toUpperCase() === cf); });
     var allowedMarks = new Set(masterRows.map(function (m) { return String(m.mark || '').toUpperCase(); }));
     var keySin = cargoIdxSinKey(sinNum);
     var acts = (APP_DATA.activities || []).filter(function (a) { return cargoIdxSinKey(a.sin) === keySin && (!cf || allowedMarks.has(String(a.client || '').toUpperCase())) && !isLostInClaimRemark(a.remark); });
@@ -31564,7 +31577,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
       var details = (APP_DATA.masterMarkDetails || []);
       if (client) {
         details.forEach(function (d) {
-          if (up(d.client) === client) clientSins[normSin(d.sinNum || d.sin)] = true;
+          if (up(d.customer) === client) clientSins[normSin(d.sinNum || d.sin)] = true;
         });
       }
       return { rawClient: rawClient, client: client, sins: sins, allowedMarks: allowedMarks, clientSins: clientSins, active: !!(client || sins.length), details: details };
@@ -31576,7 +31589,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     }
 
     function detailOk(ctx, d) {
-      if (ctx.client && up(d.client) !== ctx.client) return false;
+      if (ctx.client && up(d.customer) !== ctx.client) return false;
       return sinOk(ctx, d.sinNum || d.sin);
     }
 
@@ -32138,7 +32151,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     var SESSION_KEY = 'CARGO_AUTH_V1';
     var LEGACY_CACHE_KEY = 'CARGO_LAST_DATA_V1';
 
-    /* F79-20261225-603: sapaan "Halo, <nama>" di bar atas */
+    /* F79-20261225-604: sapaan "Halo, <nama>" di bar atas */
     function renderTopbarHalo(nama) {
       var n = String(nama || '').trim();
       var kata = document.querySelector('#topbarHalo .halo-kata');
@@ -32147,7 +32160,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
       if (el) el.textContent = n ? ' ' + n : '';
       var box = document.getElementById('topbarHalo');
       if (box) box.title = n ? ('Halo, ' + n) : 'Halo';
-      /* F79-20261225-603: di HP sapaan tampil di strip status (::before dari atribut ini). */
+      /* F79-20261225-604: di HP sapaan tampil di strip status (::before dari atribut ini). */
       var bar = document.getElementById('dataStatusBar');
       if (bar) bar.setAttribute('data-halo', n ? ('Halo, ' + n) : '');
     }
