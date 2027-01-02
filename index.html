@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-586';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-587';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15978,6 +15978,25 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       /* F79-20261225-584: buang seluruh antrean akun / buang satu mark dari semua perangkat */
       if (opsi && opsi.buangSemua) kirim.buangSemua = true;
       if (opsi && opsi.hapusKey) kirim.hapusKey = String(opsi.hapusKey);
+      if (opsi && opsi.hapusDevice) kirim.hapusDevice = String(opsi.hapusDevice);
+      /* F79-20261225-587: draft dengan jejak langkah sangat panjang bisa melewati batas
+         40.000 karakter server → dulu ditolak tanpa pesan dan sinkron antar perangkat
+         berhenti senyap. Sekarang salinan yang dikirim diringkas (jumlah + catatan). */
+      try {
+        if (JSON.stringify(kirim.draft).length > 38000) {
+          var ringkas = {};
+          Object.keys(kirim.draft || {}).forEach(function (k) {
+            var d = kirim.draft[k] || {};
+            ringkas[k] = { count: Number(d.count) || 0, steps: [], note: String(d.note || '') };
+          });
+          kirim.draft = ringkas;
+          kirim.ringkas = true;
+          if (!window.__draftRingkasNotif) {
+            window.__draftRingkasNotif = true;
+            if (typeof showToast === 'function') showToast('Jejak langkah terlalu panjang — ke HP lain hanya jumlah & catatan yang dikirim');
+          }
+        }
+      } catch (eRingkas) {}
       DRAFT_SAYA_AT = kirim.at;
       draftApi('bongkarDraftSave', kirim).catch(function () {});
     } catch (e) {}
@@ -16201,6 +16220,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       renderTallyList();
 
+      /* F79-20261225-587: tarik draft begitu tab Bongkar dibuka supaya angka dari HP lain
+         langsung terbaru tanpa menunggu poll 10 detik berikutnya. */
+      try { if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar(); } catch (eD) {}
+
     } else if (tab === 'dashboard' || tab === 'summary') {
 
       renderSummary();
@@ -16324,6 +16347,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       renderMissingTnPrompt();
 
       renderTallyList();
+
+      /* F79-20261225-587: tarik draft begitu tab Bongkar dibuka supaya angka dari HP lain
+         langsung terbaru tanpa menunggu poll 10 detik berikutnya. */
+      try { if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar(); } catch (eD) {}
 
     } else if (tab === 'dashboard' || tab === 'summary') {
 
@@ -16686,6 +16713,73 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-587: ringkasan perangkat yang ikut mengisi antrean Bongkar akun ini.
+     Bagian perangkat ini diambil dari DRAFT_SAYA, perangkat lain dari DRAFT_LAIN (hasil tarik
+     dari server), jadi kode perangkat kedua HP terlihat di satu layar. */
+  function draftDeviceTotals_() {
+    const rows = {};
+    const saya = draftDeviceId();
+    function tambah(dev, sumber, milikSaya) {
+      let mark = 0, koli = 0;
+      Object.keys(sumber || {}).forEach(function (k) {
+        const d = sumber[k] || {};
+        const n = Number(d.count) || 0;
+        if (n > 0 || String(d.note || '').trim()) { mark++; koli += n; }
+      });
+      if (!mark) return;
+      rows[dev] = { dev: dev, mark: mark, koli: koli, milikSaya: milikSaya };
+    }
+    tambah(saya, DRAFT_SAYA, true);
+    Object.keys(DRAFT_LAIN).forEach(function (dev) {
+      if (dev !== saya) tambah(dev, DRAFT_LAIN[dev], false);
+    });
+    return Object.keys(rows).sort().map(function (k) { return rows[k]; });
+  }
+
+  function buildDraftDevicePanelHtml() {
+    const list = draftDeviceTotals_();
+    let html = '<div style="margin-top:14px;">';
+    html += '<div class="queue-section-divider" style="border-left-color:var(--accent); background:var(--surface-2);">'
+      + '<span>Perangkat di antrean ini</span>'
+      + '<span class="queue-section-sub">' + list.length + ' perangkat</span></div>';
+    if (!list.length) html += '<div style="color:var(--muted); font-size:11.5px; padding:6px 2px;">Belum ada perangkat yang mengisi antrean.</div>';
+    list.forEach(function (r) {
+      html += '<div class="queue-info-row">'
+        + '<div><b>' + escapeHtml(r.dev) + '</b>'
+        + (r.milikSaya ? ' <span class="badge badge-accent" style="font-size:9px;">HP ini</span>' : '')
+        + '<div style="font-size:11px; color:var(--muted); margin-top:2px;">' + r.mark + ' mark • ' + r.koli + ' koli</div></div>'
+        + '<div style="display:flex; align-items:flex-end;">'
+        + (r.milikSaya ? '' : '<button type="button" class="btn btn-outline btn-sm" style="padding:1px 8px; font-size:10.5px;" data-device="' + escapeHtml(r.dev) + '" onclick="discardDeviceDraftFromBtn(this)">Buang</button>')
+        + '</div></div>';
+    });
+    html += '</div>';
+    return html;
+  }
+
+  /* F79-20261225-587: buang draft satu kode perangkat (mis. sisa HP lama yang tidak dipakai). */
+  function discardDeviceDraftFromBtn(el) {
+    if (!el) return;
+    const dev = String(el.dataset.device || '');
+    if (!dev) return;
+    showConfirmPopup({
+      title: 'Buang antrean ' + dev + '?',
+      message: 'Semua hitungan yang belum tersimpan dari perangkat ' + dev + ' akan dihapus.',
+      confirmLabel: 'Ya, Buang',
+      danger: true,
+      onConfirm: function () {
+        if (DRAFT_LAIN[dev]) delete DRAFT_LAIN[dev];
+        draftGabungUlang();
+        persistDraft();
+        kirimDraftBongkar({ hapusDevice: dev });
+        renderSinChecklistGrid();
+        renderTallyList();
+        renderWarehouseMap();
+        openQueueSheetModal();
+        showToast('Antrean perangkat ' + dev + ' dibuang');
+      }
+    });
+  }
+
   function openQueueSheetModal() {
 
     const titleEl = document.getElementById('queueSheetTitle');
@@ -16783,6 +16877,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         });
 
       });
+
+      /* F79-20261225-587: daftar KODE PERANGKAT yang sedang ikut mengisi antrean akun ini.
+         Sengaja selalu tampil (walau antreannya kosong) supaya kode tiap HP bisa dicek dari
+         sini dan sisa perangkat lama bisa dibuang. */
+      html += buildDraftDevicePanelHtml();
 
       bodyEl.innerHTML = html || '<div style="color:var(--muted); font-size:12.5px;">Antrean kosong.</div>';
 
@@ -17248,6 +17347,20 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar();
         } catch (e) {}
       }, 10000);
+    }
+
+    /* F79-20261225-587: begitu HP dibuka kembali (layar nyala / pindah dari aplikasi lain),
+       draft langsung ditarik — tidak menunggu poll berikutnya. */
+    if (!window.__cargoDraftOnShow) {
+      window.__cargoDraftOnShow = true;
+      document.addEventListener('visibilitychange', function () {
+        try {
+          if (document.visibilityState !== 'visible') return;
+          if (window.__cargoClientMode) return;
+          if (typeof ACTIVE_TAB !== 'undefined' && ACTIVE_TAB !== 'bongkar') return;
+          if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar();
+        } catch (e) {}
+      });
     }
 
   }

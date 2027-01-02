@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-586';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-587';
 
 
 
@@ -10932,6 +10932,12 @@ function bongkarDraftSave(payload, token) {
          ini, padahal tampilan antrean adalah GABUNGAN semua perangkat akun → mark tetap
          muncul (atau muncul lagi setelah poll). Sekarang klien mengirim hapusKey dan
          mark itu dibuang dari draft SEMUA perangkat. */
+      /* F79-20261225-587: buang draft satu perangkat tertentu (kode perangkat dipilih dari
+         panel "Perangkat di antrean" di aplikasi) — berguna untuk sisa ID perangkat lama
+         yang tidak bisa lagi dibuka dari HP-nya. */
+      var hapusDevice = String((payload && payload.hapusDevice) || '').replace(/[^A-Z0-9]/gi, '').slice(0, 8).toUpperCase();
+      if (hapusDevice && hapusDevice !== dev) delete devices[hapusDevice];
+
       var hapusKey = String((payload && payload.hapusKey) || '');
       if (hapusKey) {
         Object.keys(devices).forEach(function (d) {
@@ -10961,10 +10967,20 @@ function bongkarDraftSave(payload, token) {
         delete devices[dev];
       }
 
+      /* F79-20261225-587: perangkat yang lebih dari 30 hari tidak menyentuh antrean
+         dianggap ditinggalkan (ganti HP / cache dibersihkan) — dulu menumpuk terus dan
+         hitungannya ikut tampil di semua perangkat. Pembersihan hanya saat ada yang
+         menyimpan, jarang, jadi tidak menambah beban. */
+      var batasLama = at - 30 * 24 * 3600 * 1000;
+      Object.keys(devices).forEach(function (d) {
+        var t = Number(devices[d] && devices[d].at) || 0;
+        if (t > 0 && t < batasLama) delete devices[d];
+      });
+
       if (Object.keys(devices).length) map[uid] = { devices: devices, at: at };
       else delete map[uid];
       peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
-      return peta_ok_({ at: at, deviceId: dev });
+      return peta_ok_({ at: at, deviceId: dev, perangkat: Object.keys(devices) });
     } finally {
       try { lock.releaseLock(); } catch (eKunci) {}
     }
