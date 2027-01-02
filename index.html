@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-580';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-581';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15918,25 +15918,49 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
   }
 
-  /* F79-20261225-577: endpoint peta_* membungkus hasil di {ok, data, message}, jadi
-     WAJIB lewat callApi() yang sudah membongkar .data. */
+  /* F79-20261225-581: callApi() ternyata ada DI DALAM IIFE (tidak global), sehingga
+     `typeof callApi === 'function'` selalu false → sinkron tidak pernah jalan.
+     Pemanggil sendiri: google.script.run bila ada, kalau tidak lewat fetch ke ENDPOINTS. */
+  function draftApi(fn, payload) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var token = getAuthToken();
+        var terima = function (res) {
+          if (res && res.ok === false) { reject(new Error((res && res.message) || 'Gagal.')); return; }
+          resolve(res && res.data !== undefined ? res.data : res);
+        };
+        if (typeof google !== 'undefined' && google.script && google.script.run) {
+          google.script.run
+            .withSuccessHandler(terima)
+            .withFailureHandler(function (e) { reject(e); })[fn](payload, token);
+          return;
+        }
+        if (typeof ENDPOINTS === 'undefined' || !ENDPOINTS || !ENDPOINTS[0]) { reject(new Error('Tidak terhubung ke server.')); return; }
+        fetch(ENDPOINTS[0], {
+          method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ fn: fn, args: [payload, token] })
+        }).then(function (r) { return r.json(); })
+          .then(function (j) { if (j && j.ok) terima(j.result); else reject(new Error((j && j.error) || 'Gagal.')); })
+          .catch(reject);
+      } catch (e) { reject(e); }
+    });
+  }
+
   function kirimDraftBongkar(opsi) {
     try {
-      if (typeof callApi !== 'function') return;
       if (!getAuthToken()) return;
       var kirim = { deviceId: draftDeviceId(), draft: DRAFT_SAYA, at: Date.now() };
       if (opsi && opsi.buangLama) kirim.buangLama = true;
-      callApi('bongkarDraftSave', kirim).catch(function () {});
+      draftApi('bongkarDraftSave', kirim).catch(function () {});
     } catch (e) {}
   }
 
   function tarikDraftBongkar() {
     try {
-      if (typeof callApi !== 'function') return;
       if (!getAuthToken()) return;
       if (DRAFT_SYNC_JALAN) return;
       DRAFT_SYNC_JALAN = true;
-      callApi('bongkarDraftGet', null).then(function (res) {
+      draftApi('bongkarDraftGet', null).then(function (res) {
         DRAFT_SYNC_JALAN = false;
         if (!res) return;
         var saya = draftDeviceId();
