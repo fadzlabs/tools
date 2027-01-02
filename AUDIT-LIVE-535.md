@@ -946,3 +946,26 @@ live build 553 → `balanceMinus: [{sin:"SIN-031", mark:"JO/IGOR89", client:"XPS
 2. Bila `peta_getTujuan` (7,9 dtk) terasa lambat: tambahkan cache per-tanggal seperti halaman Alamat
    (perlu invalidasi oleh `peta_alamatVer_` + perubahan dispatch) — belum dikerjakan karena berisiko.
 3. Payload 770–957 KB: perbaikan nyata butuh endpoint riwayat aktivitas terpisah (paginasi).
+
+---
+
+## 24. PERBAIKAN DATA + CACHE PETA (build 554)
+
+### Perbaikan data SIN-031 / JO/IGOR89
+`editActivityRow` baris **831** (OUT 17/12): qty **6 → 5** (requestId `FIX-IGOR89-…`, jejak audit tercatat).
+Hasil: `in 5 · out 5 · balance 0`; `balanceMinus []`; `stockCheck []`; sheet Tracking (rumus) ikut terhitung ulang.
+
+### Cache respon `peta_getTujuan` (30 detik)
+| Bagian | Detail |
+|---|---|
+| Kunci | `PETA_TUJUAN_V1_<versi alamat>_<versi klop>_<role>_<hash client>` |
+| Isi | potongan 60.000 karakter, maks 8 (payload ±196 KB → 4 potong) |
+| TTL | 30 detik |
+| Invalidasi | **versi alamat** naik di setiap `peta_storeWrite_` (alamat, kontak, catatan, jadwal kirim, dispatch, konfirmasi); **versi klop** (`PETA_KLOP_VER`) naik di `peta_lupakanCacheKlop_()` yang dipanggil setiap mutasi aktivitas (input/OUT/edit/void/gagal kirim/batal gagal) |
+
+**Hasil ukur (live, admin)**: sebelum — 3,4–3,6 dtk (hangat), 6,5 dtk (pertama);
+sesudah — **2,2–2,7 dtk** (hangat), 5,1 dtk (pertama). Baseline jaringan/Apps Script (`authStatus`) 3,2 dtk,
+jadi panggilan hangat kini praktis hanya biaya jaringan.
+
+**Verifikasi**: `uji-554.js` 8 asersi LULUS; 17 suite lain tanpa regresi;
+live build 554: destinasi 104 · notes 8 · `balanceMinus []` · `stockCheck []`.
