@@ -969,3 +969,32 @@ jadi panggilan hangat kini praktis hanya biaya jaringan.
 
 **Verifikasi**: `uji-554.js` 8 asersi LULUS; 17 suite lain tanpa regresi;
 live build 554: destinasi 104 · notes 8 · `balanceMinus []` · `stockCheck []`.
+
+---
+
+## 25. PANGKAS PAYLOAD (build 555)
+
+Field yang **tidak pernah dipakai klien** (0 penyebutan di `index.html`) dibuang di semua titik payload:
+
+| Field | Sumber | Hemat |
+|---|---|---|
+| `cartonNos` | masterMarkDetails | 14 KB |
+| `customerCodes` | masterMarkDetails | 10 KB |
+| `arrivalDates` | masterMarkDetails | 9 KB |
+| `goodsDesc` | masterMarkDetails | 5 KB |
+| `indexCode` | masterMarkDetails | 5 KB |
+| `totalPackages` | activities | 6 KB |
+| + overhead nama kunci JSON | | ±46 KB |
+
+Helper: `ringkasDetailPayload_()` + `ringkasActivityPayload_()`, dipasang di **10 titik** payload
+(`getInitialData`, `buildSyncPayload_`, `buildClientPayload_`, dan 7 respons mutasi).
+
+**Hasil ukur live**: admin **957 → 862 KB** · client **770 → 705 KB** (−10%).
+Kunci `masterMarkDetails` yang tersisa: sin, sinNum, client, customer, mark, manifestQty, inQty,
+outQty, balanceQty, isKlop, isReadyToShip, status, tn, partai, lastActivity, lastInDate, notes.
+
+**Verifikasi**: `uji-555.js` 15 asersi LULUS · `uji-547.js` (tes basi, 1 baris pola) diperbarui ·
+17 suite lain tanpa regresi · `verif-live-540.js` semua cek LULUS · `verif-client-540.js` LULUS.
+
+**Sisa**: pemangkasan lebih dalam butuh perubahan bentuk data (array + peta kolom) atau endpoint
+riwayat aktivitas terpisah — keduanya menyentuh semua pembaca data di klien, jadi belum dikerjakan.
