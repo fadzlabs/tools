@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-596';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-597';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1247,26 +1247,36 @@
     /* F79-20261225-595: kerangka dashboard baru — HP 1 kolom, laptop 3 kolom grafik */
     .dash-shell { display: flex; flex-direction: column; gap: 12px; }
     .dash-shell > .card, .dash-lower > .card, .dash-kpis > .kpi-card { margin-bottom: 0; }
-    .dash-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+    /* HERO: Di Gudang + Siap Kirim + donat penerimaan dalam satu kartu */
+    .dash-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .dash-hero-cell { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 15px 12px 12px; position: relative; overflow: hidden; cursor: pointer; transition: border-color .15s ease, transform .08s ease; }
+    .dash-hero-cell:active { transform: scale(0.99); }
+    .dash-hero-cell::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; opacity: .9; }
+    .dash-hero-chart { background: linear-gradient(180deg, var(--surface-2, #f8fafc) 0%, var(--surface) 42%); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 13px; grid-column: 1 / -1; }
+    .kpi-val-xl { font-size: 25px; }
+    .dash-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .dash-kendala-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+
     .dash-charts { display: grid; grid-template-columns: 1fr; gap: 10px; }
-    .dash-lower { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .kpi-ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: 0 0 auto; }
     .kpi-ico .ico { width: 16px; height: 16px; }
-    .dash-pod-card { border-left: 4px solid var(--warn); cursor: pointer; }
-    .dash-pod-card:active { transform: scale(0.995); }
+    #kpiCardSinBatch::after { background: linear-gradient(90deg, #a78bfa, #7c3aed); }
+    .dash-pod-card { border-left: 0; }
+
     @media (min-width: 720px) {
       .dash-charts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
       .dash-bars { height: 142px; }
       .dash-shell { gap: 14px; }
-      .dash-kpis { gap: 14px; }
-      .dash-lower { gap: 14px; }
+      .dash-hero { gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr); }
+      .dash-hero-chart { grid-column: auto; }
+      .dash-mini { gap: 14px; }
     }
     @media (min-width: 900px) {
-      .dash-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .dash-lower { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; }
       .kpi-val { font-size: 24px; }
+      .kpi-val-xl { font-size: 30px; }
     }
-    @media (min-width: 1180px) { .dash-charts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 1180px) { .dash-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (min-width: 1000px) { body:has(#view-dashboard.active) .container { max-width: 1280px; } }
     .dash-chart-card { background: linear-gradient(180deg, var(--surface-2, #f8fafc) 0%, var(--surface) 42%); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 13px 13px 11px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
     .dash-chart-title { font-size: 12px; font-weight: 800; letter-spacing: .01em; display: flex; justify-content: flex-start; align-items: center; gap: 7px; }
@@ -1983,45 +1993,41 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           <div id="stockCheckItems"></div>
         </div>
 
-        <!-- ===== KPI ===== -->
-        <div class="dash-kpis">
-          <div class="kpi-card" id="kpiCardStock" onclick="toggleSummaryDetail('STOCK')">
+        <!-- ===== HERO: stok + siap kirim + donat penerimaan (satu kartu) ===== -->
+        <div class="dash-hero">
+          <div class="dash-hero-cell" id="kpiCardStock" onclick="toggleSummaryDetail('STOCK')">
             <div class="kpi-top">
               <label style="margin:0;">Di Gudang</label>
               <span class="kpi-ico" style="background:#e0ecff;color:#2563eb;"><svg class="ico" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span>
             </div>
-            <div class="kpi-val" id="kpiStock">0 Koli</div>
+            <div class="kpi-val kpi-val-xl" id="kpiStock">0 Koli</div>
             <div class="kpi-sub">
               <span id="kpiStockSub">0 Mark</span>
               <span class="toggle-state-pill" id="statePillStock">Ketuk untuk tampil</span>
             </div>
           </div>
 
-          <div class="kpi-card" id="kpiCardReady" onclick="toggleSummaryDetail('READY')">
+          <div class="dash-hero-cell" id="kpiCardReady" onclick="toggleSummaryDetail('READY')">
             <div class="kpi-top">
               <label style="margin:0; color:var(--ok);">Siap Kirim</label>
               <span class="kpi-ico" style="background:#dcfce7;color:#059669;"><svg class="ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></span>
             </div>
-            <div class="kpi-val" style="color:var(--ok);" id="kpiKlopReady">0 Mark</div>
+            <div class="kpi-val kpi-val-xl" style="color:var(--ok);" id="kpiKlopReady">0 Mark</div>
             <div class="kpi-sub">
               <span id="kpiKlopReadySub">0 Koli klop</span>
               <span class="toggle-state-pill" id="statePillReady">Ketuk untuk tampil</span>
             </div>
           </div>
 
-          <div class="kpi-card" id="kpiCardIssue" onclick="toggleSummaryDetail('ISSUE')">
-            <div class="kpi-top">
-              <label style="margin:0; color:var(--warn);">Kendala / Selisih</label>
-              <span class="kpi-ico" style="background:#fef3c7;color:#d97706;"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
-            </div>
-            <div class="kpi-val" style="color:var(--warn);" id="kpiActionCount">0 SIN</div>
-            <div class="kpi-sub">
-              <span id="kpiPendingPodSub">POD: 0 Koli</span>
-              <span class="toggle-state-pill" id="statePillIssue">Ketuk untuk tampil</span>
-            </div>
+          <div class="dash-hero-chart">
+            <div class="dash-chart-title"><span class="dash-dot" style="background:#2563eb"></span>Status Penerimaan Mark <span class="dash-chart-sub" id="dashStatusSub"></span></div>
+            <div id="dashChartStatus"></div>
           </div>
+        </div>
 
-          <div class="kpi-card" id="kpiCardSinBatch" onclick="toggleSummaryDetail('BATCH_PER_SIN')">
+        <!-- ===== KPI ringkas: SIN & POD ===== -->
+        <div class="dash-mini">
+          <div class="dash-hero-cell" id="kpiCardSinBatch" onclick="toggleSummaryDetail('BATCH_PER_SIN')">
             <div class="kpi-top">
               <label style="margin:0;">SIN &amp; Batch IN</label>
               <span class="kpi-ico" style="background:#ede9fe;color:#7c3aed;"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
@@ -2032,17 +2038,25 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
               <span class="toggle-state-pill" id="statePillBatch">Ringkas • Ketuk</span>
             </div>
           </div>
+
+          <div class="dash-hero-cell dash-pod-card" onclick="openPodDetail()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPodDetail();}">
+            <div class="kpi-top">
+              <label style="margin:0; color:var(--warn);">POD Belum Kembali</label>
+              <span class="badge" id="kpiDoPendingRows">0 baris</span>
+            </div>
+            <div class="kpi-val" style="color:var(--warn);" id="kpiDoPendingKoli">0 Koli</div>
+            <div class="kpi-sub">
+              <span>dari aktivitas OUT</span>
+              <span class="toggle-state-pill">Ketuk rincian</span>
+            </div>
+          </div>
         </div>
 
-        <!-- ===== GRAFIK: semua dihitung sendiri dari data (tanpa AI) ===== -->
+        <!-- ===== GRAFIK (dihitung sendiri dari data, tanpa AI) ===== -->
         <div class="dash-charts" id="dashCharts">
           <div class="dash-chart-card">
             <div class="dash-chart-title"><span class="dash-dot" style="background:#059669"></span>Aktivitas 7 Hari <span class="dash-chart-sub" id="dashAktSub"></span></div>
             <div id="dashChartAktivitas"></div>
-          </div>
-          <div class="dash-chart-card">
-            <div class="dash-chart-title"><span class="dash-dot" style="background:#2563eb"></span>Status Penerimaan Mark <span class="dash-chart-sub" id="dashStatusSub"></span></div>
-            <div id="dashChartStatus"></div>
           </div>
           <div class="dash-chart-card">
             <div class="dash-chart-title"><span class="dash-dot" style="background:#0ea5e9"></span>Stok Terbesar per SIN <span class="dash-chart-sub" id="dashStokSub"></span></div>
@@ -2056,39 +2070,37 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
             <div class="dash-chart-title"><span class="dash-dot" style="background:#d97706"></span><span id="dashPodTitle">POD Belum Kembali per Armada</span> <span class="dash-chart-sub" id="dashPodArmadaSub"></span></div>
             <div id="dashChartPodArmada"></div>
           </div>
-          <div class="dash-chart-card">
-            <div class="dash-chart-title"><span class="dash-dot" style="background:#ef4444"></span>Selisih Penerimaan <span class="dash-chart-sub">dihitung dari data</span></div>
-            <div id="dashSelisihList"></div>
-          </div>
         </div>
 
-        <!-- ===== POD + RINCIAN ===== -->
-        <div class="dash-lower">
-          <div class="card dash-pod-card" onclick="openPodDetail()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPodDetail();}">
-            <div class="card-title"><span>POD Belum Kembali</span><span class="badge" id="kpiDoPendingRows">0 baris</span></div>
-            <div style="display:flex; align-items:baseline; gap:8px;">
-              <span class="kpi-val" id="kpiDoPendingKoli" style="color:var(--warn);">0 Koli</span>
-              <span style="font-size:12px; color:var(--muted); font-weight:700;">dari aktivitas OUT</span>
-            </div>
-            <div style="font-size:11px; color:var(--muted); margin-top:4px;">Dihitung langsung dari data: baris OUT yang belum ada bukti kembali dan qty &gt; 0 (baris GAGAL armada tidak dihitung). Ketuk untuk rincian.</div>
+        <!-- ===== KENDALA & SELISIH (angka + daftar jadi satu) ===== -->
+        <div class="dash-chart-card dash-kendala" id="kpiCardIssue">
+          <div class="dash-chart-title" style="cursor:pointer;" onclick="toggleSummaryDetail('ISSUE')">
+            <span class="dash-dot" style="background:#ef4444"></span>Kendala &amp; Selisih
+            <span class="dash-chart-sub" id="kpiPendingPodSub">POD: 0 Koli</span>
           </div>
+          <div class="dash-kendala-head" style="cursor:pointer;" onclick="toggleSummaryDetail('ISSUE')">
+            <span class="kpi-val" style="color:var(--warn);" id="kpiActionCount">0 SIN</span>
+            <span class="toggle-state-pill" id="statePillIssue">Ketuk untuk tampil</span>
+          </div>
+          <div id="dashSelisihList"></div>
+        </div>
 
-          <div class="card summary-detail-panel" id="summaryDetailPanel">
-            <div class="card-title">
-              <div style="display:flex; align-items:center; gap:6px;">
-                <span id="summaryDetailTitle">Rincian</span>
-                <span class="toggle-state-pill active" id="summaryDetailStatusBadge">Terbuka</span>
-              </div>
-              <div style="display:flex; gap:6px; align-items:center;">
-                <select id="summaryClientFilter" onchange="renderSummaryDetailContent()" style="min-height:32px; height:32px; font-size:12px; padding:4px 8px; width:auto;">
-                  <option value="">Semua Client</option>
-                </select>
-                <button type="button" class="btn btn-outline btn-sm" onclick="toggleSummaryDetail(null)">Tutup ✕</button>
-              </div>
+        <!-- ===== RINCIAN ===== -->
+        <div class="card summary-detail-panel" id="summaryDetailPanel">
+          <div class="card-title">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span id="summaryDetailTitle">Rincian</span>
+              <span class="toggle-state-pill active" id="summaryDetailStatusBadge">Terbuka</span>
             </div>
-            <div style="font-size:11px; color:var(--muted); margin-bottom:8px;">Kartu menghitung SIN unik; rincian menampilkan mark yang perlu ditinjau.</div>
-            <div id="summaryDetailBody"></div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select id="summaryClientFilter" onchange="renderSummaryDetailContent()" style="min-height:32px; height:32px; font-size:12px; padding:4px 8px; width:auto;">
+                <option value="">Semua Client</option>
+              </select>
+              <button type="button" class="btn btn-outline btn-sm" onclick="toggleSummaryDetail(null)">Tutup ✕</button>
+            </div>
           </div>
+          <div style="font-size:11px; color:var(--muted); margin-bottom:8px;">Kartu menghitung SIN unik; rincian menampilkan mark yang perlu ditinjau.</div>
+          <div id="summaryDetailBody"></div>
         </div>
 
         <div class="card dash-activity-card">
