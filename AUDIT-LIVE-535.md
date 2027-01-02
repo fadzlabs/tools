@@ -1201,3 +1201,30 @@ Cara mengisi di aplikasi:
 Hasilnya status peta menjadi **Ambil sendiri** (chip ungu) walau alamat kosong, dan muncul di
 filter "Ambil sendiri". Client juga bisa mengisi sendiri dari portalnya (`peta_clientSaveKirim`
 mengizinkan role client untuk marking miliknya).
+
+---
+
+## 32. JADWAL KIRIM: PIL DI TAB MUAT (build 567–568)
+
+**Temuan**: data live menyimpan **2 jadwal kedaluwarsa** —
+`C99BW888` (kirim 2026-12-28, oleh client) dan `C99BENNY123` (kirim 2026-12-28, oleh admin).
+Pil "Jadwal" di kartu tab Muat tetap menampilkannya dengan label "(lewat)" selamanya, dan
+saat jadwal dikosongkan lewat Peta, `APP_DATA.jadwalKirim` tidak ikut diperbarui → pil tetap ada
+sampai sinkron penuh.
+
+| Build | Perbaikan |
+|---|---|
+| 567 | `simpanJadwal` (Peta) ikut memperbarui/menghapus `APP_DATA.jadwalKirim` (kunci sama dengan server: `replace(/[^A-Z0-9_-]+/g,'')`) lalu `renderOutCardList()` — pil langsung hilang/berubah |
+| 568 | `jadwalPillHtml` tidak menampilkan jadwal yang tanggalnya sudah lewat (`j.tanggal < hariIni`) dan `konfirmasiJadwalMuat` tidak lagi bertanya "Lanjutkan muat sekarang?" untuk jadwal lewat |
+
+Cara menghapus manual: **Peta → kartu marking → tombol kalender → Kosongkan**.
+
+**Verifikasi**: `uji-567` (5 asersi) + `uji-568` (4 asersi) LULUS · 22 suite lain tanpa regresi ·
+`verif-live-540` + `verif-client-540` LULUS · build live 568.
+
+### Siklus ketuk status (jawaban pertanyaan)
+Siklus di kartu Peta: `kosong → klop → siap → urgent → ambil sendiri → kosong`, tetapi
+**hanya untuk marking klop**: `peta_setDispatch` menolak status `ready`/`urgent`/`pickup`
+untuk marking yang belum klop ("qty masuk belum sama dengan manifest, atau balanceQty 0").
+Jadi "ketuk 4 kali" tidak bisa untuk marking non-klop — jalurnya lewat tombol **Jadwal**
+(`peta_clientSaveKirim`, tanpa syarat klop).
