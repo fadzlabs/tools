@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-569';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-570';
 
 
 
@@ -2788,6 +2788,33 @@ function ensureAuditLogSheet_(ss) {
 
 
 
+/* F79-20261225-570: Audit Log dulu tumbuh tanpa batas. Sekarang bila barisnya
+   melewati batas, baris yang lebih tua dari N hari dihapus — paling banyak sekali
+   sehari (stempel properti), jadi tidak menambah biaya tiap kali menulis. */
+const AUDIT_LOG_BATAS_BARIS_ = 3000;
+const AUDIT_LOG_SIMPAN_HARI_ = 60;
+function bersihkanAuditLogLama_(sheet) {
+  try {
+    const last = sheet.getLastRow();
+    if (last < AUDIT_LOG_BATAS_BARIS_) return 0;
+    const props = PropertiesService.getScriptProperties();
+    const hariIni = Utilities.formatDate(new Date(), CARGO_TZ, 'yyyy-MM-dd');
+    if (props.getProperty('AUDIT_LOG_BERSIH_AT') === hariIni) return 0;
+    props.setProperty('AUDIT_LOG_BERSIH_AT', hariIni);
+    const batasStr = Utilities.formatDate(new Date(Date.now() - AUDIT_LOG_SIMPAN_HARI_ * 86400000), CARGO_TZ, 'yyyy-MM-dd HH:mm:ss');
+    const nilai = sheet.getRange(2, 1, last - 1, 1).getValues();
+    let hapus = 0;
+    for (let i = 0; i < nilai.length; i++) {
+      const ts = String(nilai[i][0] || '');
+      if (ts && ts < batasStr) hapus++; else break;
+    }
+    if (hapus > 0) sheet.deleteRows(2, hapus);
+    return hapus;
+  } catch (e) {
+    return 0;
+  }
+}
+
 function appendAuditRow_(ss, tz, entry) {
 
   const sheet = ensureAuditLogSheet_(ss);
@@ -2819,6 +2846,9 @@ function appendAuditRow_(ss, tz, entry) {
     escapeSheetText_(entry.requestId)
 
   ]);
+
+  /* F79-20261225-570: pangkas baris lama bila sudah melewati batas (maks sekali sehari). */
+  bersihkanAuditLogLama_(sheet);
 
 }
 
