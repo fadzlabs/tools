@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-577';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-578';
 
 
 
@@ -10878,12 +10878,18 @@ function bongkarDraftGet(payload, token) {
     if (!uid) throw new Error('Sesi tidak memuat ID akun.');
     var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
     var rec = map[uid] || null;
-    return peta_ok_({
-      draft: (rec && rec.draft) || {},
-      at: Number((rec && rec.at) || 0),
-      oleh: String((rec && rec.oleh) || ''),
-      uid: uid
+    /* F79-20261225-578: draft disimpan PER PERANGKAT lalu digabung di klien, supaya
+       hitungan perangkat lain tidak tertimpa. Data lama (satu draft tanpa 'devices')
+       tetap dibaca sebagai perangkat 'LAMA'. */
+    var devices = (rec && rec.devices) || null;
+    if (!devices && rec && rec.draft) devices = { LAMA: { draft: rec.draft, at: Number(rec.at || 0) } };
+    devices = devices || {};
+    var atMax = 0;
+    Object.keys(devices).forEach(function (d) {
+      var t = Number((devices[d] && devices[d].at) || 0);
+      if (t > atMax) atMax = t;
     });
+    return peta_ok_({ devices: devices, at: atMax, uid: uid });
   });
 }
 
@@ -10894,6 +10900,8 @@ function bongkarDraftSave(payload, token) {
     if (!uid) throw new Error('Sesi tidak memuat ID akun.');
     var draft = (payload && payload.draft) || {};
     if (typeof draft !== 'object' || Array.isArray(draft)) throw new Error('Draft tidak valid.');
+    var dev = String((payload && payload.deviceId) || '').replace(/[^A-Z0-9]/gi, '').slice(0, 8).toUpperCase();
+    if (!dev) throw new Error('ID perangkat tidak ada.');
     var at = Number(payload && payload.at) || Date.now();
     var json = JSON.stringify(draft);
     if (json.length > 40000) throw new Error('Draft Bongkar terlalu besar untuk disimpan bersama (' + json.length + ' karakter).');
@@ -10901,13 +10909,16 @@ function bongkarDraftSave(payload, token) {
     lock.waitLock(15000);
     try {
       var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
-      if (map[uid] && Number(map[uid].at || 0) > at) {
-        /* simpanan server lebih baru — jangan ditimpa oleh kiriman lama yang terlambat */
-        return peta_ok_({ at: Number(map[uid].at), oleh: String(map[uid].oleh || ''), ditolak: true });
+      var rec = map[uid] || {};
+      var devices = rec.devices || {};
+      if (devices[dev] && Number(devices[dev].at || 0) > at) {
+        /* kiriman lama yang terlambat — jangan timpa yang lebih baru */
+        return peta_ok_({ at: Number(devices[dev].at), ditolak: true });
       }
-      map[uid] = { draft: draft, at: at, oleh: String(session.name || session.role || '') };
+      devices[dev] = { draft: draft, at: at, oleh: String(session.name || session.role || '') };
+      map[uid] = { devices: devices, at: at };
       peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
-      return peta_ok_({ at: at, oleh: String(session.name || session.role || '') });
+      return peta_ok_({ at: at, deviceId: dev });
     } finally {
       try { lock.releaseLock(); } catch (eKunci) {}
     }

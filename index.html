@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-577';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-578';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15669,6 +15669,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       if (savedDraft) DRAFT_COUNTS = normalizeDraftMap(JSON.parse(savedDraft));
 
+      /* F79-20261225-578: bagian milik perangkat ini dipulihkan terpisah dari gabungan. */
+      const savedSaya = localStorage.getItem('CARGO_DRAFT_SAYA_V1');
+      if (savedSaya) DRAFT_SAYA = normalizeDraftMap(JSON.parse(savedSaya));
+      else DRAFT_SAYA = JSON.parse(JSON.stringify(DRAFT_COUNTS));
+
     } catch(e) {}
 
     try {
@@ -15831,30 +15836,95 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
   let RENDER_DRAFT_TIMER = 0;
-  /* F79-20261225-575: draft Bongkar ikut disimpan di server per akun, supaya dua orang
-     yang memakai akun yang sama dari perangkat berbeda bisa saling melihat antrean. */
-  let DRAFT_SYNC_AT = 0;
-
+  /* F79-20261225-578: satu akun dipakai dua perangkat.
+     Draft tiap perangkat disimpan terpisah di server lalu DIGABUNG di layar (jumlahnya
+     ditambahkan), dan tiap angka diberi tanda perangkat asal (mis. K7Q2 2). Jadi
+     perangkat A +1 SIN 37 dan perangkat B +1 SIN 28 → keduanya melihat 37:1 dan 28:1. */
+  let DRAFT_SAYA = {};      /* kontribusi perangkat ini (yang dikirim ke server) */
+  let DRAFT_LAIN = {};      /* { devId: { key: {count, steps, note} } } perangkat lain */
+  let DRAFT_ATRIB = {};     /* { key: { devId: jumlah } } untuk tanda perangkat */
   let DRAFT_PUSH_TIMER = 0;
-
   let DRAFT_SYNC_JALAN = false;
+  let DRAFT_DEV_ID = '';
+
+  function draftDeviceId() {
+    if (DRAFT_DEV_ID) return DRAFT_DEV_ID;
+    var d = '';
+    try {
+      d = localStorage.getItem('CARGO_DEVICE_ID_V1') || '';
+      if (!d) {
+        d = (Math.random().toString(36) + '000000').replace(/[^a-z0-9]/gi, '').slice(1, 5).toUpperCase();
+        localStorage.setItem('CARGO_DEVICE_ID_V1', d);
+      }
+    } catch (e) {}
+    if (!d) d = 'HP1';
+    DRAFT_DEV_ID = String(d).slice(0, 6).toUpperCase();
+    return DRAFT_DEV_ID;
+  }
 
   function draftJadwalKirim() {
     if (DRAFT_PUSH_TIMER) return;
     DRAFT_PUSH_TIMER = setTimeout(function () { DRAFT_PUSH_TIMER = 0; kirimDraftBongkar(); }, 1500);
   }
 
+  /* Gabungkan kontribusi saya + perangkat lain ke DRAFT_COUNTS (dipakai seluruh tampilan). */
+  function draftGabungUlang() {
+    var saya = draftDeviceId();
+    var hasil = {}, atrib = {};
+    function tambah(dev, sumber) {
+      Object.keys(sumber || {}).forEach(function (k) {
+        var d = sumber[k] || {};
+        var n = Number(d.count) || 0;
+        var st = Array.isArray(d.steps) ? d.steps : [];
+        var nt = String(d.note || '');
+        if (!n && !st.length && !nt) return;
+        if (!hasil[k]) hasil[k] = { count: 0, steps: [], note: '' };
+        hasil[k].count += n;
+        if (st.length) hasil[k].steps = hasil[k].steps.concat(st);
+        if (nt && !hasil[k].note) hasil[k].note = nt;
+        if (n > 0) { if (!atrib[k]) atrib[k] = {}; atrib[k][dev] = (atrib[k][dev] || 0) + n; }
+      });
+    }
+    tambah(saya, DRAFT_SAYA);
+    Object.keys(DRAFT_LAIN).forEach(function (dev) {
+      if (dev === saya) return;
+      tambah(dev, DRAFT_LAIN[dev]);
+    });
+    DRAFT_ATRIB = atrib;
+    var sama = JSON.stringify(hasil) === JSON.stringify(DRAFT_COUNTS);
+    Object.keys(DRAFT_COUNTS).forEach(function (k) { delete DRAFT_COUNTS[k]; });
+    Object.keys(hasil).forEach(function (k) { DRAFT_COUNTS[k] = hasil[k]; });
+    return !sama;
+  }
+
+  /* Setelah pengguna mengetuk +1 / ubah angka: hitung bagian milik perangkat ini saja. */
+  function draftSimpanMilikSaya() {
+    var saya = draftDeviceId();
+    var milikku = {};
+    Object.keys(DRAFT_COUNTS).forEach(function (k) {
+      var d = DRAFT_COUNTS[k] || {};
+      var total = Number(d.count) || 0;
+      var lain = 0;
+      var a = DRAFT_ATRIB[k] || {};
+      Object.keys(a).forEach(function (dv) { if (dv !== saya) lain += Number(a[dv]) || 0; });
+      var punyaku = Math.max(0, total - lain);
+      var adaNote = String(d.note || '').trim();
+      var st = Array.isArray(d.steps) ? d.steps : [];
+      if (punyaku > 0 || (adaNote && lain === 0)) {
+        milikku[k] = { count: punyaku, steps: punyaku > 0 ? st : [], note: String(d.note || '') };
+      }
+    });
+    DRAFT_SAYA = milikku;
+    try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
+  }
+
   /* F79-20261225-577: endpoint peta_* membungkus hasil di {ok, data, message}, jadi
-     WAJIB lewat callApi() yang sudah membongkar .data. Versi 575/576 membaca res.draft
-     langsung sehingga selalu undefined → sinkron tidak pernah jalan. */
+     WAJIB lewat callApi() yang sudah membongkar .data. */
   function kirimDraftBongkar() {
     try {
       if (typeof callApi !== 'function') return;
       if (!getAuthToken()) return;
-      var at = Date.now();
-      DRAFT_SYNC_AT = at;
-      callApi('bongkarDraftSave', { draft: DRAFT_COUNTS, at: at })
-        .then(function (res) { if (res && Number(res.at) > DRAFT_SYNC_AT) DRAFT_SYNC_AT = Number(res.at); })
+      callApi('bongkarDraftSave', { deviceId: draftDeviceId(), draft: DRAFT_SAYA, at: Date.now() })
         .catch(function () {});
     } catch (e) {}
   }
@@ -15868,15 +15938,16 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       callApi('bongkarDraftGet', null).then(function (res) {
         DRAFT_SYNC_JALAN = false;
         if (!res) return;
-        var draftServer = res.draft || {};
-        var at = Number(res.at) || 0;
-        if (at <= DRAFT_SYNC_AT) return;
-        /* Kalau di perangkat ini sudah ada draft lokal yang belum pernah dikirim,
-           kirim dulu (jangan ditimpa draft server yang lebih lama). */
-        var adaLokal = Object.keys(DRAFT_COUNTS || {}).length > 0;
-        if (DRAFT_SYNC_AT === 0 && adaLokal) { kirimDraftBongkar(); return; }
-        DRAFT_SYNC_AT = at;
-        DRAFT_COUNTS = normalizeDraftMap(draftServer);
+        var saya = draftDeviceId();
+        var devices = res.devices || {};
+        var lain = {};
+        Object.keys(devices).forEach(function (dev) {
+          if (dev === saya) return;
+          lain[dev] = normalizeDraftMap((devices[dev] && devices[dev].draft) || {});
+        });
+        DRAFT_LAIN = lain;
+        var berubah = draftGabungUlang();
+        if (!berubah) return;
         try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
         if (typeof renderSinChecklistGrid === 'function') renderSinChecklistGrid();
         if (typeof renderTallyList === 'function') renderTallyList();
@@ -15889,6 +15960,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     /* F79-20261225-528: storage penuh / private mode tidak boleh memutus rantai update UI. */
     try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
+
+    draftSimpanMilikSaya();
+
+    draftGabungUlang();
 
     draftJadwalKirim();
 
@@ -22825,6 +22900,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       const brHtml = Object.keys(_br).sort((p, q) => (parseInt(p.slice(1), 10) || 0) - (parseInt(q.slice(1), 10) || 0))
         .map(kb => '<span class="ms-chip"><b>' + escapeHtml(kb) + '</b> ' + escapeHtml(String(_br[kb])) + '</span>').join(''); /* F79-20261225-460 */
 
+      /* F79-20261225-578: tanda perangkat asal hitungan (ringkas: kode 4 huruf + jumlah).
+         Hanya muncul kalau memang ada lebih dari satu perangkat yang menghitung. */
+      const _atribKey = DRAFT_ATRIB[key] || {};
+      const _devList = Object.keys(_atribKey).filter(dv => Number(_atribKey[dv]) > 0).sort();
+      const devHtml = _devList.length > 1
+        ? _devList.map(dv => '<span class="ms-chip" title="perangkat ' + escapeHtml(dv) + '"><b>' + escapeHtml(dv) + '</b> ' + escapeHtml(String(_atribKey[dv])) + '</span>').join('')
+        : '';
+
       const manifest = Number(item.manifestQty) || 0;
 
       const clientPartai = getClientSinPartai(itemSinNum, item.mark);
@@ -22900,6 +22983,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
               <span class="ms-i">Man: <b>${manifest}</b></span>
 
               <span class="ms-batch">${brHtml}</span>
+
+              <span class="ms-batch">${devHtml}</span>
 
               <span class="ms-i">Lama: <b>${prevSheetQty}</b></span>
 
