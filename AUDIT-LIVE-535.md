@@ -1499,3 +1499,38 @@ dan status bar tidak lagi "Belum masuk".
 
 **Regresi**: `uji-601.js` 11 lulus / 0 gagal. **Deploy**: `@475`, versi live
 `F79-20261225-602` (`cek-versi.js`). Git bersih, HEAD `ffdd25b`.
+
+---
+
+## 40. Build 603 — sapaan pindah ke strip status di HP, badge versi kembali tampil
+
+Lanjutan §38.2: di HP ruang bar atas hanya sisa ~7px, sehingga sapaan harus memakai tempat
+badge versi (`v601!`). Sekarang badge tetap tampil; sapaannya pindah ke strip status di bawah
+bar atas.
+
+**Cara kerja**
+- `renderTopbarHalo(nama)` kini juga menulis `data-halo` pada `#dataStatusBar`
+  (`"Halo, <nama>"`), dan `@media (max-width: 520px)` menampilkannya lewat
+  `#dataStatusBar[data-halo]::before { content: attr(data-halo) " •  " }` — pseudo-elemen
+  tidak ikut terhapus saat kode lain menimpa `bar.textContent`
+  ("Terakhir sinkron: …", "Data sudah terbaru", pesan gagal).
+- Di ≤ 520px `.topbar-halo { display: none }` (bar atas bersih), aturan `body.cargo-ada-nama`
+  yang dulu menyembunyikan badge mobile **dihapus**; varian "nama depan" (`halo-nama-pendek`)
+  juga dibuang karena tidak dipakai lagi. Ditambah pemadatan bar atas di HP
+  (`gap 4px`, brand 14px) supaya 4 tombol aksi tidak terpotong.
+- **Temuan sampingan**: pada lebar 360px, brand + badge + 4 tombol (44px) tidak muat
+  (379px > 360px) — tombol keluar layar. Karena itu ≤ 379px badge versi dilepas
+  (`.topbar .brand .brand-build-mobile { display: none }`; perlu selektor ini karena
+  `@media (max-width:420px)` di bawahnya menampilkannya kembali).
+
+**Uji `uji-603.js` — 10 lulus, 0 gagal**: HP 390 (sapaan bar atas tersembunyi, badge tampil,
+`data-halo` = "Halo, Budi Santoso", `::before` memuat sapaan, tanpa scroll samping, tombol
+terakhir masih di dalam layar) · HP 360 (sapaan tetap di strip, badge dilepas, tanpa overflow)
+· laptop 1440 (sapaan tetap di bar atas, strip status tanpa sapaan) · belum login (tidak ada
+sapaan). `uji-601.js` 11/11, `uji-600.js` 8/8, `uji-602.js` 6/6, `verif599.js` tetap normal.
+
+**Tangkapan layar**: `.freepi/screenshots/603-halo-390.png` (badge `v603!` + strip
+"Halo, Budi Santoso • Terakhir sinkron: 02/01/2027 19:10"), `603-halo-360.png`,
+`603-halo-laptop.png`.
+
+**Deploy**: `@476`, versi live `F79-20261225-603`; git bersih, HEAD `ff7df7f`.
