@@ -1173,3 +1173,31 @@ dipotong dengan mengubah kode Peta saja.
 atau menaikkan TTL `peta_stokKlopSet_` dari 10 menit ke 1 jam. Keduanya berisiko: yang pertama
 bisa mengubah tampilan nomor partai/TN, yang kedua membuat suntingan manual di sheet tidak
 terlihat sampai 1 jam.
+
+---
+
+## 31. TTL PETA: KEPUTUSAN + TOMBOL SEGARKAN PAKSA (build 566)
+
+- `getDisplayValues` **tidak** disentuh — partai/TN harus tetap tampil persis seperti sheet.
+- TTL cache klop **tetap 10 menit** (aman untuk suntingan manual di sheet).
+- Sebagai gantinya: tombol **Segarkan** di Peta kini memaksa hitung ulang
+  (`peta_getTujuan` menerima `(opsi, token)`; `opsi.paksa` memanggil `peta_lupakanCacheKlop_()`
+  → cache klop + cache respon (kuncinya ikut `PETA_KLOP_VER`) langsung batal).
+
+**Ukur live**: biasa 2,4 dtk (cache) · paksa 9,1 dtk (hitung ulang penuh) · bentuk lama `(token)` tetap jalan.
+`uji-566.js` 5 asersi LULUS · 22 suite lain tanpa regresi.
+
+### Marking tanpa alamat tapi Ambil sendiri
+Data saat ini: **2 marking** — `C99VCO881090VASW3680` (PIC Putra) dan `HANOTKG` (PIC Yordan);
+keduanya `address` kosong dan `metode` masih kosong (belum ditandai ambil sendiri).
+
+Cara mengisi di aplikasi:
+1. **Peta → halaman Alamat**, nyalakan chip **Semua (N)** (marking tanpa alamat berstatus
+   "Di luar Peta" dan tersembunyi sampai chip itu dinyalakan).
+2. Cari markingnya di kotak cari.
+3. Buka kartu → **Ubah alamat & cara kirim** → bagian **Cara kirim** → pilih **Ambil sendiri**
+   → **Simpan cara kirim**. Alamat boleh dikosongkan (server tidak mensyaratkan alamat).
+
+Hasilnya status peta menjadi **Ambil sendiri** (chip ungu) walau alamat kosong, dan muncul di
+filter "Ambil sendiri". Client juga bisa mengisi sendiri dari portalnya (`peta_clientSaveKirim`
+mengizinkan role client untuk marking miliknya).
