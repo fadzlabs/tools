@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-571';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-572';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -17001,7 +17001,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       })
 
-      .withFailureHandler(function (err) { if (window.__cargoAuthFailed) window.__cargoAuthFailed(err); })
+      .withFailureHandler(function (err) { if (window.__cargoAuthFailed) { try { window.__cargoAuthFailed(err); } catch (e) {} } fail(err); })
 
       .getInitialData(getAuthToken(), getDataRevision());
 
@@ -17094,7 +17094,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       if (typeof google === 'undefined' || !google.script || !google.script.run || typeof google.script.run.getInitialData !== 'function') {
         throw new Error('Runtime Google Apps Script tidak tersedia. Buka dari URL deployment /exec.');
       }
-      timer = setTimeout(() => fail(new Error('Server tidak merespons dalam 45 detik. Periksa koneksi/otorisasi deployment, lalu tekan Sinkron.')), 45000);
+      timer = setTimeout(() => fail(new Error('Server tidak merespons dalam 25 detik. Periksa koneksi/otorisasi deployment, lalu tekan Sinkron.')), 25000);
       google.script.run
 
       .withSuccessHandler(res => {
