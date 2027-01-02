@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-598';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-599';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1283,6 +1283,14 @@
     @media (min-width: 1180px) { .dash-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
     @media (min-width: 1000px) { body:has(#view-dashboard.active) .container { max-width: 1280px; } }
     .dash-chart-card { background: linear-gradient(180deg, var(--surface-2, #f8fafc) 0%, var(--surface) 42%); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 13px 13px 11px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+
+    /* F79-20261225-599: kartu FILTER bisa dilipat (HP default tertutup) */
+    .gfilter-toggle { display: none; min-height: 24px; height: 24px; padding: 0 9px; font-size: 10.5px; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+    @media (max-width: 640px) {
+      .gfilter-toggle { display: inline-flex; }
+      #cargoGlobalFilterCard.gfilter-collapsed > div:first-child { display: none !important; }
+      #cargoGlobalFilterCard.gfilter-collapsed .cargo-gfilter-foot { margin-top: 0 !important; }
+    }
     .dash-chart-title { font-size: 12px; font-weight: 800; letter-spacing: .01em; display: flex; justify-content: flex-start; align-items: center; gap: 7px; }
     .dash-dot { width: 8px; height: 8px; border-radius: 999px; flex: 0 0 auto; box-shadow: 0 0 0 3px rgba(148, 163, 184, .18); }
     .dash-chart-title .dash-chart-sub { margin-left: auto; }
@@ -34466,6 +34474,65 @@ textarea::-webkit-scrollbar {
   setTimeout(function () {
     if (window.__cargoClientMode) { try { window.__cargoAlamatLoad(); } catch (e) {} }
   }, 600);
+})();
+</script>
+
+
+<script>
+/* F79-20261225-599: kartu FILTER bisa dilipat — di HP default tertutup supaya dashboard
+   tidak lagi makan sepertiga layar. Chip filter yang aktif tetap terlihat di baris bawah. */
+(function () {
+  var KEY = 'CARGO_FILTER_COLLAPSED_V1';
+  function hp() { try { return window.matchMedia('(max-width: 640px)').matches; } catch (e) { return false; } }
+  function lipat() {
+    try {
+      var v = localStorage.getItem(KEY);
+      if (v === null) return hp();   /* HP: default tertutup; laptop: default terbuka */
+      return v === '1';
+    } catch (e) { return false; }
+  }
+  function setel() { try { localStorage.setItem(KEY, hp() ? '1' : '0'); } catch (e) {} }
+
+  function terapkan() {
+    var card = document.getElementById('cargoGlobalFilterCard');
+    var btn = document.getElementById('globalFilterToggleBtn');
+    if (!card) return;
+    var tutup = hp() && lipat();
+    card.classList.toggle('gfilter-collapsed', tutup);
+    if (btn) {
+      btn.textContent = tutup ? 'Filter ▾' : 'Tutup ▴';
+      btn.setAttribute('aria-expanded', tutup ? 'false' : 'true');
+    }
+  }
+
+  function pasang() {
+    var card = document.getElementById('cargoGlobalFilterCard');
+    if (!card || document.getElementById('globalFilterToggleBtn')) return;
+    var foot = card.querySelector('.cargo-gfilter-foot');
+    if (!foot) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = 'globalFilterToggleBtn';
+    btn.className = 'btn btn-outline btn-sm gfilter-toggle';
+    btn.textContent = 'Filter ▾';
+    btn.onclick = function () {
+      var card2 = document.getElementById('cargoGlobalFilterCard');
+      if (!card2) return;
+      var sedangTutup = card2.classList.contains('gfilter-collapsed');
+      try { localStorage.setItem(KEY, sedangTutup ? '0' : '1'); } catch (e) {}
+      terapkan();
+    };
+    foot.insertBefore(btn, foot.firstChild);
+    terapkan();
+    /* auto-lipat lagi setelah memilih client, supaya layar HP langsung lega */
+    var sel = document.getElementById('globalFilterClient');
+    if (sel) sel.addEventListener('change', function () { setTimeout(function () { if (hp()) { try { localStorage.setItem(KEY, '1'); } catch (e) {} } terapkan(); }, 60); });
+  }
+
+  window.addEventListener('resize', function () { terapkan(); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pasang);
+  setTimeout(pasang, 800);
+  setTimeout(pasang, 2500);
 })();
 </script>
 
