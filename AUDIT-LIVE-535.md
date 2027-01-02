@@ -1329,3 +1329,35 @@ dicek lebih dulu sehingga override langsung berlaku.
 
 **Uji**: `uji-571.js` 5 asersi LULUS · 23 suite lain tanpa regresi · build live 571 (UI + backend),
 `getInitialData` 444 KB / 3,5 dtk · memo ada di halaman yang dilayani.
+
+---
+
+## 36. AKAR MASALAH "MEMUAT DATA TERUS" — payload padat dipakai sebelum dibongkar (build 573)
+
+**Cara menemukan**: aplikasi disajikan di localhost lalu dibuka di browser headless (viewport HP
+390×844) meniru hosting statis (shim `google.script.run` → POST /exec). Supaya hasil sudah ada
+saat difoto, halaman menahan event `load` dengan `<img src="/slow.png">` (server menunda 15 dtk).
+
+**Hasil**: layar berhenti di "Memuat data..." dan semua angka 0. Ditangkap:
+
+```
+REJECT (acts || []).forEach is not a function
+```
+
+**Akar masalah**: `wrapApplyInitialDataForCargoAggregates()` (index.html ~29721) membungkus
+`window.applyInitialData` dan memanggil `applyCargoAggregates(res.activities, …)` **sebelum**
+`applyInitialData` aslinya — padahal `res.activities` baru dibongkar dari format padat
+(`{__padat, cols, rows}`, build 557) di dalam applyInitialData. Objek padat masuk ke
+`buildCargoIndex()` → `(acts || []).forEach` melempar → handler sukses mati → status bar tetap
+"Memuat data..." dan data tidak pernah diterapkan.
+
+**Perbaikan (573)**: pembungkus memanggil `bukaPadatPayload_(res)` lebih dulu.
+
+**Bukti sesudah perbaikan** (tangkapan layar yang sama): "Terakhir sinkron: 02/01/2027 09:37",
+**332 Koli · 15 Mark · 9 SIN**, daftar aktivitas terbaru terisi.
+
+Temuan sampingan (belum diubah): sebelum login, `initializeApp()` memanggil `loadData()` sehingga
+muncul toast "Gagal memuat data. AUTH_REQUIRED…" — tidak berbahaya, tapi sebaiknya dilewati bila
+belum ada sesi.
+
+**Uji**: `uji-573.js` 3 asersi LULUS · 24 suite lain tanpa regresi · live build **573** (UI+backend).
