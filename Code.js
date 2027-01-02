@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-558';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-559';
 
 
 
@@ -346,23 +346,34 @@ function padatArrayPayload_(list) {
   return { __padat: 1, cols: cols, rows: rows };
 }
 
+/* Dipanggil paling akhir, SETELAH semua filter/saring peran selesai
+   (buildClientPayload_ masih memanggil payload.master.filter). */
+const KUNCI_PADAT_PAYLOAD_ = ['master', 'masterMarkDetails', 'activities', 'tracking'];
+function padatkanPayload_(p) {
+  if (!p || typeof p !== 'object') return p;
+  KUNCI_PADAT_PAYLOAD_.forEach(function (k) {
+    if (Array.isArray(p[k])) p[k] = padatArrayPayload_(p[k]);
+  });
+  return p;
+}
+
 function ringkasDetailPayload_(list) {
   if (!Array.isArray(list)) return list;
-  return padatArrayPayload_(list.map(function (d) {
+  return list.map(function (d) {
     if (!d || typeof d !== 'object') return d;
     var c = {};
     Object.keys(d).forEach(function (k) { if (DETAIL_FIELD_KLIEN_.indexOf(k) === -1) c[k] = d[k]; });
     return c;
-  }));
+  });
 }
 function ringkasActivityPayload_(list) {
   if (!Array.isArray(list)) return list;
-  return padatArrayPayload_(list.map(function (a) {
+  return list.map(function (a) {
     if (!a || typeof a !== 'object') return a;
     var c = {};
     Object.keys(a).forEach(function (k) { if (k !== 'totalPackages') c[k] = a[k]; });
     return c;
-  }));
+  });
 }
 function buildClientPayload_(payload, scope, session, fullActivities) {
   var out = {};
@@ -1076,9 +1087,9 @@ function getInitialData(token, expectedRevision) {
 
       master: ringkasDetailPayload_(payloadMaster),
 
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
 
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(payloadActivities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(payloadActivities))),
 
       activityAggregates: buildActivityAggregates_(payloadActivities),
 
@@ -1111,7 +1122,7 @@ function getInitialData(token, expectedRevision) {
 
 
     if (scope) {
-      const clientPayload = buildClientPayload_(payload, scope, session, payloadActivities);
+      const clientPayload = padatkanPayload_(buildClientPayload_(payload, scope, session, payloadActivities));
       if (cacheKey) {
         const clientJson = JSON.stringify(clientPayload);
         cacheSetChunks_(cacheKey, clientJson);
@@ -1126,6 +1137,8 @@ function getInitialData(token, expectedRevision) {
     payload.stockCheck = buildStockDiscrepancyCheck_(masterMarkDetails, tracking);
     payload.aiStatus = getAiSettingsStatus_();
     payload.armadaList = getArmadaMasterList_(ss);
+
+    padatkanPayload_(payload);
 
     if (cacheKey) {
       const payloadJson = JSON.stringify(payload);
@@ -4053,11 +4066,11 @@ function saveActivityBatch(payload, token) {
 
             savedCount: 0,
 
-            masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+            masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
 
             floorplan: floorplan,
 
-            activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+            activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
 
             activityAggregates: buildActivityAggregates_(activities),
 
@@ -4584,11 +4597,11 @@ function saveActivityBatch(payload, token) {
 
       savedCount: leftCols.length,
 
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
 
       floorplan: floorplan,
 
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -4626,9 +4639,9 @@ function buildSyncPayload_(ss, activities, duplicate) {
     trackingBroken: trackingRusak_(ss),
     summaryBroken: summaryRusak_(ss),
     balanceMinus: daftarSaldoMinus_(masterMarkDetails),
-    masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+    masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
     floorplan: floorplan,
-    activities: ringkasActivityPayload_(trimActivitiesForClient_(acts)),
+    activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(acts))),
     activityAggregates: buildActivityAggregates_(acts),
     summary: getSummaryData_(ss),
     tracking: padatArrayPayload_(tracking),
@@ -4903,11 +4916,11 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
       duplicate: false,
 
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
 
       floorplan: floorplan,
 
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -5185,11 +5198,11 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
       duplicate: false,
 
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
 
       floorplan: floorplan,
 
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -5458,11 +5471,11 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
       duplicate: false,
 
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
 
       floorplan: floorplan,
 
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -5644,11 +5657,11 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
       duplicate: false,
 
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
 
       floorplan: floorplan,
 
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -6467,9 +6480,9 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
     return JSON.parse(JSON.stringify({
       success: true,
       duplicate: false,
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
       floorplan: floorplan,
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
       activityAggregates: buildActivityAggregates_(activities),
       summary: getSummaryData_(ss),
       tracking: padatArrayPayload_(tracking),
@@ -6628,9 +6641,9 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     return JSON.parse(JSON.stringify({
       success: true,
       duplicate: false,
-      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
+      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
       floorplan: floorplan,
-      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
+      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(activities))),
       activityAggregates: buildActivityAggregates_(activities),
       summary: getSummaryData_(ss),
       tracking: padatArrayPayload_(tracking),
