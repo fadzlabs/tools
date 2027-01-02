@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-555';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-556';
 
 
 
@@ -1047,7 +1047,7 @@ function getInitialData(token, expectedRevision) {
 
       dataRevision: dataRevision,
 
-      master: payloadMaster,
+      master: ringkasDetailPayload_(payloadMaster),
 
       masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
