@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-601';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-602';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -352,7 +352,7 @@
     .topbar-actions { display: flex; align-items: center; gap: 6px; }
 
     .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
-    /* F79-20261225-601: sapaan pengguna di bar atas */
+    /* F79-20261225-602: sapaan pengguna di bar atas */
     .topbar .brand { flex: 0 0 auto; white-space: nowrap; }
     .topbar-halo { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 3px; margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--muted, #64748b); white-space: nowrap; overflow: hidden; }
     .topbar-halo .halo-nama { overflow: hidden; text-overflow: ellipsis; color: var(--text, #0f172a); }
@@ -1296,7 +1296,7 @@
       .kpi-val-xl { font-size: 30px; }
     }
     @media (min-width: 1180px) { .dash-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-    /* F79-20261225-601: laptop dashboard penuh (tanpa batas 1280px), HP tetap menyesuaikan */
+    /* F79-20261225-602: laptop dashboard penuh (tanpa batas 1280px), HP tetap menyesuaikan */
     @media (min-width: 1000px) {
       body:has(#view-dashboard.active) .container { max-width: none; padding-left: 14px; padding-right: 14px; }
       body:has(#view-dashboard.active) .dash-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); }
@@ -15857,7 +15857,17 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     restorePodPending();
 
-    loadData();
+    /* F79-20261225-602: sebelum login jangan panggil server. Dulu loadData() tetap jalan
+       tanpa token -> AUTH_REQUIRED -> toast "Gagal memuat data…" muncul menumpuk di
+       panel PIN. Setelah login, panel auth sendiri yang memanggil window.loadData(). */
+    var adaSesiAwal = false;
+    try { var sesiAwal = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null'); adaSesiAwal = !!(sesiAwal && sesiAwal.token); } catch (e) {}
+    if (adaSesiAwal) {
+      loadData();
+    } else {
+      const barAwal = document.getElementById('dataStatusBar');
+      if (barAwal) barAwal.textContent = 'Belum masuk — masukkan PIN untuk memuat data.';
+    }
 
     syncOutSessionBadge();
 
@@ -17618,6 +17628,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           statusBar.style.color = 'var(--muted)';
         }
         showToast('Mode Lokal: tanpa server. Untuk data tim, buka URL deployment Apps Script /exec.');
+        return;
+      }
+      /* F79-20261225-602: kalau memang belum ada sesi, jangan tampilkan toast merah
+         AUTH_REQUIRED — cukup status netral (panel PIN sudah tampil). */
+      var tanpaSesi = false;
+      try { var ss2 = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null'); tanpaSesi = !(ss2 && ss2.token); } catch (e) {}
+      if (tanpaSesi && /AUTH_REQUIRED/i.test(msg)) {
+        if (statusBar) statusBar.textContent = 'Belum masuk — masukkan PIN untuk memuat data.';
         return;
       }
       if (statusBar) statusBar.textContent = 'Gagal memuat data: ' + msg;
@@ -32118,7 +32136,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     var SESSION_KEY = 'CARGO_AUTH_V1';
     var LEGACY_CACHE_KEY = 'CARGO_LAST_DATA_V1';
 
-    /* F79-20261225-601: sapaan "Halo, <nama>" di bar atas */
+    /* F79-20261225-602: sapaan "Halo, <nama>" di bar atas */
     function renderTopbarHalo(nama) {
       var n = String(nama || '').trim();
       var kata = document.querySelector('#topbarHalo .halo-kata');
