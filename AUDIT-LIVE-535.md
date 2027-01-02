@@ -1631,3 +1631,26 @@ laporan HAN memuat sub-client (ASW/EV/ORBIT/…), header menyebut `Client: HWC` 
 **Deploy**: `@478`, versi live `F79-20261225-605`. Tangkapan layar:
 `.freepi/screenshots/605-dash-filter-han.png` (filter HAN: 33 Koli, 3 mark siap kirim,
 32 mark, 4 SIN, POD 0, 2 mark belum masuk).
+
+---
+
+## 43. Build 606 — grafik "Aktivitas 7 Hari" memakai 7 hari kalender terakhir
+
+Sebelumnya `dashAktivitas7_()` mengambil **7 tanggal yang kebetulan ada datanya** lalu
+`slice(-7)`. Akibatnya tiap client mendapat rentang tanggal berbeda (client sepi bisa
+menampilkan tanggal lama), sehingga jumlah per client tidak bisa dijumlahkan menjadi total —
+terlihat di uji build 605: 2338 vs 2164 koli.
+
+Perbaikan: sumbu X dibangun dari 7 hari kalender terakhir (berakhir hari ini, WIB), hari tanpa
+aktivitas tetap tampil sebagai 0. Bila ketujuh hari kosong, grafik tetap menampilkan pesan
+"Belum ada aktivitas IN/OUT." (`data.some(x => x.in || x.out)`).
+
+**Uji `uji-605.js` (live) — 24 lulus, 0 gagal**, dan angkanya sekarang menjumlah persis:
+
+| | HAN | HWC | XPS | Total |
+|---|---|---|---|---|
+| Aktivitas 7 hari (koli) | 44 | 1590 | 72 | **1706** |
+
+`verif594.js` (grafik dashboard) normal — 7 kolom tanggal 27/12…02/01 tampil; `uji-604` 15/15.
+
+**Deploy**: `@479`, versi live `F79-20261225-606`.
