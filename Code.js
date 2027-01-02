@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-590';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-591';
 
 
 
@@ -8875,7 +8875,23 @@ function execAiTool_(ctx, toolName, args) {
 
         returnProof: act.returnProof,
 
-        remark: act.remark || ''
+        remark: act.remark || '',
+
+        /* F79-20261225-591: tandai baris yang BUKAN transaksi nyata. Dulu AI menjumlahkan
+           sendiri baris [PENYEIMBANG:#n] (pengimbang Re-Del) sebagai barang masuk sehingga
+           melaporkan "IN 319 > Manifest 291" padahal angka resmi 290 vs 291. */
+
+        netral: isNeutralActivityRow_(act),
+
+        jenisBaris: isPenyeimbangRowRemark_(act.remark) ? 'PENYEIMBANG (pengimbang Re-Del, bukan barang masuk)'
+
+          : isReturRowRemark_(act.remark) ? 'RETUR (bukan barang masuk)'
+
+          : isGagalRowRemark_(act.remark) ? 'GAGAL ARMADA (tidak mengurangi stok)'
+
+          : isVoidedRemark_(act.remark) ? 'VOID (dibatalkan)'
+
+          : 'TRANSAKSI'
 
       }))
 
@@ -10005,7 +10021,7 @@ function getGeminiToolDeclarations_() {
 
         name: 'get_aktivitas',
 
-        description: 'Ambil riwayat aktivitas IN/OUT per SIN, mark, tanggal, atau jenis aktivitas.',
+        description: 'Ambil riwayat aktivitas IN/OUT per SIN, mark, tanggal, atau jenis aktivitas. Baris dengan netral=true (PENYEIMBANG/RETUR/GAGAL/VOID) BUKAN barang masuk atau keluar nyata: jangan dijumlahkan ke qty. Untuk total IN vs manifest pakai get_ringkasan_sin atau get_stok.',
 
         parameters: {
 
@@ -10510,6 +10526,8 @@ function askAssistant(history, message, context, token) {
     'Jika user meminta membuat routing, arahkan ke menu Peta Pengiriman > Rencana Kirim. Jangan mengklaim rute sudah dihitung atau disimpan karena AI belum memiliki tool untuk menjalankan planner.',
 
     'Untuk pertanyaan bebas tentang isi sheet/data (Customer code, Shipping marks, jenis barang/deskripsi, Carton No, Arrival date, dll), gunakan query_data atau cari_mark.',
+
+    'ATURAN HITUNG: total IN, OUT, sisa, dan selisih terhadap manifest SELALU diambil dari get_ringkasan_sin, get_stok, atau get_kendala (angka resmi aplikasi). Jangan pernah menjumlahkan sendiri daftar baris dari get_aktivitas. Baris ber-remark [PENYEIMBANG:#n], [RETUR:#n], [GAGAL:*], dan [VOID] adalah baris netral/pengimbang — bukan barang masuk atau keluar — jadi kalau tetap ditampilkan, sebut namanya dan jangan dihitung. Contoh: pengiriman gagal lalu dikirim ulang (Re-Del) membuat baris OUT [REDEL:#n] + baris IN [PENYEIMBANG:#n] yang saling meniadakan.',
 
     'Untuk pertanyaan siapa pemilik/client suatu mark, gunakan find_mark_owner. Jawab dengan nama client, mark, SIN, status, dan sisa; tampilkan kandidat jika lebih dari satu.',
 
