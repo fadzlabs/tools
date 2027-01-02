@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-574';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-575';
 
 
 
@@ -143,6 +143,8 @@ var CARGO_AUTH_POLICY_ = {
   getInitialData: ['admin', 'client'],
   authStatus: ['admin', 'client'], /* F79-20261225-485: cek sesi masih sah (PIN berubah = keluar) */
   saveActivityBatch: ['admin'],
+  bongkarDraftGet: ['admin'],
+  bongkarDraftSave: ['admin'],
   editActivityRow: ['admin'],
   voidActivityRow: ['admin'],
   markGagalKirim: ['admin'],
@@ -559,7 +561,8 @@ function getAuthTokenMap_() {
   var map = {};
   (users.rows || []).forEach(function (r) {
     if (!r.pin || r.duplicate || r.status !== 'aktif' || !r.role) return;
-    var sesi = { name: r.name || '', role: r.role, client: r.client || '' };
+    /* F79-20261225-575: sertakan uid supaya fitur bersama (draft Bongkar) punya kunci akun. */
+    var sesi = { name: r.name || '', role: r.role, client: r.client || '', uid: hmacHex_('uid:' + r.pin, secret).slice(0, 16) };
     slots.forEach(function (sl) {
       map[authTokenFor_(r.pin, secret, sl)] = sesi;
     });
@@ -596,7 +599,7 @@ function authStatus(token) {
   var map = {};
   (users.rows || []).forEach(function (r) {
     if (!r.pin || r.duplicate || r.status !== 'aktif' || !r.role) return;
-    var sesiAuth = { name: r.name || '', role: r.role, client: r.client || '' };
+    var sesiAuth = { name: r.name || '', role: r.role, client: r.client || '', uid: hmacHex_('uid:' + r.pin, secret).slice(0, 16) };
     slotsAuth.forEach(function (sl) { map[authTokenFor_(r.pin, secret, sl)] = sesiAuth; });
   });
   var session = map[t];
@@ -10809,6 +10812,8 @@ var CARGO_API_ALLOWED_ = {
   authStatus: true,
   getInitialData: true,
   saveActivityBatch: true,
+  bongkarDraftGet: true,
+  bongkarDraftSave: true,
   editActivityRow: true,
   voidActivityRow: true,
   markGagalKirim: true,
@@ -10858,6 +10863,53 @@ var CARGO_API_ALLOWED_ = {
   syncFloorplanItems: true,
   ai_saranRute: true
 };
+
+/* ===== F79-20261225-575: draft Bongkar bersama untuk satu akun (lintas perangkat) =====
+   Dua orang memakai satu akun admin di perangkat berbeda. Dulu draft hitungan Bongkar
+   hanya tersimpan di localStorage perangkat, jadi yang lain tidak melihat antreannya.
+   Sekarang draft disimpan per uid akun di sheet store Peta_Data (tipe BONGKAR_DRAFT). */
+function bongkarDraftGet(token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'bongkarDraftGet');
+    var uid = String((session && session.uid) || '');
+    if (!uid) throw new Error('Sesi tidak memuat ID akun.');
+    var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
+    var rec = map[uid] || null;
+    return peta_ok_({
+      draft: (rec && rec.draft) || {},
+      at: Number((rec && rec.at) || 0),
+      oleh: String((rec && rec.oleh) || ''),
+      uid: uid
+    });
+  });
+}
+
+function bongkarDraftSave(payload, token) {
+  return peta_run_(function () {
+    var session = requireAuth_(token, 'bongkarDraftSave');
+    var uid = String((session && session.uid) || '');
+    if (!uid) throw new Error('Sesi tidak memuat ID akun.');
+    var draft = (payload && payload.draft) || {};
+    if (typeof draft !== 'object' || Array.isArray(draft)) throw new Error('Draft tidak valid.');
+    var at = Number(payload && payload.at) || Date.now();
+    var json = JSON.stringify(draft);
+    if (json.length > 40000) throw new Error('Draft Bongkar terlalu besar untuk disimpan bersama (' + json.length + ' karakter).');
+    var lock = LockService.getScriptLock();
+    lock.waitLock(15000);
+    try {
+      var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
+      if (map[uid] && Number(map[uid].at || 0) > at) {
+        /* simpanan server lebih baru — jangan ditimpa oleh kiriman lama yang terlambat */
+        return peta_ok_({ at: Number(map[uid].at), oleh: String(map[uid].oleh || ''), ditolak: true });
+      }
+      map[uid] = { draft: draft, at: at, oleh: String(session.name || session.role || '') };
+      peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
+      return peta_ok_({ at: at, oleh: String(session.name || session.role || '') });
+    } finally {
+      try { lock.releaseLock(); } catch (eKunci) {}
+    }
+  });
+}
 
 function doPost(e) {
   var out;

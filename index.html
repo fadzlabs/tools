@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-574';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-575';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15831,10 +15831,66 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   }
 
   let RENDER_DRAFT_TIMER = 0;
+  /* F79-20261225-575: draft Bongkar ikut disimpan di server per akun, supaya dua orang
+     yang memakai akun yang sama dari perangkat berbeda bisa saling melihat antrean. */
+  let DRAFT_SYNC_AT = 0;
+
+  let DRAFT_PUSH_TIMER = 0;
+
+  let DRAFT_SYNC_JALAN = false;
+
+  function draftJadwalKirim() {
+    if (DRAFT_PUSH_TIMER) return;
+    DRAFT_PUSH_TIMER = setTimeout(function () { DRAFT_PUSH_TIMER = 0; kirimDraftBongkar(); }, 1500);
+  }
+
+  function kirimDraftBongkar() {
+    try {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      if (!getAuthToken()) return;
+      var at = Date.now();
+      DRAFT_SYNC_AT = at;
+      google.script.run
+        .withSuccessHandler(function (res) { if (res && Number(res.at) > DRAFT_SYNC_AT) DRAFT_SYNC_AT = Number(res.at); })
+        .withFailureHandler(function () {})
+        .bongkarDraftSave({ draft: DRAFT_COUNTS, at: at }, getAuthToken());
+    } catch (e) {}
+  }
+
+  function tarikDraftBongkar() {
+    try {
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      if (!getAuthToken()) return;
+      if (DRAFT_SYNC_JALAN) return;
+      DRAFT_SYNC_JALAN = true;
+      google.script.run
+        .withSuccessHandler(function (res) {
+          DRAFT_SYNC_JALAN = false;
+          if (!res || !res.draft) return;
+          var at = Number(res.at) || 0;
+          if (at <= DRAFT_SYNC_AT) return;
+          /* Kalau di perangkat ini sudah ada draft lokal yang belum pernah dikirim,
+             kirim dulu (jangan ditimpa draft server yang lebih lama). */
+          var adaLokal = Object.keys(DRAFT_COUNTS || {}).length > 0;
+          if (DRAFT_SYNC_AT === 0 && adaLokal) { kirimDraftBongkar(); return; }
+          DRAFT_SYNC_AT = at;
+          DRAFT_COUNTS = normalizeDraftMap(res.draft);
+          try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
+          if (typeof renderSinChecklistGrid === 'function') renderSinChecklistGrid();
+          if (typeof renderTallyList === 'function') renderTallyList();
+          if (typeof updateGlobalNavAndFloatingBar === 'function') updateGlobalNavAndFloatingBar();
+        })
+        .withFailureHandler(function () { DRAFT_SYNC_JALAN = false; })
+        .bongkarDraftGet(getAuthToken());
+    } catch (e) { DRAFT_SYNC_JALAN = false; }
+  }
+
   function persistDraft() {
 
     /* F79-20261225-528: storage penuh / private mode tidak boleh memutus rantai update UI. */
     try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
+
+    draftJadwalKirim();
 
     /* F79-20261225-541 (R-26): tiga render penuh dijalankan pada SETIAP ketukan +1.
        Digabung dengan jeda pendek supaya ketukan beruntun hanya di-render sekali. */
@@ -16995,6 +17051,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         if (!canAutoRefresh()) return;
 
         const changed = applyInitialData(res);
+        try { if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar(); } catch (eDraft) {}
 
         const statusBar = document.getElementById('dataStatusBar');
 
@@ -17015,6 +17072,20 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (AUTO_REFRESH_TIMER) return;
 
     AUTO_REFRESH_TIMER = setInterval(autoRefreshTick, 90000);
+
+    /* F79-20261225-575: satu akun dipakai dua perangkat → draft Bongkar (hitungan & catatan)
+       ditarik tiap 5 detik selama halaman terlihat, supaya pekerjaan di perangkat lain
+       langsung terlihat. Tidak jalan untuk sesi client. */
+    if (!window.__cargoDraftPoll) {
+      window.__cargoDraftPoll = setInterval(function () {
+        try {
+          if (window.__cargoClientMode) return;
+          if (document.visibilityState && document.visibilityState !== 'visible') return;
+          if (!getAuthToken()) return;
+          if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar();
+        } catch (e) {}
+      }, 5000);
+    }
 
   }
 
@@ -17137,6 +17208,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         updateCargoBuildBadge(res.backendBuildVersion);
 
         const changed = applyInitialData(res);
+        try { if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar(); } catch (eDraft) {}
         reconcilePodPendingAfterLoad();
 
         if (statusBar) statusBar.textContent = changed
