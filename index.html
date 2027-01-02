@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-597';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-598';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1250,7 +1250,11 @@
 
     /* HERO: Di Gudang + Siap Kirim + donat penerimaan dalam satu kartu */
     .dash-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .dash-hero-cell { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 15px 12px 12px; position: relative; overflow: hidden; cursor: pointer; transition: border-color .15s ease, transform .08s ease; }
+    .dash-hero-cell { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 15px 12px 12px; position: relative; overflow: hidden; cursor: pointer; transition: border-color .15s ease, transform .08s ease; display: flex; flex-direction: column; justify-content: center; }
+    .dash-hero-cell:hover { border-color: var(--accent); }
+    .dash-hero-chart:hover { border-color: var(--accent); }
+    .dash-mini .dash-hero-cell::after { background: linear-gradient(90deg, #a78bfa, #7c3aed); }
+    .dash-mini .dash-pod-card::after { background: linear-gradient(90deg, #fbbf24, #d97706); }
     .dash-hero-cell:active { transform: scale(0.99); }
     .dash-hero-cell::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; opacity: .9; }
     .dash-hero-chart { background: linear-gradient(180deg, var(--surface-2, #f8fafc) 0%, var(--surface) 42%); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 13px; grid-column: 1 / -1; }
