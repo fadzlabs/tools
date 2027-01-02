@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-591';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-592';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1235,6 +1235,49 @@
 
     .kpi-card:active { transform: scale(0.98); }
 
+    /* ===== F79-20261225-592: panel grafik dashboard (CSS/SVG murni, tanpa library) ===== */
+    .dash-charts { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+    @media (min-width: 720px) { .dash-charts { grid-template-columns: 1fr 1fr; } }
+    .dash-chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; }
+    .dash-chart-title { font-size: 12px; font-weight: 800; letter-spacing: .01em; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .dash-chart-sub { font-size: 10.5px; font-weight: 700; color: var(--muted); }
+    .dash-empty { font-size: 11.5px; color: var(--muted); padding: 10px 0; }
+
+    .dash-bars { display: flex; align-items: flex-end; gap: 7px; height: 116px; margin-top: 12px; }
+    .dash-bar-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .dash-bar-pair { display: flex; align-items: flex-end; gap: 2px; width: 100%; height: 100%; justify-content: center; }
+    .dash-bar { width: 42%; max-width: 13px; border-radius: 4px 4px 0 0; min-height: 2px; transition: height .25s ease; }
+    .dash-bar.in { background: linear-gradient(180deg, #34d399, #059669); }
+    .dash-bar.out { background: linear-gradient(180deg, #fbbf24, #d97706); }
+    .dash-bar-label { font-size: 9.5px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+    .dash-legend { display: flex; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+    .dash-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; color: var(--muted); }
+    .dash-legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+
+    .dash-donut-wrap { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+    .dash-donut { width: 104px; height: 104px; border-radius: 50%; flex: 0 0 auto; display: grid; place-items: center; }
+    .dash-donut-hole { width: 70px; height: 70px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; text-align: center; line-height: 1.05; }
+    .dash-donut-hole b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .dash-donut-hole span { font-size: 9.5px; color: var(--muted); font-weight: 700; }
+    .dash-donut-legend { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; }
+    .dash-donut-legend div { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+    .dash-donut-legend i { width: 9px; height: 9px; border-radius: 3px; flex: 0 0 auto; }
+    .dash-donut-legend b { font-variant-numeric: tabular-nums; margin-left: auto; }
+
+    .dash-hbars { display: flex; flex-direction: column; gap: 9px; margin-top: 12px; }
+    .dash-hbar-row { display: flex; flex-direction: column; gap: 3px; }
+    .dash-hbar-top { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; }
+    .dash-hbar-top span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; }
+    .dash-hbar-track { height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+    .dash-hbar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #60a5fa, #2563eb); transition: width .3s ease; }
+
+    .dash-selisih { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .dash-selisih-row { display: flex; align-items: center; gap: 8px; font-size: 11.5px; padding: 6px 8px; border-radius: 8px; background: var(--surface-2); }
+    .dash-selisih-row b { font-variant-numeric: tabular-nums; }
+    .dash-selisih-row .dsh-dev { margin-left: auto; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .dash-selisih-row.lebih .dsh-dev { color: var(--warn); }
+    .dash-selisih-row.kurang .dsh-dev { color: var(--over); }
+
     .kpi-card.is-open {
 
       border-color: var(--accent);
@@ -1993,6 +2036,27 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       </div>
 
+      <!-- F79-20261225-592: grafik dashboard — SEMUA angka dihitung sendiri dari data
+           (tanpa AI). Sumber: APP_DATA.activities & masterMarkDetails. -->
+      <div class="dash-charts" id="dashCharts">
+        <div class="dash-chart-card">
+          <div class="dash-chart-title">Aktivitas 7 Hari <span class="dash-chart-sub" id="dashAktSub"></span></div>
+          <div id="dashChartAktivitas"></div>
+        </div>
+        <div class="dash-chart-card">
+          <div class="dash-chart-title">Status Penerimaan Mark <span class="dash-chart-sub" id="dashStatusSub"></span></div>
+          <div id="dashChartStatus"></div>
+        </div>
+        <div class="dash-chart-card">
+          <div class="dash-chart-title">Stok Terbesar per SIN <span class="dash-chart-sub" id="dashStokSub"></span></div>
+          <div id="dashChartStok"></div>
+        </div>
+        <div class="dash-chart-card">
+          <div class="dash-chart-title">Selisih Penerimaan <span class="dash-chart-sub">dihitung dari data</span></div>
+          <div id="dashSelisihList"></div>
+        </div>
+      </div>
+
       <div class="card" style="margin-top:10px; border-left:4px solid var(--warn); cursor:pointer;" onclick="openPodDetail()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPodDetail();}">
 
         <div class="card-title"><span>POD Belum Kembali</span><span class="badge" id="kpiDoPendingRows">0 baris</span></div>
@@ -2005,7 +2069,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         </div>
 
-        <div style="font-size:11px; color:var(--muted); margin-top:4px;">Sama dengan definisi Asisten AI: OUT, belum ada bukti kembali, qty &gt; 0. Ketuk untuk rincian.</div>
+        <div style="font-size:11px; color:var(--muted); margin-top:4px;">Dihitung langsung dari data: baris OUT yang belum ada bukti kembali dan qty &gt; 0 (baris GAGAL armada tidak dihitung). Ketuk untuk rincian.</div>
 
       </div>
 
@@ -19400,8 +19464,165 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     if (SUMMARY_DETAIL_MODE) renderSummaryDetailContent();
 
+    renderDashboardCharts_();
+
     renderSummaryTab();
 
+  }
+
+  /* ===== F79-20261225-592: GRAFIK DASHBOARD — semua dihitung sendiri dari data.
+     Tidak ada AI yang menghitung apa pun. Baris netral (PENYEIMBANG pengimbang Re-Del,
+     RETUR, GAGAL armada, VOID) dibuang lebih dulu, sama seperti aturan stok resmi. ===== */
+  function dashAktivitas7_() {
+    const acts = (APP_DATA.activities || []);
+    const map = {};
+    const days = [];
+    acts.forEach(a => {
+      const d = String(a.date || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      if (typeof isVoidedActivity === 'function' && isVoidedActivity(a)) return;
+      if (isNeutralHistoryRow(a)) return;
+      const t = String(a.activity || '').toUpperCase();
+      if (t !== 'IN' && t !== 'OUT') return;
+      const q = Number(a.actualPackages) || 0;
+      if (!map[d]) { map[d] = { d: d, in: 0, out: 0 }; days.push(map[d]); }
+      if (t === 'IN') map[d].in += q; else map[d].out += q;
+    });
+    days.sort((a, b) => a.d.localeCompare(b.d));
+    return days.slice(-7);
+  }
+
+  function dashStatusPenerimaan_() {
+    const det = APP_DATA.masterMarkDetails || [];
+    const s = { siap: 0, penuh: 0, kurang: 0, lebih: 0, belum: 0 };
+    det.forEach(d => {
+      const man = Number(d.manifestQty) || 0;
+      const inq = Number(d.inQty) || 0;
+      const bal = Number(d.balanceQty) || 0;
+      if (man > 0 && inq > man) s.lebih++;
+      else if (man > 0 && inq === man && bal > 0) s.siap++;
+      else if (man > 0 && inq === man) s.penuh++;
+      else if (inq > 0) s.kurang++;
+      else s.belum++;
+    });
+    return s;
+  }
+
+  function dashSelisihPenerimaan_() {
+    const det = APP_DATA.masterMarkDetails || [];
+    const rows = [];
+    det.forEach(d => {
+      const man = Number(d.manifestQty) || 0;
+      const inq = Number(d.inQty) || 0;
+      if (man <= 0 || inq === man) return;
+      rows.push({ sin: d.sinNum, mark: d.mark, man: man, inq: inq, delta: inq - man });
+    });
+    rows.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    return rows;
+  }
+
+  function renderDashboardCharts_() {
+    try {
+      /* 1. Aktivitas IN vs OUT, 7 hari terakhir */
+      const elA = document.getElementById('dashChartAktivitas');
+      if (elA) {
+        const data = dashAktivitas7_();
+        const sub = document.getElementById('dashAktSub');
+        if (!data.length) {
+          elA.innerHTML = '<div class="dash-empty">Belum ada aktivitas IN/OUT.</div>';
+          if (sub) sub.textContent = '';
+        } else {
+          const max = Math.max(1, ...data.map(x => Math.max(x.in, x.out)));
+          elA.innerHTML = '<div class="dash-bars">' + data.map(x =>
+            '<div class="dash-bar-col" title="' + escapeHtml(x.d) + ': IN ' + x.in + ' / OUT ' + x.out + '">' +
+              '<div class="dash-bar-pair">' +
+                '<div class="dash-bar in" style="height:' + Math.round(x.in / max * 100) + '%"></div>' +
+                '<div class="dash-bar out" style="height:' + Math.round(x.out / max * 100) + '%"></div>' +
+              '</div>' +
+              '<div class="dash-bar-label">' + escapeHtml(String(x.d).slice(8, 10) + '/' + String(x.d).slice(5, 7)) + '</div>' +
+            '</div>').join('') + '</div>' +
+            '<div class="dash-legend"><span><i style="background:#059669"></i>IN (koli)</span><span><i style="background:#d97706"></i>OUT (koli)</span></div>';
+          if (sub) sub.textContent = 'puncak ' + max + ' koli';
+        }
+      }
+
+      /* 2. Donat status penerimaan mark */
+      const elS = document.getElementById('dashChartStatus');
+      if (elS) {
+        const s = dashStatusPenerimaan_();
+        const total = s.siap + s.penuh + s.kurang + s.lebih + s.belum;
+        const sub = document.getElementById('dashStatusSub');
+        if (!total) {
+          elS.innerHTML = '<div class="dash-empty">Belum ada mark.</div>';
+        } else {
+          const segs = [
+            { n: s.siap, c: '#059669', t: 'Siap kirim (klop)' },
+            { n: s.penuh, c: '#2563eb', t: 'Terkirim penuh' },
+            { n: s.kurang, c: '#f59e0b', t: 'Kurang dari manifest' },
+            { n: s.lebih, c: '#ef4444', t: 'Lebih dari manifest' },
+            { n: s.belum, c: '#94a3b8', t: 'Belum masuk' }
+          ].filter(x => x.n > 0);
+          let acc = 0;
+          const stops = segs.map(x => {
+            const from = acc / total * 100; acc += x.n; const to = acc / total * 100;
+            return x.c + ' ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%';
+          }).join(', ');
+          const pct = Math.round((s.siap + s.penuh) / total * 100);
+          elS.innerHTML = '<div class="dash-donut-wrap">' +
+            '<div class="dash-donut" style="background:conic-gradient(' + stops + ')"><div class="dash-donut-hole"><b>' + pct + '%</b><span>klop</span></div></div>' +
+            '<div class="dash-donut-legend">' + segs.map(x =>
+              '<div><i style="background:' + x.c + '"></i>' + escapeHtml(x.t) + '<b>' + x.n + '</b></div>').join('') + '</div></div>';
+        }
+        if (sub) sub.textContent = total + ' mark';
+      }
+
+      /* 3. Stok terbesar per SIN */
+      const elK = document.getElementById('dashChartStok');
+      if (elK) {
+        const det = APP_DATA.masterMarkDetails || [];
+        const bySin = {};
+        det.forEach(d => {
+          const b = Number(d.balanceQty) || 0;
+          if (b <= 0) return;
+          const k = String(d.sinNum || d.sin || '-');
+          bySin[k] = (bySin[k] || 0) + b;
+        });
+        const rows = Object.keys(bySin).map(k => ({ sin: k, qty: bySin[k] })).sort((a, b) => b.qty - a.qty).slice(0, 6);
+        const sub = document.getElementById('dashStokSub');
+        if (!rows.length) {
+          elK.innerHTML = '<div class="dash-empty">Tidak ada stok di gudang.</div>';
+          if (sub) sub.textContent = '';
+        } else {
+          const max = Math.max(1, rows[0].qty);
+          elK.innerHTML = '<div class="dash-hbars">' + rows.map(r =>
+            '<div class="dash-hbar-row"><div class="dash-hbar-top"><span>' + escapeHtml(lclLabel(r.sin)) + '</span><span>' + r.qty + ' koli</span></div>' +
+            '<div class="dash-hbar-track"><div class="dash-hbar-fill" style="width:' + Math.round(r.qty / max * 100) + '%"></div></div></div>').join('') + '</div>';
+          if (sub) sub.textContent = 'koli di gudang';
+        }
+      }
+
+      /* 4. Selisih penerimaan (IN vs manifest) — dihitung sendiri, tanpa AI */
+      const elL = document.getElementById('dashSelisihList');
+      if (elL) {
+        const rows = dashSelisihPenerimaan_();
+        if (!rows.length) {
+          elL.innerHTML = '<div class="dash-empty" style="color:var(--ok); font-weight:700;">Semua mark klop dengan manifest.</div>';
+        } else {
+          const lebihKoli = rows.filter(r => r.delta > 0).reduce((s2, r) => s2 + r.delta, 0);
+          const kurangKoli = rows.filter(r => r.delta < 0).reduce((s2, r) => s2 - r.delta, 0);
+          elL.innerHTML = '<div style="font-size:11px; color:var(--muted); margin-top:6px;">' +
+              rows.length + ' mark selisih — lebih ' + lebihKoli + ' koli, kurang ' + kurangKoli + ' koli' +
+              ' <span style="opacity:.8;">(baris PENYEIMBANG/RETUR/GAGAL/VOID tidak dihitung)</span></div>' +
+            '<div class="dash-selisih">' + rows.slice(0, 8).map(r =>
+              '<div class="dash-selisih-row ' + (r.delta > 0 ? 'lebih' : 'kurang') + '">' +
+                '<span>' + escapeHtml(lclLabel(r.sin)) + '</span><b>' + escapeHtml(String(r.mark)) + '</b>' +
+                '<span style="color:var(--muted);">IN ' + r.inq + ' / Man ' + r.man + '</span>' +
+                '<span class="dsh-dev">' + (r.delta > 0 ? '+' : '') + r.delta + '</span>' +
+              '</div>').join('') + '</div>' +
+            (rows.length > 8 ? '<div class="dash-empty">… dan ' + (rows.length - 8) + ' mark lain</div>' : '');
+        }
+      }
+    } catch (eChart) { /* grafik tidak boleh memutus render dashboard */ }
   }
 
   function openPodDetail() {
