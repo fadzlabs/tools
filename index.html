@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-567';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-568';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -23973,15 +23973,21 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var j = jadwalKirimForMark(mark);
     if (!j || !j.tanggal) return '';
     var hariIni = hariIniKey();
+    /* F79-20261225-568: jadwal yang tanggalnya sudah lewat tidak ditampilkan lagi
+       di kartu Muat. Dulu pilnya bertahan terus (mis. jadwal 28/12 masih muncul
+       di bulan Januari) sehingga terlihat "tidak bisa hilang". Data di Peta tetap
+       menandainya "(lewat)" sampai diubah/dikosongkan. */
+    if (j.tanggal < hariIni) return '';
     var label = (j.metode === 'pickup' ? 'Ambil ' : 'Kirim ') + tglPendekJadwal(j.tanggal);
     if (j.tanggal === hariIni) label += ' (hari ini)';
-    else if (j.tanggal < hariIni) label += ' (lewat)';
     return '<span class="ms-i" style="background:#fff7e8;border:1px solid #f0c48a;border-radius:999px;padding:1px 6px;color:#8a5a12;font-weight:800;" title="Jadwal dari client">Jadwal ' + label + '</span>';
   }
   function konfirmasiJadwalMuat(mark) {
     var j = jadwalKirimForMark(mark);
     if (!j || !j.tanggal) return true;
     if (j.tanggal === hariIniKey()) return true;
+    /* F79-20261225-568: jadwal yang sudah lewat tidak perlu ditanyakan lagi. */
+    if (j.tanggal < hariIniKey()) return true;
     var k = String(mark || '').toUpperCase();
     if (_jadwalKonfirmasiMuat[k]) return true;
     var teks = 'Jadwal ' + mark + ': ' + (j.metode === 'pickup' ? 'Ambil sendiri ' : 'Dikirim ') + tglPendekJadwal(j.tanggal)
