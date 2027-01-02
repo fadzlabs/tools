@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-572';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-573';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -29721,6 +29721,11 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     var orig = window.applyInitialData;
     if (typeof orig !== 'function') return;
     window.applyInitialData = function (res) {
+      /* F79-20261225-573: res.activities kini dikirim padat {__padat, cols, rows} dan baru
+         dibongkar di dalam applyInitialData asli. Dulu pembungkus ini memanggil
+         applyCargoAggregates lebih dulu dengan objek padat → "(acts || []).forEach is not
+         a function" → data tidak pernah masuk dan layar berhenti di "Memuat data...". */
+      if (res && typeof res === 'object' && typeof bukaPadatPayload_ === 'function') bukaPadatPayload_(res);
       // Sebelum render: aktivitas dari server sudah dipangkas 60 hari, indeks harus dari agregat dulu.
       applyCargoAggregates((res && res.activities) || [], res && res.activityAggregates);
       var out = orig.apply(this, arguments);
