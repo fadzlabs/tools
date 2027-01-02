@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-585';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-586';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15681,7 +15681,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       else DRAFT_SAYA = JSON.parse(JSON.stringify(DRAFT_COUNTS));
       /* F79-20261225-584: draft lokal yang belum terkirim tidak boleh ditimpa draft server
          yang lebih lama — ditandai dengan cap waktu sekarang. */
-      if (Object.keys(DRAFT_SAYA || {}).length) DRAFT_SAYA_AT = Date.now();
+      if (Object.keys(DRAFT_SAYA || {}).length) {
+        /* F79-20261225-586: cap waktu dipertahankan sampai ke sesi berikutnya supaya poll
+           bisa tahu draft lokal ini belum terkirim (at server lebih lama) lalu mengirimnya. */
+        const savedAt = Number(localStorage.getItem('CARGO_DRAFT_SAYA_AT_V1') || 0);
+        DRAFT_SAYA_AT = savedAt > 0 ? savedAt : Date.now();
+      }
 
     } catch(e) {}
 
@@ -15931,7 +15936,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     /* F79-20261225-584: cap waktu perubahan lokal. Harus lebih baru dari draft di server
        supaya poll tidak menimpa perubahan yang belum terkirim. */
     DRAFT_SAYA_AT = Date.now();
-    try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
+    try {
+      localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA));
+      localStorage.setItem('CARGO_DRAFT_SAYA_AT_V1', String(DRAFT_SAYA_AT));
+    } catch (e) {}
   }
 
   /* F79-20261225-581: callApi() ternyata ada DI DALAM IIFE (tidak global), sehingga
@@ -15985,14 +15993,14 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         if (!res) return;
         var saya = draftDeviceId();
         var devices = res.devices || {};
-        var sayaBelumTerdaftar = !devices[saya];
         /* F79-20261225-584: draft perangkat ini di server adalah acuan. Kalau isinya lebih
            baru dari kiriman terakhir kita, pakai itu — mark yang sudah dibuang dari
            perangkat lain tidak akan dikirim balik oleh perangkat ini. */
         var recSaya = devices[saya];
-        if (recSaya && Number(recSaya.at || 0) >= DRAFT_SAYA_AT) {
+        var atServerSaya = recSaya ? Number(recSaya.at || 0) : 0;
+        if (recSaya && atServerSaya >= DRAFT_SAYA_AT) {
           DRAFT_SAYA = normalizeDraftMap((recSaya && recSaya.draft) || {});
-          DRAFT_SAYA_AT = Number(recSaya.at || 0);
+          DRAFT_SAYA_AT = atServerSaya;
           try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
         }
         var lain = {};
@@ -16002,9 +16010,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         });
         DRAFT_LAIN = lain;
         var berubah = draftGabungUlang();
-        /* F79-20261225-580: draft yang masih ada di HP ini tapi belum pernah terkirim
-           (mis. sesudah pembaruan) segera didaftarkan tanpa menunggu diketuk lagi. */
-        if (sayaBelumTerdaftar && Object.keys(DRAFT_SAYA || {}).length > 0) kirimDraftBongkar();
+        /* F79-20261225-580 + 586: draft yang masih ada di HP ini tapi belum sampai ke server
+           (belum pernah terkirim, atau kiriman sebelumnya gagal karena sinyal putus — dulu
+           tidak pernah diulang, jadi HP lain tidak melihatnya) dikirim ulang di poll ini. */
+        if (atServerSaya < DRAFT_SAYA_AT && Object.keys(DRAFT_SAYA || {}).length > 0) kirimDraftBongkar();
         if (!berubah) return;
         try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
         if (typeof renderSinChecklistGrid === 'function') renderSinChecklistGrid();
