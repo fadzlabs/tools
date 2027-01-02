@@ -1703,3 +1703,34 @@ Sisa yang masih menempel hanya `KIRIM` — sudah ditutup di build ini.
 **Lain-lain**: `uji-605.js` kini mencoba memuat ulang sampai 3 kali bila data live belum masuk
 (menghindari gagal palsu saat `/exec` lambat). `uji-605` 24/24 dan `uji-604` 15/15 dijalankan
 ulang setelah perubahan.
+
+---
+
+## 45. Build 609 — koreksi aturan jadwal: yang lewat TETAP ada dan jadi URGENT
+
+**Klarifikasi pemilik**: jadwal `KIRIM` adalah penanda untuk *marking* itu pada saat itu
+(SIN lain = alur berbeda). Jadi jadwal yang tanggalnya sudah lewat **tidak boleh dihapus** —
+itu penanda "terlewat" dan marking-nya harus jadi **urgent**. Yang boleh dihapus hanya
+jadwal milik marking yang barangnya **sudah terkirim semua** (sisa gudang 0 + ada OUT).
+
+Build 607 sebelumnya membuang semua jadwal bertanggal lewat — itu salah. Build 609:
+
+| Aturan | Perilaku |
+|---|---|
+| `peta_saringKirimKadaluarsa_` | hanya membuang jadwal marking yang sudah terkirim semua (`peta_terkirimSet_`: ada OUT & sisa 0). Aturan "tanggal lewat → buang" DIHAPUS. |
+| `peta_urgentHariHMap_` | jadwal **hari ini atau yang sudah lewat** → status `urgent` (dulu hanya `tanggal === hari ini`) |
+| `peta_saringDispatchKadaluarsa_` | urgent yang berasal dari jadwal lewat **tidak** dibuang selama jadwalnya masih ada (dulu semua urgent dengan `at` < hari ini dibuang) |
+| Marking tidak klop | tetap dibuang seperti sebelumnya (F79-192) |
+
+**Data yang sempat terhapus build 607 dipulihkan** (2 marking, jadwal 28/12/2026):
+`C99/BENNY123` dan `C99/BW888` ditulis ulang lewat `peta_clientSaveKirim` (metode `kirim`,
+tanggal `2026-12-28`; cap `diminta`/`oleh` kini tercatat atas nama admin yang memulihkan).
+Hasil cek live: keduanya kembali tampil di Peta dengan `tanggalKirim 2026-12-28` **dan**
+otomatis `status: urgent` (lewat). Jadwal percobaan uji `C99/14CIN` & `C99/AXIA` (barang sudah
+terkirim) hilang sendiri oleh aturan baru → store bersih.
+
+**Uji**: `uji-607.js` 9/9 (logika: lewat disimpan; payload tanpa jadwal marking terkirim) ·
+`uji-608.js` 8/8 (tulis jadwal nyata untuk marking terkirim → hilang dari Peta & payload) ·
+regresi `uji-605` 24/24, `uji-604` 15/15.
+
+**Deploy**: `@481`, versi live `F79-20261225-609`.
