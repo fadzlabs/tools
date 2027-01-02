@@ -1293,3 +1293,20 @@ dingin 3,9–5,8 dtk (profiler build 563–565, sudah dicabut).
 Kode 569 sudah di-commit & `clasp push`, tetapi deployment (versi 443) masih melayani build 568.
 **Tindakan pemilik**: buka editor Apps Script → **Project History** → hapus versi lama, lalu
 `bash deploy.sh "invalidasi cache"` dijalankan lagi.
+
+### 34. Audit Log dipangkas otomatis (build 570) — menunggu deploy
+
+`bersihkanAuditLogLama_(sheet)` dipanggil di akhir `appendAuditRow_`:
+- batas `AUDIT_LOG_BATAS_BARIS_ = 3000`, simpan `AUDIT_LOG_SIMPAN_HARI_ = 60` hari;
+- hanya jalan bila baris melewati batas, **paling banyak sekali sehari** (stempel
+  `AUDIT_LOG_BERSIH_AT`), dan berhenti di baris pertama yang belum kedaluwarsa
+  (baris Audit Log selalu urut waktu) → baris baru tidak pernah ikut terhapus.
+
+Uji: `uji-570.js` — 8 asersi sumber + 3 asersi runtime (sheet tiruan 3.500 baris → 3.000 baris
+lama terhapus lewat `deleteRows(2, 3000)`, panggilan kedua di hari yang sama dilewati).
+
+**Status deploy: TERTAHAN.** `clasp deploy` gagal —
+*"Script has reached the limit of 200 versions"* (proyek berisi persis 200 versi).
+Kode build 569 + 570 sudah di-commit dan `clasp push` (HEAD server sudah terbaru),
+tetapi deployment `@443` masih melayani build 568.
+Perlu pemilik menghapus versi lama di **Apps Script → Project History**, lalu deploy diulang.
