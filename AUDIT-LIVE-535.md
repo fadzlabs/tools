@@ -1310,3 +1310,22 @@ lama terhapus lewat `deleteRows(2, 3000)`, panggilan kedua di hari yang sama dil
 Kode build 569 + 570 sudah di-commit dan `clasp push` (HEAD server sudah terbaru),
 tetapi deployment `@443` masih melayani build 568.
 Perlu pemilik menghapus versi lama di **Apps Script → Project History**, lalu deploy diulang.
+
+---
+
+## 35. TAB BONGKAR BERAT — `getAutoTnForSin` dipindai ulang tiap item (build 571)
+
+**Penyebab**: `getAutoTnForSin(sinNum)` dipanggil **per item** di tab Bongkar
+(`renderSinChecklistGrid` per SIN, dan `renderTallyList` — termasuk di dalam filter pencarian
+dan di dalam loop baris). Setiap panggilan menjalankan
+`(APP_DATA.activities || []).filter(a => a.activity !== 'OUT').slice().reverse()` lalu `.find()`
+di 1.157 aktivitas + tracking 504 + floorplan + masterMarkDetails. Dengan 504 item master,
+tab memindai aktivitas ratusan kali → UI menggantung.
+
+**Perbaikan (571)**: `getAutoTnForSin` jadi pembungkus ber-cache (`_autoTnCache`), perhitungan
+dipindah ke `hitungAutoTnUntukSin_(cleanSin)`; cache dibuang otomatis begitu array
+`APP_DATA.activities/tracking/floorplan/masterMarkDetails` berganti. `SIN_TN_OVERRIDE` tetap
+dicek lebih dulu sehingga override langsung berlaku.
+
+**Uji**: `uji-571.js` 5 asersi LULUS · 23 suite lain tanpa regresi · build live 571 (UI + backend),
+`getInitialData` 444 KB / 3,5 dtk · memo ada di halaman yang dilayani.
