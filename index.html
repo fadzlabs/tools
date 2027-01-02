@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-582';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-583';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1545,6 +1545,12 @@
      tidak menumpuk chip tab / judul panel Rencana Kirim di pojok kiri atas. */
   @media (min-width: 900px) {
     .toast { top: auto; bottom: 22px; left: 50%; transform: translateX(-50%); }
+  }
+
+  /* F79-20261225-583: di HP notifikasi juga ke bawah (di atas bar navigasi) supaya
+     tidak menutupi baris FILTER dashboard. */
+  @media (max-width: 899px) {
+    .toast { top: auto; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
   }
     .report-preview {
 
@@ -19104,13 +19110,26 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const totalPhysicalStock = activeMarks.reduce((sum, d) => sum + d.balanceQty, 0);
 
-    const pendingPod = tracking.reduce((s, r) => s + (r.pendingPod > 0 ? r.pendingPod : 0), 0);
+    /* F79-20261225-583: satu sumber POD — indeks aktivitas OUT yang belum kembali.
+       Dulu kartu Kendala memakai tracking.pendingPod sedangkan kartu POD Belum Kembali
+       memakai aktivitas OUT, jadi angkanya bisa berbeda. */
+    const _ixRingkas = ensureCargoIndex();
 
-    const pendingDoRows = (APP_DATA.activities || []).filter(
-      a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && !isGagalRemark(a.remark)
-    );
+    const pendingPod = (typeof _ixRingkas.outNoPodKoli === 'number')
+      ? _ixRingkas.outNoPodKoli
+      : tracking.reduce((s, r) => s + (r.pendingPod > 0 ? r.pendingPod : 0), 0);
 
-    const pendingDoKoli = pendingDoRows.reduce((s, a) => s + (Number(a.actualPackages) || 0), 0);
+    /* F79-20261225-583: pakai sumber yang sama dengan applyKpi (indeks aktivitas OUT),
+       supaya kartu POD tidak pernah menampilkan angka berbeda dari kartu Kendala. */
+    const pendingDoRows = (typeof _ixRingkas.outNoPodCount === 'number')
+      ? { length: _ixRingkas.outNoPodCount }
+      : (APP_DATA.activities || []).filter(
+          a => a.activity === 'OUT' && !a.returnProof && Number(a.actualPackages) > 0 && !isGagalRemark(a.remark)
+        );
+
+    const pendingDoKoli = (typeof _ixRingkas.outNoPodKoli === 'number')
+      ? _ixRingkas.outNoPodKoli
+      : 0;
 
     const readyMarks = details.filter(d => d.isReadyToShip);
 
@@ -19248,9 +19267,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         return true;
       });
 
-    if (countEl) countEl.textContent = recentActs.length;
-
     RECENT_ACT_GROUPS = buildRecentActivityGroups(recentActs);
+
+    /* F79-20261225-583: angka di judul = jumlah SESI yang ditampilkan, bukan jumlah baris
+       aktivitas (dulu "(45)" padahal yang tampil 5 sesi dan tombolnya bilang N sesi). */
+    if (countEl) countEl.textContent = RECENT_ACT_GROUPS.length;
 
     if (btnMore) {
       if (RECENT_ACT_GROUPS.length > 5) {
@@ -31049,8 +31070,9 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
           return !ctx.active || actOk(ctx, a);
         });
 
-      if (countEl) countEl.textContent = recentActs.length;
       RECENT_ACT_GROUPS = buildRecentActivityGroups(recentActs);
+      /* F79-20261225-583: jumlah sesi, bukan jumlah baris aktivitas. */
+      if (countEl) countEl.textContent = RECENT_ACT_GROUPS.length;
 
       if (btnMore) {
         if (RECENT_ACT_GROUPS.length > 5) {
