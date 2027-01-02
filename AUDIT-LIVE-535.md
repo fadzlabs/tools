@@ -1022,3 +1022,35 @@ pemangkasan (dulu ±957 KB). Yang melayani permintaan berulang adalah **cache Dr
 **Kesimpulan**: pemangkasan 10% terasa (KB turun, waktu server turun), tetapi lantai waktunya
 adalah jaringan/Apps Script ±2,6 dtk — bukan lagi ukuran payload. Pemangkasan lebih dalam
 tidak akan banyak menolong tanpa mengubah arsitektur (endpoint riwayat terpisah + paginasi).
+
+---
+
+## 27. PAYLOAD RONDE 2 (build 556) — array `master` + penilaian endpoint riwayat
+
+### Keputusan: endpoint riwayat aktivitas TIDAK dikerjakan
+Diukur dari data live: 1.157 aktivitas, rentang **2026-11-07 → 2027-01-02** (hanya 2 bulan).
+Baris lebih tua dari 60 hari = **70 baris (6%) = 14 KB**. Memindahkannya ke endpoint terpisah
+hanya menghemat 1,6% payload tetapi menyentuh semua pembaca `activities` di klien → tidak sepadan.
+
+### Yang dikerjakan: pangkas array `master`
+`master` (126 KB) ternyata masih membawa field yang sama seperti `masterMarkDetails`:
+`cartonNos` · `customerCodes` · `arrivalDates` · `goodsDesc` · `indexCode` — semuanya 0 penyebutan
+di klien. Kini lewat `ringkasDetailPayload_(payloadMaster)`.
+
+Kunci `master` setelah dipangkas: `sinCode, sinNum, client, customer, mark, manifestQty`.
+
+### Hasil (live, build 556)
+
+| | Awal (553) | 555 | 556 |
+|---|---|---|---|
+| Admin `getInitialData` | 957 KB | 862 KB | **787 KB** |
+| Client `getInitialData` | 770 KB | 705 KB | **641 KB** |
+
+Total turun **18% (admin)** dan **17% (client)** dibanding sebelum pemangkasan.
+
+### Verifikasi
+- `uji-556.js` 16 asersi LULUS · 17 suite lain tanpa regresi
+- Dua tes basi diperbaiki: `uji-502-alamat.js` (tautan Navigasi memang dihapus di build 513) dan
+  `verif-semua-baca.js` (logika "harus ditolak" terbalik → 18 ok, 0 gagal)
+- Live: `verif-live-540.js` semua LULUS · `verif-client-540.js` LULUS
+- Data: `stockCheck []` · `balanceMinus []` · tracking 504 · activities 1157 (utuh)
