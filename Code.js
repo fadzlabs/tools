@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-554';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-555';
 
 
 
@@ -319,6 +319,28 @@ function clientPairInScope_(scope, sinVal, markVal) {
 
 // Payload client: hanya data pasangan (SIN, MARK) miliknya.
 // remark/trail/notes dan isi sheet Summary/keuangan tidak dikirim.
+/* F79-20261225-555: field yang TIDAK dipakai klien dibuang dari payload
+   (cartonNos, customerCodes, arrivalDates, goodsDesc, indexCode, totalPackages).
+   Hemat ±10% ukuran payload tanpa mengubah tampilan atau perhitungan. */
+const DETAIL_FIELD_KLIEN_ = ['cartonNos', 'customerCodes', 'arrivalDates', 'goodsDesc', 'indexCode'];
+function ringkasDetailPayload_(list) {
+  if (!Array.isArray(list)) return list;
+  return list.map(function (d) {
+    if (!d || typeof d !== 'object') return d;
+    var c = {};
+    Object.keys(d).forEach(function (k) { if (DETAIL_FIELD_KLIEN_.indexOf(k) === -1) c[k] = d[k]; });
+    return c;
+  });
+}
+function ringkasActivityPayload_(list) {
+  if (!Array.isArray(list)) return list;
+  return list.map(function (a) {
+    if (!a || typeof a !== 'object') return a;
+    var c = {};
+    Object.keys(a).forEach(function (k) { if (k !== 'totalPackages') c[k] = a[k]; });
+    return c;
+  });
+}
 function buildClientPayload_(payload, scope, session, fullActivities) {
   var out = {};
   Object.keys(payload || {}).forEach(function (k) { out[k] = payload[k]; });
@@ -1027,9 +1049,9 @@ function getInitialData(token, expectedRevision) {
 
       master: payloadMaster,
 
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
-      activities: trimActivitiesForClient_(payloadActivities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(payloadActivities)),
 
       activityAggregates: buildActivityAggregates_(payloadActivities),
 
@@ -4004,11 +4026,11 @@ function saveActivityBatch(payload, token) {
 
             savedCount: 0,
 
-            masterMarkDetails: masterMarkDetails,
+            masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
             floorplan: floorplan,
 
-            activities: trimActivitiesForClient_(activities),
+            activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
 
             activityAggregates: buildActivityAggregates_(activities),
 
@@ -4535,11 +4557,11 @@ function saveActivityBatch(payload, token) {
 
       savedCount: leftCols.length,
 
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
       floorplan: floorplan,
 
-      activities: trimActivitiesForClient_(activities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -4577,9 +4599,9 @@ function buildSyncPayload_(ss, activities, duplicate) {
     trackingBroken: trackingRusak_(ss),
     summaryBroken: summaryRusak_(ss),
     balanceMinus: daftarSaldoMinus_(masterMarkDetails),
-    masterMarkDetails: masterMarkDetails,
+    masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
     floorplan: floorplan,
-    activities: trimActivitiesForClient_(acts),
+    activities: ringkasActivityPayload_(trimActivitiesForClient_(acts)),
     activityAggregates: buildActivityAggregates_(acts),
     summary: getSummaryData_(ss),
     tracking: tracking,
@@ -4854,11 +4876,11 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
       duplicate: false,
 
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
       floorplan: floorplan,
 
-      activities: trimActivitiesForClient_(activities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -5136,11 +5158,11 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
       duplicate: false,
 
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
       floorplan: floorplan,
 
-      activities: trimActivitiesForClient_(activities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -5409,11 +5431,11 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
       duplicate: false,
 
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
       floorplan: floorplan,
 
-      activities: trimActivitiesForClient_(activities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -5595,11 +5617,11 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
       duplicate: false,
 
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
       floorplan: floorplan,
 
-      activities: trimActivitiesForClient_(activities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
 
       activityAggregates: buildActivityAggregates_(activities),
 
@@ -6418,9 +6440,9 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
     return JSON.parse(JSON.stringify({
       success: true,
       duplicate: false,
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
       floorplan: floorplan,
-      activities: trimActivitiesForClient_(activities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
       activityAggregates: buildActivityAggregates_(activities),
       summary: getSummaryData_(ss),
       tracking: tracking,
@@ -6579,9 +6601,9 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
     return JSON.parse(JSON.stringify({
       success: true,
       duplicate: false,
-      masterMarkDetails: masterMarkDetails,
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
       floorplan: floorplan,
-      activities: trimActivitiesForClient_(activities),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
       activityAggregates: buildActivityAggregates_(activities),
       summary: getSummaryData_(ss),
       tracking: tracking,
