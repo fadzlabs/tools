@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-560';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-561';
 
 
 
@@ -14969,7 +14969,11 @@ function pulihkanMarkTracking_(ss) {
   return { dipulihkan: nilai.length - 1 };
 }
 
-function adminTrackingJaga_(token, aksi) {
+function adminTrackingJaga_(a, b) {
+  /* F79-20261225-561: menerima dua bentuk panggilan supaya bisa dipakai tombol UI
+     (payload, token) maupun skrip lama (token, aksi). */
+  var token = (typeof a === 'string') ? a : b;
+  var aksi = (typeof a === 'string') ? b : ((a && a.aksi) || 'status');
   requireAuth_(token, 'adminTrackingJaga_');
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   if (aksi === 'status') {

@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-560';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-561';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -4191,6 +4191,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-fit" title="Tampilkan semua titik" aria-label="Tampilkan semua titik"><svg class="peta-ico"><use href="#peta-i-fit"/></svg><span class="peta-label">Semua titik</span></button>
         <!-- F79-20261225-345: isi Kecamatan/Kota/Provinsi untuk alamat lama (label ringkas) -->
         <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-isi-wilayah" title="Lengkapi Kecamatan/Kota/Provinsi untuk alamat lama supaya kartu tampil ringkas" aria-label="Rapikan wilayah"><svg class="peta-ico"><use href="#peta-i-pin"/></svg><span class="peta-label">Rapikan wilayah</span></button>
+        <!-- F79-20261225-561: tombol admin yang sebelumnya hanya ada di endpoint -->
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-rapikan-alamat" data-admin-only="1" title="Hapus alamat ganda di Address Book (admin)" aria-label="Rapikan alamat"><svg class="peta-ico"><use href="#peta-i-pin"/></svg><span class="peta-label">Rapikan alamat</span></button>
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-hitung-harian" data-admin-only="1" title="Hitung ulang jadwal kirim besok (admin)" aria-label="Hitung harian"><svg class="peta-ico"><use href="#peta-i-refresh"/></svg><span class="peta-label">Hitung harian</span></button>
+        <button type="button" class="peta-btn peta-secondary peta-btn-icon" id="peta-tracking-jaga" data-admin-only="1" title="Status &amp; cadangan sheet Mark Tracking (admin)" aria-label="Tracking"><svg class="peta-ico"><use href="#peta-i-db"/></svg><span class="peta-label">Tracking</span></button>
       </div>
     </div>
     <div class="peta-filters">
@@ -7293,6 +7297,62 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   /* untuk perbaikan manual / uji: window.petaIsiWilayah(true) = timpa semua */
   window.petaIsiWilayah = isiWilayahSemua;
 
+  /* F79-20261225-561: tombol admin — sebelumnya endpoint ini hanya bisa dipanggil
+     lewat skrip, tidak ada tombolnya di UI. */
+  function rapikanAlamatGanda() {
+    if (S.rapikanBusy) return;
+    S.rapikanBusy = true;
+    toast('Merapikan alamat ganda...');
+    api('peta_rapikanAlamat', {}).then(function (res) {
+      S.rapikanBusy = false;
+      var d = Number(res && res.dihapus) || 0;
+      toast(d ? ('Alamat ganda dihapus: ' + d + ' baris.') : 'Tidak ada alamat ganda.');
+      if (d) refresh();
+    }).catch(function (err) {
+      S.rapikanBusy = false;
+      toast((err && err.message) ? err.message : 'Gagal merapikan alamat.');
+    });
+  }
+
+  function hitungHarianUlang() {
+    if (S.hitungBusy) return;
+    S.hitungBusy = true;
+    toast('Menghitung ulang jadwal kirim besok...');
+    api('peta_hitungHarian', {}).then(function (res) {
+      S.hitungBusy = false;
+      var tgl = (res && res.tanggal) ? String(res.tanggal) : '';
+      var n = (res && res.trips && res.trips.length) ? res.trips.length : 0;
+      toast('Jadwal kirim besok dihitung ulang' + (tgl ? ' (' + tgl + ')' : '') + (n ? ' · ' + n + ' trip' : '') + '.');
+      try { muatHarianPeta(); } catch (e) {}
+      refresh();
+    }).catch(function (err) {
+      S.hitungBusy = false;
+      toast((err && err.message) ? err.message : 'Gagal menghitung jadwal harian.');
+    });
+  }
+
+  function cekTrackingJaga() {
+    if (S.trackingBusy) return;
+    S.trackingBusy = true;
+    api('adminTrackingJaga_', { aksi: 'status' }).then(function (res) {
+      S.trackingBusy = false;
+      var d = res || {};
+      if (d.rusak) {
+        toast('Sheet Mark Tracking RUSAK. Cadangan ' + (d.cadanganAda ? ('ada (' + (d.cadanganAt || '-') + ')') : 'belum ada') + '.');
+      } else {
+        toast('Mark Tracking aman. Cadangan: ' + (d.cadanganAda ? (d.cadanganAt || 'ada') : 'belum ada'));
+      }
+    }).catch(function (err) {
+      S.trackingBusy = false;
+      toast((err && err.message) ? err.message : 'Gagal memeriksa Mark Tracking.');
+    });
+  }
+
+  /* untuk uji manual dari konsol */
+  window.petaRapikanAlamat = rapikanAlamatGanda;
+  window.petaHitungHarian = hitungHarianUlang;
+  window.petaCekTracking = cekTrackingJaga;
+
   function syncDatabase(manual) {
     if (S.syncBusy) return;
     S.syncBusy = true;
@@ -8738,6 +8798,22 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     el.isiWilayah = $('peta-isi-wilayah');
     if (el.isiWilayah) el.isiWilayah.addEventListener('click', function () { isiWilayahSemua(); });
+    /* F79-20261225-561: tombol admin (disembunyikan untuk sesi client). */
+    el.rapikanAlamat = $('peta-rapikan-alamat');
+    if (el.rapikanAlamat) {
+      if (window.__cargoClientMode) el.rapikanAlamat.style.display = 'none';
+      else el.rapikanAlamat.addEventListener('click', function () { rapikanAlamatGanda(); });
+    }
+    el.hitungHarian = $('peta-hitung-harian');
+    if (el.hitungHarian) {
+      if (window.__cargoClientMode) el.hitungHarian.style.display = 'none';
+      else el.hitungHarian.addEventListener('click', function () { hitungHarianUlang(); });
+    }
+    el.trackingJaga = $('peta-tracking-jaga');
+    if (el.trackingJaga) {
+      if (window.__cargoClientMode) el.trackingJaga.style.display = 'none';
+      else el.trackingJaga.addEventListener('click', function () { cekTrackingJaga(); });
+    }
     if (el.refresh) el.refresh.addEventListener('click', function () { refresh(); });
     if (el.syncDb) el.syncDb.addEventListener('click', function () { syncDatabase(true); });
     if (el.center) el.center.addEventListener('click', function () { locate(true); });
