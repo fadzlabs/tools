@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-565';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-566';
 
 
 
@@ -12031,10 +12031,16 @@ function peta_parseJamOperasional_(raw) {
   return out;
 }
 
-function peta_getTujuan(token) {
+function peta_getTujuan(a, b) {
+  /* F79-20261225-566: menerima (token) maupun (opsi, token). opsi.paksa = tombol
+     "Segarkan" memaksa hitung ulang (cache klop + cache respon dibuang) supaya
+     suntingan manual di sheet langsung terlihat tanpa menunggu TTL 10 menit. */
+  var token = (typeof a === 'string') ? a : b;
+  var opsiPeta = (a && typeof a === 'object') ? a : {};
   return peta_run_(function () {
     var sessionPeta = requireAuth_(token, 'peta_getTujuan');
     try { peta_pastikanTriggerHarian_(); } catch (eTrg) {}
+    if (opsiPeta.paksa) { try { peta_lupakanCacheKlop_(); } catch (ePaksa) {} }
     /* F79-20261225-554: cache 30 dtk untuk respon Peta (dulu 3,4–6,5 dtk tiap buka tab).
        Kunci ikut versi alamat (naik tiap tulis store/alamat) dan versi klop (naik tiap
        mutasi aktivitas), jadi setiap perubahan data langsung membatalkan cache. */

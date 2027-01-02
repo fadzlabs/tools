@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-565';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-566';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -4753,7 +4753,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           });
         var fnRunner = runner[fn];
         if (typeof fnRunner !== 'function') throw new Error('Fungsi server ' + fn + ' tidak tersedia.');
-        if (fn === 'peta_getTujuan') fnRunner(token());
+        if (fn === 'peta_getTujuan') fnRunner(payload || {}, token());
         else fnRunner(payload || {}, token());
       } catch (e) {
         reject(e);
@@ -7412,7 +7412,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     S.loading = true;
     clearError();
     setMapStatus(S.data ? 'Memperbarui data...' : 'Memuat data tujuan...');
-    api('peta_getTujuan').then(function (data) {
+    api('peta_getTujuan', { paksa: !!(opts && opts.paksa) }).then(function (data) {
       applyData(data, false);
       saveCache();
       muatHarianPeta();
@@ -8814,7 +8814,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       if (window.__cargoClientMode) el.trackingJaga.style.display = 'none';
       else el.trackingJaga.addEventListener('click', function () { cekTrackingJaga(); });
     }
-    if (el.refresh) el.refresh.addEventListener('click', function () { refresh(); });
+    if (el.refresh) el.refresh.addEventListener('click', function () { refresh({ paksa: true }); });
     if (el.syncDb) el.syncDb.addEventListener('click', function () { syncDatabase(true); });
     if (el.center) el.center.addEventListener('click', function () { locate(true); });
     if (el.fit) el.fit.addEventListener('click', fitAll);
