@@ -1054,3 +1054,53 @@ Total turun **18% (admin)** dan **17% (client)** dibanding sebelum pemangkasan.
   `verif-semua-baca.js` (logika "harus ditolak" terbalik → 18 ok, 0 gagal)
 - Live: `verif-live-540.js` semua LULUS · `verif-client-540.js` LULUS
 - Data: `stockCheck []` · `balanceMinus []` · tracking 504 · activities 1157 (utuh)
+
+---
+
+## 28. AUDIT PENUH ULANG + PERBAIKAN BESAR (build 557–560)
+
+### Pemindaian statis (skrip .freepi/pindai*.js)
+| Pemeriksaan | Hasil |
+|---|---|
+| 53 endpoint vs `CARGO_AUTH_POLICY_` | semua terdaftar (kecuali `login` — memang publik) |
+| Endpoint tanpa pemeriksaan sesi | **0** |
+| Handler inline di klien (142 nama) | semua terdefinisi (kecuali kata kunci `if`) |
+| Handler `window.__*` (31 nama) | semua terdefinisi |
+| Field payload dibaca klien (20 nama) | semuanya ada di payload server |
+| Fungsi backend dipanggil tanpa definisi | **1 → `peta_normAlamat_`** |
+| Endpoint tanpa klien | 3 (`adminTrackingJaga_`, `peta_hitungHarian`, `peta_rapikanAlamat`) — alat admin, bukan bug |
+| Fungsi tak dirujuk siapa pun | 4 (`doGet`, `buildInitialDataCacheKey_`, `verifyOrSetAdminPin_`, `authorizeExternalRequest_`) |
+
+### Bug 1 — `peta_normAlamat_` tidak pernah ada (build 557)
+`peta_backfillWilayah` memanggil `peta_normAlamat_` (nama helper yang salah; yang ada
+`peta_normAddress_`). Karena panggilan itu di dalam `try`, kegagalannya **diam-diam** membuat
+penjaga "baris bergeser" (B-15) selalu jatuh ke `catch` → kode menulis wilayah ke nomor baris
+lama, persis bug yang dulu mau ditutup. Diperbaiki: `peta_normAddress_`.
+
+### Bug 2 — cache payload tidak ikut versi build (build 558)
+Kunci cache Drive/CacheService hanya `ini_<dataRevision>_<peran>`, tanpa versi build.
+Akibatnya setelah deploy, permintaan berikutnya masih menerima **payload bentuk lama**
+(termasuk `backendBuildVersion` lama) sampai data berubah. Ini sempat terjadi saat deploy 557:
+live masih melayani bentuk lama. Diperbaiki: kunci memuat `CARGO_BACKEND_BUILD_VERSION`.
+
+### Perbaikan besar — format padat (kolom + baris) (build 557–560)
+Array besar tidak lagi dikirim sebagai objek berulang, tapi `{__padat:1, cols:[...], rows:[[...]]}`;
+nama kunci hanya dikirim sekali. Klien membongkarnya di satu tempat (`bukaPadat_`) sehingga
+seluruh kode lain tetap memakai objek biasa. Kunci yang dipadatkan: `master`, `masterMarkDetails`,
+`activities`, `tracking`.
+
+| | 556 | 560 |
+|---|---|---|
+| Admin `getInitialData` | 787 KB | **444 KB (−44%)** |
+| Client `getInitialData` | 641 KB | **332 KB (−48%)** |
+| Admin waktu hangat | 3,1–3,8 dtk | **2,9 dtk** |
+
+Catatan pengerjaan: pemadatan **harus** dilakukan setelah filter peran (`buildClientPayload_`
+masih memanggil `payload.master.filter`), karena itu build 559–560 memindahkannya ke
+`padatkanPayload_()` di akhir — dua build antara sempat gagal untuk login client.
+
+### Verifikasi
+`uji-555`…`uji-557` LULUS · 20 suite lain tanpa regresi · `node --check` + 9 blok script lolos ·
+live: `verif-live-540` LULUS · `verif-client-540` LULUS · `verif-semua-baca` 18/18 ·
+`verif-tulis-reversibel` LULUS (seksi dispatch dilewati karena memang tidak ada marking klop) ·
+`stockCheck []`, `balanceMinus []`, activities 1157 (admin) / 974 (client), detail 504, tracking 504.
