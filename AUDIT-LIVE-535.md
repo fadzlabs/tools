@@ -1137,3 +1137,39 @@ bentuk baru hasil sama · `peta_rapikanAlamat → {dihapus:0, sisa:108}` · `uji
 **Verifikasi**: `uji-562.js` 6 asersi LULUS · `uji-546.js` (pola tanda tangan lama) diperbarui ·
 20 suite lain tanpa regresi · `verif-live-540` LULUS · `verif-client-540` LULUS ·
 `verif-semua-baca` 18/18.
+
+---
+
+## 30. PROFIL PER LANGKAH `peta_getTujuan` (build 563–565)
+
+Profiler sementara `adminProfPeta_` (sudah **dicabut** di build 565; live: `FORBIDDEN: Fungsi tidak tersedia.`).
+
+| Langkah | Waktu |
+|---|---|
+| `peta_stokKlopSet_` (dingin) | **3.033–3.525 ms** |
+| `peta_klopMarkSet_` (sesudah) | **18–29 ms** ← bukti penyatuan build 562 bekerja |
+| `peta_getTujuan` setelah semua hangat | 1.374–2.534 ms |
+| `peta_ensureSheets_` | 560–765 ms |
+| customer DB (`getValues` 108 baris) | 382–497 ms |
+| `peta_readAddressBook_` | 318–395 ms |
+| `peta_readStoreRows_` | 220–349 ms |
+
+Bedah `peta_stokKlopSet_`:
+
+| Bagian | Waktu |
+|---|---|
+| `getMasterSummary_` | 1.924 ms |
+| `getActivitiesData_` | 1.543 ms |
+| `buildMasterMarkDetails_` (termasuk bacaannya) | 3.686 ms |
+
+**Kesimpulan**: biaya Peta dingin bukan di logika Peta, melainkan di pembaca sheet bersama
+(`getMasterSummary_`, `getActivitiesData_`) — 1,9 + 1,5 dtk untuk 504/1.157 baris. Keduanya
+dipakai juga oleh `getInitialData`, jadi mempercepatnya menguntungkan dua halaman sekaligus.
+Polanya sudah benar (satu `getValues` + satu `getDisplayValues`), jadi sisa biaya ada di
+layanan Spreadsheet + `getDisplayValues` (memaksa render format) — bukan sesuatu yang bisa
+dipotong dengan mengubah kode Peta saja.
+
+**Tidak dikerjakan** (perlu keputusanmu): menghapus `getDisplayValues` (partai/TN tampil apa adanya)
+atau menaikkan TTL `peta_stokKlopSet_` dari 10 menit ke 1 jam. Keduanya berisiko: yang pertama
+bisa mengubah tampilan nomor partai/TN, yang kedua membuat suntingan manual di sheet tidak
+terlihat sampai 1 jam.
