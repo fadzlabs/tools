@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-592';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-593';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -19514,7 +19514,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     det.forEach(d => {
       const man = Number(d.manifestQty) || 0;
       const inq = Number(d.inQty) || 0;
-      if (man <= 0 || inq === man) return;
+      /* F79-20261225-593: mark yang BELUM masuk sama sekali (IN 0) bukan selisih —
+         dulu daftar penuh "IN 0 / Man 131" sehingga selisih nyata tertutup. */
+      if (man <= 0 || inq <= 0 || inq === man) return;
       rows.push({ sin: d.sinNum, mark: d.mark, man: man, inq: inq, delta: inq - man });
     });
     rows.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
@@ -19605,13 +19607,22 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       const elL = document.getElementById('dashSelisihList');
       if (elL) {
         const rows = dashSelisihPenerimaan_();
+        const detAll = APP_DATA.masterMarkDetails || [];
+        const belumMasuk = detAll.filter(d => (Number(d.manifestQty) || 0) > 0 && (Number(d.inQty) || 0) <= 0).length;
         if (!rows.length) {
+          const elL2 = document.getElementById('dashSelisihList');
+          if (elL2 && belumMasuk > 0) {
+            elL2.innerHTML = '<div class="dash-empty" style="color:var(--ok); font-weight:700;">Semua mark yang sudah masuk klop dengan manifest.</div>' +
+              '<div class="dash-empty">' + belumMasuk + ' mark belum masuk sama sekali.</div>';
+            return;
+          }
           elL.innerHTML = '<div class="dash-empty" style="color:var(--ok); font-weight:700;">Semua mark klop dengan manifest.</div>';
         } else {
           const lebihKoli = rows.filter(r => r.delta > 0).reduce((s2, r) => s2 + r.delta, 0);
           const kurangKoli = rows.filter(r => r.delta < 0).reduce((s2, r) => s2 - r.delta, 0);
           elL.innerHTML = '<div style="font-size:11px; color:var(--muted); margin-top:6px;">' +
               rows.length + ' mark selisih — lebih ' + lebihKoli + ' koli, kurang ' + kurangKoli + ' koli' +
+              (belumMasuk > 0 ? ' • ' + belumMasuk + ' mark belum masuk' : '') +
               ' <span style="opacity:.8;">(baris PENYEIMBANG/RETUR/GAGAL/VOID tidak dihitung)</span></div>' +
             '<div class="dash-selisih">' + rows.slice(0, 8).map(r =>
               '<div class="dash-selisih-row ' + (r.delta > 0 ? 'lebih' : 'kurang') + '">' +
