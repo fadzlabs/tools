@@ -1420,3 +1420,56 @@ mengembalikan `backendBuildVersion = F79-20261225-599` → deployment sudah meny
   2,6 dtk, client 343 KB / 12,2 dtk.
 - Belum ada tangkapan layar dashboard (laptop + HP) untuk menutup 37.3.
 - Temuan sampingan §36 (toast “Gagal memuat data. AUTH_REQUIRED…” sebelum login) masih terbuka.
+
+---
+
+## 38. Build 600–601 — dashboard laptop lebar penuh + sapaan pengguna di bar atas
+
+**Status:** sudah di-deploy. `git` bersih, HEAD `4775216`, live `@474`, versi live
+`F79-20261225-601` (dicek lewat `cek-versi.js` pada halaman /exec).
+
+### 38.1 Build 600 — dashboard memakai lebar penuh di laptop
+
+Sebelumnya `body:has(#view-dashboard.active) .container { max-width: 1280px }` → di layar
+1440/1920 ada margin kosong besar kiri-kanan. Sekarang (min-width 1000px)
+`max-width: none; padding 14px` dan `.dash-hero` memakai 3 kolom
+(`1fr 1fr 1.35fr`) sehingga kartu grafik ikut melebar.
+
+**Uji `uji-600.js` — 8 lulus, 0 gagal:** laptop 1440 (`max-width: none`, container 1440px,
+hero 3 kolom, tanpa scroll samping) · HP 390 (container 390px, tanpa overflow) ·
+tablet 900 (aturan laptop tidak aktif, `max-width: 960px`).
+
+Tangkapan layar penutup §37.4: `.freepi/screenshots/dash-laptop-1440.png`,
+`dash-laptop-1920.png`, `dash-laptop-full.png`, `dash-hp-390.png`, `dash-hp-360.png`,
+`dash-tablet-820.png`.
+
+### 38.2 Build 601 — sapaan "Halo, <nama>" di bar atas
+
+Elemen baru `#topbarHalo` di antara `.brand` dan `.topbar-actions`, diisi
+`window.renderTopbarHalo(nama)` (fungsi baru di IIFE auth):
+
+| Kejadian | Isi sapaan |
+|---|---|
+| belum login / sesudah logout | `Halo` |
+| login (`finishLogin`) | `Halo, <name dari login>` |
+| muat ulang dengan sesi tersimpan | `Halo, <name>` (dipanggil di cabang `else` boot) |
+
+Aturan ruang: di layar >= 521px tampil nama lengkap; di HP (<= 520px) tampil nama depan
+saja, font 11px, dan badge versi mobile disembunyikan **hanya selama ada nama**
+(`body.cargo-ada-nama`) karena ruang bar atas HP tersisa < 10px (brand 155px + 4 tombol 196px
+dari 390px). `.brand` dibuat `flex: 0 0 auto; white-space: nowrap` supaya tidak terlipat dua
+baris seperti sebelum perbaikan.
+
+**Uji `uji-601.js` — 11 lulus, 0 gagal:** elemen ada, "Halo" saat belum login, nama dari sesi
+tampil, brand tetap satu baris, tidak menumpuk badge/tombol, tanpa scroll samping
+(360 / 390 / 1440), dan `renderTopbarHalo('')` mengosongkan nama.
+Tangkapan layar: `.freepi/screenshots/601-halo-360.png`, `-390.png`, `-laptop.png`.
+
+**Regresi dicek:** `verif599.js` (lipat kartu FILTER) dan `verif594.js` (grafik dashboard)
+masih lulus; `deploy.sh --dry-run` lolos cek sintaks Code.js + semua blok `<script>`.
+
+**Konsekuensi yang perlu diketahui:** di HP, saat pengguna login, badge versi (`v601!`) tidak
+terlihat di bar atas (tempatnya dipakai sapaan). Versi tetap tampil di layar lebar dan lewat
+`cek-versi.js`.
+
+**Masih terbuka:** toast "Gagal memuat data. AUTH_REQUIRED…" sebelum login (§36).
