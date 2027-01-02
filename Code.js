@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-561';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-562';
 
 
 
@@ -11414,35 +11414,21 @@ function peta_lupakanCacheKlop_() {
 // validasi dispatch tidak membaca ulang sheet Master Data & Activity Entri setiap kali.
 // Validasi setDispatch gagal bila data master tidak dapat dibaca.
 // F79-20261225-520: `paksa` = true melewati cache (hitung ulang dari sheet).
+/* F79-20261225-562: satu perhitungan untuk dua keperluan.
+   Dulu peta_klopMarkSet_ membangun masterMarkDetails sendiri (baca Master Data +
+   Activity Entri + agregasi) padahal peta_stokKlopSet_ menghitung himpunan yang
+   SAMA (isReadyToShip, normalisasi kunci sama). Setiap peta_getTujuan dingin jadi
+   ±2,6 dtk dobel. Sekarang peta_klopMarkSet_ menumpang hasil peta_stokKlopSet_. */
 function peta_klopMarkSet_(ss, paksa) {
-  var cacheKey = 'PETA_KLOP_SET_V1';
-  if (!paksa) {
-    try {
-      var cached = CacheService.getScriptCache().get(cacheKey);
-      if (cached) {
-        var parsed = JSON.parse(cached);
-        if (parsed && typeof parsed === 'object') return parsed;
-      }
-    } catch (e) {}
+  if (paksa) {
+    try { CacheService.getScriptCache().remove('PETA_STOK_KLOP_SET_V2'); } catch (eHapus) {}
   }
-  var set = {};
   try {
-    var masterList = getMasterSummary_(ss);
-    var activities = getActivitiesData_(ss);
-    var activityIndex = buildActivityIndex_(activities);
-    var details = buildMasterMarkDetails_(masterList, activities, activityIndex);
-    (details || []).forEach(function (d) {
-      if (!d || !d.mark) return;
-      if (d.isReadyToShip === true) {
-        var k = String(d.mark).trim().toUpperCase().replace(/[^A-Z0-9]+/g, '');
-        if (k) set[k] = true;
-      }
-    });
+    var set2 = peta_stokKlopSet_(ss) || {};
+    return set2.klop || {};
   } catch (e2) {
     throw new Error('Validasi klop gagal membaca Master Data/Activity Entri: ' + (e2 && e2.message ? e2.message : e2));
   }
-  try { CacheService.getScriptCache().put(cacheKey, JSON.stringify(set), 120); } catch (e3) {}
-  return set;
 }
 
 // F79-192: Membuang dispatch kadaluarsa secara otomatis:
