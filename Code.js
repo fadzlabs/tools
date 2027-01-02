@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-559';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-560';
 
 
 
@@ -1087,13 +1087,16 @@ function getInitialData(token, expectedRevision) {
 
       master: ringkasDetailPayload_(payloadMaster),
 
-      masterMarkDetails: padatArrayPayload_(ringkasDetailPayload_(masterMarkDetails)),
+      /* F79-20261225-559: di sini HANYA dipangkas (bukan dipadatkan) —
+         buildClientPayload_ masih memfilter array ini; pemadatan dilakukan
+         padatkanPayload_() di akhir, setelah penyaringan peran selesai. */
+      masterMarkDetails: ringkasDetailPayload_(masterMarkDetails),
 
-      activities: padatArrayPayload_(ringkasActivityPayload_(trimActivitiesForClient_(payloadActivities))),
+      activities: ringkasActivityPayload_(trimActivitiesForClient_(payloadActivities)),
 
       activityAggregates: buildActivityAggregates_(payloadActivities),
 
-      tracking: padatArrayPayload_(tracking),
+      tracking: tracking,
 
       floorplan: floorplan,
 
