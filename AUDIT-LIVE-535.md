@@ -1228,3 +1228,68 @@ Siklus di kartu Peta: `kosong → klop → siap → urgent → ambil sendiri →
 untuk marking yang belum klop ("qty masuk belum sama dengan manifest, atau balanceQty 0").
 Jadi "ketuk 4 kali" tidak bisa untuk marking non-klop — jalurnya lewat tombol **Jadwal**
 (`peta_clientSaveKirim`, tanpa syarat klop).
+
+---
+
+## 33. AUDIT PENUH KEDUA — hasil menurut blok A–J (build 569)
+
+Dijalankan dengan daftar periksa `AUDIT-PROMPT.md`.
+
+### A. Peta fungsi (statis)
+| Periksa | Hasil |
+|---|---|
+| Fungsi backend | 275 |
+| Endpoint tanpa kebijakan peran | 0 |
+| Endpoint tanpa pemanggil klien | **0** (sejak tombol admin build 561) |
+| Fungsi dipanggil tanpa definisi | 0 (sisa 3 = fungsi lokal, 1 kata di string) |
+| Handler inline klien (142) | semua terdefinisi |
+| Endpoint publik | `login` (memang) |
+
+### B. Kontrak data
+20 kunci dibaca klien (`APP_DATA.*`) — semuanya dikirim server; format padat
+(`{__padat, cols, rows}`) dibongkar di satu titik (`bukaPadat_`) dan sudah diverifikasi live.
+
+### C. Alur tulis & invalidasi cache — **1 temuan (SEDANG)**
+Dari 37 endpoint tulis, 14 tidak menyebut pembatalan cache di badannya:
+- 6 wajar (lewat `peta_storeWrite_` yang menaikkan versi alamat / `dataRevision` sheet),
+- **`markActivityLostQty`** dan **`setSinLostNotIn`** menulis qty aktivitas **tanpa**
+  `peta_lupakanCacheKlop_()` → daftar klop/stok Peta bisa basi sampai 10 menit. **Diperbaiki 569.**
+- **`peta_saveOrigin`** menulis titik gudang tanpa `peta_alamatVerBump_()` → cache respon Peta
+  (30 dtk) masih memakai origin lama. **Diperbaiki 569.**
+
+### D. Siklus hidup state
+| Nilai | Kedaluwarsa | Status |
+|---|---|---|
+| CONFIRM harian | reset saat tanggal berganti | ✅ |
+| HARIAN (jadwal besok) | disimpan maks 7 tanggal | ✅ |
+| DISPATCH | disaring otomatis bila tidak klop / urgent lewat tanggal | ✅ |
+| KIRIM (jadwal) | tidak dihapus, tetapi pil di tab Muat disembunyikan bila lewat (568) | ✅ |
+| Request log | `cleanupOldRequestLogs_` | ✅ |
+| Audit log | tumbuh tanpa batas | INFO (perlu keputusan) |
+
+### E. Konsistensi antar-modul
+- Normalisasi kunci server (`peta_contactsKey_`, `peta_normMarkKey_`) = klien (`markKey`,
+  `jadwalKirimForMark`) ✅
+- Dua sumber klop/stok (`peta_klopMarkSet_` vs `peta_stokKlopSet_`) → sudah satu (562) ✅
+
+### F. Rumus sheet
+Penjaga spill `sheetSpillRusak_` aktif untuk Mark Tracking & Summary; `trackingBroken`/
+`summaryBroken` hidup di payload ✅
+
+### G. Otorisasi
+13 endpoint boleh client; semuanya memeriksa kepemilikan marking (`peta_markMilikClient_`)
+atau log (`peta_logMilikClient_`) ✅
+
+### H. Uji live
+`verif-live-540`, `verif-client-540`, `verif-semua-baca` (18/18), `verif-tulis-reversibel` — semua LULUS.
+Data: `stockCheck []`, `balanceMinus []`, `trackingBroken false`, `summaryBroken false`.
+
+### I. Performa
+Admin `getInitialData` 444 KB · client 332 KB · `peta_getTujuan` hangat 1,9–2,4 dtk,
+dingin 3,9–5,8 dtk (profiler build 563–565, sudah dicabut).
+
+### J. Status deploy
+`clasp deploy` **gagal**: *"Script has reached the limit of 200 versions"*.
+Kode 569 sudah di-commit & `clasp push`, tetapi deployment (versi 443) masih melayani build 568.
+**Tindakan pemilik**: buka editor Apps Script → **Project History** → hapus versi lama, lalu
+`bash deploy.sh "invalidasi cache"` dijalankan lagi.
