@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-576';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-577';
 
 
 
@@ -10868,7 +10868,10 @@ var CARGO_API_ALLOWED_ = {
    Dua orang memakai satu akun admin di perangkat berbeda. Dulu draft hitungan Bongkar
    hanya tersimpan di localStorage perangkat, jadi yang lain tidak melihat antreannya.
    Sekarang draft disimpan per uid akun di sheet store Peta_Data (tipe BONGKAR_DRAFT). */
-function bongkarDraftGet(token) {
+function bongkarDraftGet(payload, token) {
+  /* F79-20261225-577: pemanggil standar mengirim (payload, token); pemanggil lama
+     mengirim token saja. Dua-duanya diterima. */
+  if (token === undefined && typeof payload === 'string') { token = payload; payload = null; }
   return peta_run_(function () {
     var session = requireAuth_(token, 'bongkarDraftGet');
     var uid = String((session && session.uid) || '');

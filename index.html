@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-576';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-577';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15844,44 +15844,44 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     DRAFT_PUSH_TIMER = setTimeout(function () { DRAFT_PUSH_TIMER = 0; kirimDraftBongkar(); }, 1500);
   }
 
+  /* F79-20261225-577: endpoint peta_* membungkus hasil di {ok, data, message}, jadi
+     WAJIB lewat callApi() yang sudah membongkar .data. Versi 575/576 membaca res.draft
+     langsung sehingga selalu undefined → sinkron tidak pernah jalan. */
   function kirimDraftBongkar() {
     try {
-      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      if (typeof callApi !== 'function') return;
       if (!getAuthToken()) return;
       var at = Date.now();
       DRAFT_SYNC_AT = at;
-      google.script.run
-        .withSuccessHandler(function (res) { if (res && Number(res.at) > DRAFT_SYNC_AT) DRAFT_SYNC_AT = Number(res.at); })
-        .withFailureHandler(function () {})
-        .bongkarDraftSave({ draft: DRAFT_COUNTS, at: at }, getAuthToken());
+      callApi('bongkarDraftSave', { draft: DRAFT_COUNTS, at: at })
+        .then(function (res) { if (res && Number(res.at) > DRAFT_SYNC_AT) DRAFT_SYNC_AT = Number(res.at); })
+        .catch(function () {});
     } catch (e) {}
   }
 
   function tarikDraftBongkar() {
     try {
-      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      if (typeof callApi !== 'function') return;
       if (!getAuthToken()) return;
       if (DRAFT_SYNC_JALAN) return;
       DRAFT_SYNC_JALAN = true;
-      google.script.run
-        .withSuccessHandler(function (res) {
-          DRAFT_SYNC_JALAN = false;
-          if (!res || !res.draft) return;
-          var at = Number(res.at) || 0;
-          if (at <= DRAFT_SYNC_AT) return;
-          /* Kalau di perangkat ini sudah ada draft lokal yang belum pernah dikirim,
-             kirim dulu (jangan ditimpa draft server yang lebih lama). */
-          var adaLokal = Object.keys(DRAFT_COUNTS || {}).length > 0;
-          if (DRAFT_SYNC_AT === 0 && adaLokal) { kirimDraftBongkar(); return; }
-          DRAFT_SYNC_AT = at;
-          DRAFT_COUNTS = normalizeDraftMap(res.draft);
-          try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
-          if (typeof renderSinChecklistGrid === 'function') renderSinChecklistGrid();
-          if (typeof renderTallyList === 'function') renderTallyList();
-          if (typeof updateGlobalNavAndFloatingBar === 'function') updateGlobalNavAndFloatingBar();
-        })
-        .withFailureHandler(function () { DRAFT_SYNC_JALAN = false; })
-        .bongkarDraftGet(getAuthToken());
+      callApi('bongkarDraftGet', null).then(function (res) {
+        DRAFT_SYNC_JALAN = false;
+        if (!res) return;
+        var draftServer = res.draft || {};
+        var at = Number(res.at) || 0;
+        if (at <= DRAFT_SYNC_AT) return;
+        /* Kalau di perangkat ini sudah ada draft lokal yang belum pernah dikirim,
+           kirim dulu (jangan ditimpa draft server yang lebih lama). */
+        var adaLokal = Object.keys(DRAFT_COUNTS || {}).length > 0;
+        if (DRAFT_SYNC_AT === 0 && adaLokal) { kirimDraftBongkar(); return; }
+        DRAFT_SYNC_AT = at;
+        DRAFT_COUNTS = normalizeDraftMap(draftServer);
+        try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
+        if (typeof renderSinChecklistGrid === 'function') renderSinChecklistGrid();
+        if (typeof renderTallyList === 'function') renderTallyList();
+        if (typeof updateGlobalNavAndFloatingBar === 'function') updateGlobalNavAndFloatingBar();
+      }).catch(function () { DRAFT_SYNC_JALAN = false; });
     } catch (e) { DRAFT_SYNC_JALAN = false; }
   }
 
