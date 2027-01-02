@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-606';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-607';
 
 
 
@@ -1111,7 +1111,7 @@ function getInitialData(token, expectedRevision) {
 
       floorplan: floorplan,
 
-      jadwalKirim: peta_storeRead_('KIRIM', 'PETA_KIRIM_V1') || {},
+      jadwalKirim: peta_saringKirimKadaluarsa_(peta_storeRead_('KIRIM', 'PETA_KIRIM_V1') || {}).map,
 
       dimensionMap: dimInfo.map,
 
@@ -11671,6 +11671,25 @@ function peta_klopMarkSet_(ss, paksa) {
   }
 }
 
+/* F79-20261225-607: jadwal "cara kirim" (Ambil sendiri / Dikirim + tanggal) tidak pernah
+   kedaluwarsa. Jadwal untuk tanggal yang sudah lewat tetap menempel di Peta Pengiriman dan
+   halaman Alamat walau kirimannya sudah selesai — itulah sebabnya marking masih terlihat
+   "terjadwal" padahal sebelumnya sudah terkirim. Sekarang entri bertanggal yang sudah lewat
+   dibuang; entri tanpa tanggal (hanya preferensi cara kirim) dipertahankan. */
+function peta_saringKirimKadaluarsa_(kirimData) {
+  var today = peta_dateKey_();
+  var out = {};
+  var buang = [];
+  Object.keys(kirimData || {}).forEach(function (k) {
+    var rec = kirimData[k];
+    if (!rec || typeof rec !== 'object') { buang.push(k); return; }
+    var tgl = String(rec.tanggal || '').trim().slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(tgl) && tgl < today) { buang.push(k); return; }
+    out[k] = rec;
+  });
+  return { map: out, buang: buang, changed: buang.length > 0 };
+}
+
 // F79-192: Membuang dispatch kadaluarsa secara otomatis:
 // (i) marking sudah tidak klop (bukan Siap Kirim), atau
 // (ii) status 'urgent' dengan tanggal "at" sudah lewat hari ini (WIB, CARGO_TZ).
@@ -12341,6 +12360,22 @@ function peta_getTujuan(a, b) {
        supaya marking pickup bisa tampil dengan penanda + chip filter sendiri. */
     var kirimData = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
     if (!kirimData || typeof kirimData !== 'object') kirimData = {};
+    /* F79-20261225-607: buang jadwal kedaluwarsa dari store (pegang lock, hanya kunci itu) */
+    var kirimSaring = peta_saringKirimKadaluarsa_(kirimData);
+    if (kirimSaring.changed) {
+      try {
+        var lockKir = LockService.getScriptLock();
+        var siapLockKir = false;
+        try {
+          lockKir.waitLock(15000); siapLockKir = true;
+          var kirBaru = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', peta_readStoreRows_());
+          if (!kirBaru || typeof kirBaru !== 'object') kirBaru = {};
+          kirimSaring.buang.forEach(function (kKir) { delete kirBaru[kKir]; });
+          peta_storeWrite_('KIRIM', kirBaru, 'PETA_KIRIM_V1');
+        } finally { if (siapLockKir) { try { lockKir.releaseLock(); } catch (eLkKir) {} } }
+      } catch (eKir) {}
+    }
+    kirimData = kirimSaring.map;
 
     var custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMER);
     if (!custSheet) throw new Error('Sheet "Customer Database" tidak ditemukan.');
@@ -13422,6 +13457,8 @@ function peta_clientAlamat(payload, token) {
     var contacts = peta_readContacts_(storeRows);
     var kirimMap = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
     if (!kirimMap || typeof kirimMap !== 'object') kirimMap = {};
+    /* F79-20261225-607: jadwal kedaluwarsa tidak ikut tampil di halaman Alamat */
+    kirimMap = peta_saringKirimKadaluarsa_(kirimMap).map;
     /* F79-20261225-516: teks alamat DB yang sudah diabaikan client (tidak diminta lagi). */
     var dismissMap = {};
     try { dismissMap = peta_storeRead_('DBDISMISS', 'PETA_DBDISMISS_V1', storeRows) || {}; } catch (eDm) { dismissMap = {}; }
