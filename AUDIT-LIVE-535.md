@@ -1361,3 +1361,62 @@ muncul toast "Gagal memuat data. AUTH_REQUIRED…" — tidak berbahaya, tapi seb
 belum ada sesi.
 
 **Uji**: `uji-573.js` 3 asersi LULUS · 24 suite lain tanpa regresi · live build **573** (UI+backend).
+
+---
+
+## 37. LANJUTAN BUILD 574–599 (belum pernah dilaporkan sampai sekarang)
+
+Laporan ini lama berhenti di §36 (build 573). Build 574–599 sudah dikerjakan dan di-commit,
+tetapi belum pernah dituliskan. Ringkasannya di bawah, diambil dari pesan commit.
+Status akhir: **git bersih**, `HEAD` = `5c7710b` (build 599), dan uji live `getInitialData`
+mengembalikan `backendBuildVersion = F79-20261225-599` → deployment sudah menyusul
+(masalah *“limit of 200 versions”* di build 569/570 sudah teratasi, tidak ada lagi deploy tertahan).
+
+### 37.1 Draft Bongkar multi-perangkat (build 574–590)
+
+| Build | Perubahan |
+|---|---|
+| 575 | draft Bongkar disimpan di server per akun + ditarik tiap 5 dtk (satu akun, dua perangkat saling lihat) |
+| 576 | polling draft hanya saat tab Bongkar terlihat, tiap 10 dtk (hemat kuota) |
+| 577 | tarik draft lewat `callApi` (bongkar `.data`) + `bongkarDraftGet` menerima (payload, token) |
+| 578 | draft dipisah per perangkat lalu digabung + kode perangkat ditandai di kartu |
+| 579 | buang draft hanya milik perangkat ini + bersihkan draft lama (`buangLama`) |
+| 580 | draft yang sudah ada di HP langsung didaftarkan ke server tanpa menunggu diketuk |
+| 581 | pemanggil draft sendiri (`draftApi`) — `callApi` ada di dalam IIFE sehingga sinkron tak pernah jalan |
+| 582 | kirim ke server hanya hitungan perangkat sendiri + chip kode perangkat selalu tampil |
+| 584 | buang antrean Bongkar benar-benar bersih (`buangSemua`/`hapusKey`) |
+| 585 | antrean tidak kembali setelah Simpan ke Sheet (`draftGabungUlang` sebelum `persistDraft`) |
+| 586 | draft gagal terkirim dicoba ulang saat poll (multi-perangkat) |
+| 587 | panel kode perangkat di antrean + buang per perangkat + tarik segera saat tab dibuka + penjaga draft besar |
+| 588 | poll draft hemat: cache 60 dtk di server + interval 30 dtk |
+| 589 | hemat kuota: draft menumpang `getInitialData` + poll hanya saat tab Bongkar disentuh |
+| 590 | pagar kuota harian draft (400 panggilan/HP) + kirim dijarangkan saat jatah tipis |
+
+### 37.2 Modul AI (build 591)
+
+- AI tidak lagi menghitung baris `PENYEIMBANG` sebagai barang masuk; regex penyeimbang di
+  rincian batch juga diperbaiki.
+
+### 37.3 Dashboard dirombak (build 583, 592–599)
+
+| Build | Perubahan |
+|---|---|
+| 583 | judul pakai jumlah sesi, POD satu sumber, toast di HP tidak menutupi filter |
+| 592 | grafik aktivitas 7 hari, donat status penerimaan, stok per SIN, panel selisih dihitung sendiri (tanpa AI) |
+| 593 | panel selisih: mark belum masuk tidak dicampur dengan selisih nyata |
+| 594 | grafik aging stok + POD per armada, garis warna KPI, kartu grafik |
+| 595 | rombak tampilan dashboard penuh untuk laptop + HP (grid responsif, kartu grafik baru, ikon KPI) |
+| 596 | grafik POD otomatis per SIN bila kolom armada kosong |
+| 597 | gabung kartu (stok + siap kirim + donat jadi satu; kendala + selisih jadi satu) |
+| 598 | hero KPI: tengah vertikal, hover, garis warna POD & SIN |
+| 599 | kartu FILTER bisa dilipat (HP default tertutup, chip filter aktif tetap terlihat) |
+
+### 37.4 Yang belum ditulis / belum diuji ulang
+
+- Belum ada suite `uji-574.js` … `uji-599.js` yang dirujuk di laporan ini; klaim di atas bersumber
+  dari pesan commit, bukan dari asersi uji yang dicatat di sini.
+- `verif-semua-baca.js` sudah dijalankan ulang pada build 599 (2 Jan 2027): **18 ok, 0 gagal**
+  (admin 11 endpoint, client 7 endpoint termasuk 2 penolakan peran). `getInitialData` admin 462 KB /
+  2,6 dtk, client 343 KB / 12,2 dtk.
+- Belum ada tangkapan layar dashboard (laptop + HP) untuk menutup 37.3.
+- Temuan sampingan §36 (toast “Gagal memuat data. AUTH_REQUIRED…” sebelum login) masih terbuka.
