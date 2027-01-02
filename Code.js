@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-557';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-558';
 
 
 
@@ -821,7 +821,11 @@ function buildInitialDataCacheTag_(dataRevision, session) {
     if (!sid) sid = normalizeAuthText_(session.client).replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
     tag = 'C' + sid;
   }
-  return { tag: tag, key: 'ini_' + rev + '_' + tag };
+  /* F79-20261225-558: kunci cache memuat versi build. Dulu tanpa versi, sehingga
+     setelah deploy klien bisa menerima payload bentuk lama dari cache Drive
+     (backendBuildVersion di dalamnya pun versi lama) sampai data berubah. */
+  var verBuild = String(CARGO_BACKEND_BUILD_VERSION || 'v').replace(/[^A-Za-z0-9-]/g, '');
+  return { tag: tag, key: 'ini_' + verBuild + '_' + rev + '_' + tag };
 }
 
 function buildInitialDataCacheKey_(dataRevision, session) {
