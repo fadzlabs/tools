@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-588';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-589';
 
 
 
@@ -1006,6 +1006,7 @@ function getInitialData(token, expectedRevision) {
     if (expectedRevision && String(expectedRevision) === dataRevision) {
       return {
         notModified: true,
+        bongkarDraft: bongkarDraftPayload_(session),
         dataRevision: dataRevision,
         backendBuildVersion: CARGO_BACKEND_BUILD_VERSION,
         lastSyncedAt: Utilities.formatDate(new Date(), CARGO_TZ, 'yyyy-MM-dd HH:mm')
@@ -1021,7 +1022,9 @@ function getInitialData(token, expectedRevision) {
       const cachedJson = cacheGetChunks_(cacheKey);
       if (cachedJson) {
         try {
-          return JSON.parse(cachedJson);
+          const _p = JSON.parse(cachedJson);
+          _p.bongkarDraft = bongkarDraftPayload_(session);   /* F79-589: ikut, tanpa panggilan tambahan */
+          return _p;
         } catch (e) { /* cache rusak — lanjut hitung biasa */ }
       }
       const driveJson = driveCacheReadInitial_(cacheKey);
@@ -1029,6 +1032,7 @@ function getInitialData(token, expectedRevision) {
         try {
           const parsed = JSON.parse(driveJson);
           cacheSetChunks_(cacheKey, driveJson);
+          parsed.bongkarDraft = bongkarDraftPayload_(session);   /* F79-589 */
           return parsed;
         } catch (e2) { /* salinan Drive rusak — lanjut hitung biasa */ }
       }
@@ -1083,6 +1087,10 @@ function getInitialData(token, expectedRevision) {
       appName: 'Cargo Tally & Warehouse OS',
 
       backendBuildVersion: CARGO_BACKEND_BUILD_VERSION,
+
+      /* F79-20261225-589: draft Bongkar akun ikut dikirim di payload yang sudah ada supaya
+         klien tidak perlu panggilan poll tambahan (hemat kuota harian Apps Script). */
+      bongkarDraft: bongkarDraftPayload_(session),
 
       lastSyncedAt: Utilities.formatDate(new Date(), CARGO_TZ, 'yyyy-MM-dd HH:mm'),
 
@@ -10917,6 +10925,19 @@ function bongkarDraftRecRead_(uid) {
     CacheService.getScriptCache().put(bongkarDraftCacheKey_(uid), JSON.stringify({ rec: rec }), BONGKAR_DRAFT_CACHE_SECS_);
   } catch (eCache2) {}
   return rec;
+}
+
+/* F79-20261225-589: draft siap-pakai untuk ditumpangkan di getInitialData (admin saja). */
+function bongkarDraftPayload_(session) {
+  try {
+    if (!session || String(session.role || '') !== 'admin') return null;
+    var uid = String(session.uid || '');
+    if (!uid) return null;
+    var rec = bongkarDraftRecRead_(uid);
+    var devices = (rec && rec.devices) || null;
+    if (!devices && rec && rec.draft) devices = { LAMA: { draft: rec.draft, at: Number(rec.at || 0) } };
+    return devices || {};
+  } catch (e) { return null; }
 }
 
 function bongkarDraftRecCache_(uid, rec) {

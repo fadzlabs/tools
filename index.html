@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-588';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-589';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -16002,6 +16002,52 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     } catch (e) {}
   }
 
+  /* F79-20261225-589: inti penggabungan draft dari server — dipakai dua jalur:
+     (a) tarikDraftBongkar() untuk tarik segera, (b) data bongkarDraft yang menumpang di
+     getInitialData (tiap 90 dtk) supaya tidak ada panggilan tambahan. */
+  /* F79-20261225-589: cap waktu sentuhan terakhir di layar — dipakai poll draft supaya
+     berhenti sendiri saat tab Bongkar hanya dibiarkan terbuka (hemat kuota Apps Script). */
+  var CARGO_SENTUHAN_TERAKHIR = Date.now();
+  try {
+    ['touchstart', 'mousedown', 'keydown', 'click', 'scroll'].forEach(function (ev) {
+      document.addEventListener(ev, function () { CARGO_SENTUHAN_TERAKHIR = Date.now(); }, { passive: true, capture: true });
+    });
+  } catch (eS) {}
+
+  function terapkanDraftServer_(devices) {
+    var saya = draftDeviceId();
+    devices = devices || {};
+    /* F79-20261225-584: draft perangkat ini di server adalah acuan. Kalau isinya lebih
+       baru dari kiriman terakhir kita, pakai itu — mark yang sudah dibuang dari
+       perangkat lain tidak akan dikirim balik oleh perangkat ini. */
+    var recSaya = devices[saya];
+    var atServerSaya = recSaya ? Number(recSaya.at || 0) : 0;
+    if (recSaya && atServerSaya >= DRAFT_SAYA_AT) {
+      DRAFT_SAYA = normalizeDraftMap((recSaya && recSaya.draft) || {});
+      DRAFT_SAYA_AT = atServerSaya;
+      try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
+    }
+    var lain = {};
+    Object.keys(devices).forEach(function (dev) {
+      if (dev === saya) return;
+      lain[dev] = normalizeDraftMap((devices[dev] && devices[dev].draft) || {});
+    });
+    DRAFT_LAIN = lain;
+    var berubah = draftGabungUlang();
+    /* F79-20261225-580 + 586: draft yang masih ada di HP ini tapi belum sampai ke server
+       (belum pernah terkirim, atau kiriman sebelumnya gagal karena sinyal putus — dulu
+       tidak pernah diulang, jadi HP lain tidak melihatnya) dikirim ulang di poll ini. */
+    if (atServerSaya < DRAFT_SAYA_AT && Object.keys(DRAFT_SAYA || {}).length > 0) kirimDraftBongkar();
+    return berubah;
+  }
+
+  function gambarUlangDraft_() {
+    try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
+    if (typeof renderSinChecklistGrid === 'function') renderSinChecklistGrid();
+    if (typeof renderTallyList === 'function') renderTallyList();
+    if (typeof updateGlobalNavAndFloatingBar === 'function') updateGlobalNavAndFloatingBar();
+  }
+
   function tarikDraftBongkar() {
     try {
       if (!getAuthToken()) return;
@@ -16010,34 +16056,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       draftApi('bongkarDraftGet', null).then(function (res) {
         DRAFT_SYNC_JALAN = false;
         if (!res) return;
-        var saya = draftDeviceId();
-        var devices = res.devices || {};
-        /* F79-20261225-584: draft perangkat ini di server adalah acuan. Kalau isinya lebih
-           baru dari kiriman terakhir kita, pakai itu — mark yang sudah dibuang dari
-           perangkat lain tidak akan dikirim balik oleh perangkat ini. */
-        var recSaya = devices[saya];
-        var atServerSaya = recSaya ? Number(recSaya.at || 0) : 0;
-        if (recSaya && atServerSaya >= DRAFT_SAYA_AT) {
-          DRAFT_SAYA = normalizeDraftMap((recSaya && recSaya.draft) || {});
-          DRAFT_SAYA_AT = atServerSaya;
-          try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
-        }
-        var lain = {};
-        Object.keys(devices).forEach(function (dev) {
-          if (dev === saya) return;
-          lain[dev] = normalizeDraftMap((devices[dev] && devices[dev].draft) || {});
-        });
-        DRAFT_LAIN = lain;
-        var berubah = draftGabungUlang();
-        /* F79-20261225-580 + 586: draft yang masih ada di HP ini tapi belum sampai ke server
-           (belum pernah terkirim, atau kiriman sebelumnya gagal karena sinyal putus — dulu
-           tidak pernah diulang, jadi HP lain tidak melihatnya) dikirim ulang di poll ini. */
-        if (atServerSaya < DRAFT_SAYA_AT && Object.keys(DRAFT_SAYA || {}).length > 0) kirimDraftBongkar();
-        if (!berubah) return;
-        try { localStorage.setItem('CARGO_TALLY_DRAFT_V2', JSON.stringify(DRAFT_COUNTS)); } catch (e) {}
-        if (typeof renderSinChecklistGrid === 'function') renderSinChecklistGrid();
-        if (typeof renderTallyList === 'function') renderTallyList();
-        if (typeof updateGlobalNavAndFloatingBar === 'function') updateGlobalNavAndFloatingBar();
+        if (terapkanDraftServer_(res.devices || {})) gambarUlangDraft_();
       }).catch(function () { DRAFT_SYNC_JALAN = false; });
     } catch (e) { DRAFT_SYNC_JALAN = false; }
   }
@@ -17312,7 +17331,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         if (!canAutoRefresh()) return;
 
         const changed = applyInitialData(res);
-        try { if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar(); } catch (eDraft) {}
+        /* F79-20261225-589: draft Bongkar ikut di payload getInitialData — tanpa panggilan
+           tarik terpisah (hemat kuota). Server versi lama yang belum mengirim: tarik sendiri. */
+        try {
+          if (res && res.bongkarDraft && typeof terapkanDraftServer_ === 'function') {
+            if (terapkanDraftServer_(res.bongkarDraft)) gambarUlangDraft_();
+          } else if (typeof tarikDraftBongkar === 'function') {
+            tarikDraftBongkar();
+          }
+        } catch (eDraft) {}
 
         const statusBar = document.getElementById('dataStatusBar');
 
@@ -17334,11 +17361,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     AUTO_REFRESH_TIMER = setInterval(autoRefreshTick, 90000);
 
-    /* F79-20261225-575 + 588: satu akun dipakai dua perangkat → draft Bongkar ditarik
-       selama halaman terlihat, supaya pekerjaan di perangkat lain terlihat.
-       588: jarak poll dilonggarkan 10 dtk → 30 dtk supaya kuota harian Apps Script aman.
-       Yang bikin tetap terasa cepat: tarik segera saat tab Bongkar dibuka / layar nyala
-       (lihat switchTab & visibilitychange di bawah). */
+    /* F79-20261225-589 (HEMAT KUOTA): 1 panggilan Apps Script ±2 dtk script, dan kuota
+       harian akun Gmail hanya 90 menit untuk SEMUA fitur. Karena itu draft tidak lagi
+       ditarik terus-menerus:
+         • menumpang getInitialData (tiap 90 dtk) — panggilan yang sudah ada, tanpa tambahan;
+         • tarik segera saat tab Bongkar dibuka / layar nyala (switchTab & visibilitychange);
+         • poll 30 dtk HANYA selama Anda sedang bekerja di tab Bongkar (ada sentuhan dalam
+           3 menit terakhir). Kalau dibiarkan tanpa disentuh, poll berhenti sendiri. */
     if (!window.__cargoDraftPoll) {
       window.__cargoDraftPoll = setInterval(function () {
         try {
@@ -17346,6 +17375,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           if (document.visibilityState && document.visibilityState !== 'visible') return;
           if (typeof ACTIVE_TAB !== 'undefined' && ACTIVE_TAB !== 'bongkar') return;
           if (!getAuthToken()) return;
+          if (Date.now() - CARGO_SENTUHAN_TERAKHIR > 180000) return;
           if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar();
         } catch (e) {}
       }, 30000);
@@ -17486,7 +17516,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         updateCargoBuildBadge(res.backendBuildVersion);
 
         const changed = applyInitialData(res);
-        try { if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar(); } catch (eDraft) {}
+        /* F79-20261225-589: draft Bongkar ikut di payload getInitialData — tanpa panggilan
+           tarik terpisah (hemat kuota). Server versi lama yang belum mengirim: tarik sendiri. */
+        try {
+          if (res && res.bongkarDraft && typeof terapkanDraftServer_ === 'function') {
+            if (terapkanDraftServer_(res.bongkarDraft)) gambarUlangDraft_();
+          } else if (typeof tarikDraftBongkar === 'function') {
+            tarikDraftBongkar();
+          }
+        } catch (eDraft) {}
         reconcilePodPendingAfterLoad();
 
         if (statusBar) statusBar.textContent = changed
