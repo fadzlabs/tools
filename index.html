@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-595';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-596';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -2053,7 +2053,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
             <div id="dashChartAging"></div>
           </div>
           <div class="dash-chart-card">
-            <div class="dash-chart-title"><span class="dash-dot" style="background:#d97706"></span>POD Belum Kembali per Armada <span class="dash-chart-sub" id="dashPodArmadaSub"></span></div>
+            <div class="dash-chart-title"><span class="dash-dot" style="background:#d97706"></span><span id="dashPodTitle">POD Belum Kembali per Armada</span> <span class="dash-chart-sub" id="dashPodArmadaSub"></span></div>
             <div id="dashChartPodArmada"></div>
           </div>
           <div class="dash-chart-card">
@@ -19515,7 +19515,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
      kembali, qty > 0, tanpa baris GAGAL/VOID (sama dengan definisi kartu POD). */
   function dashPodArmada_() {
     const acts = APP_DATA.activities || [];
-    const map = {};
+    const mapArm = {};
+    const mapSin = {};
+    let adaArmada = false;
     acts.forEach(a => {
       if (String(a.activity || '').toUpperCase() !== 'OUT') return;
       if (a.returnProof) return;
@@ -19523,10 +19525,18 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       if (q <= 0) return;
       if (typeof isGagalRemark === 'function' && isGagalRemark(a.remark)) return;
       if (typeof isVoidedActivity === 'function' && isVoidedActivity(a)) return;
-      const arm = String(a.armada || '').trim() || 'Tanpa armada';
-      map[arm] = (map[arm] || 0) + q;
+      const arm = String(a.armada || '').trim();
+      if (arm) adaArmada = true;
+      mapArm[arm || 'Tanpa armada'] = (mapArm[arm || 'Tanpa armada'] || 0) + q;
+      const sn = lclLabel(a.sin || '-');
+      mapSin[sn] = (mapSin[sn] || 0) + q;
     });
-    return Object.keys(map).map(k => ({ armada: k, qty: map[k] })).sort((x, y) => y.qty - x.qty);
+    const urut = m => Object.keys(m).map(k => ({ label: k, qty: m[k] })).sort((x, y) => y.qty - x.qty);
+    /* F79-20261225-596: kolom armada di sheet masih kosong untuk semua baris OUT lama,
+       jadi tampilan "Tanpa armada 164 koli" tidak memberi informasi — kalau tidak ada satu
+       pun baris ber-armada, grafik otomatis dikelompokkan per SIN. */
+    if (adaArmada) return { by: 'armada', rows: urut(mapArm) };
+    return { by: 'sin', rows: urut(mapSin) };
   }
 
   function dashSelisihPenerimaan_() {
@@ -19655,8 +19665,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       /* 5. POD belum kembali per armada */
       const elP = document.getElementById('dashChartPodArmada');
       if (elP) {
-        const rows = dashPodArmada_();
+        const info = dashPodArmada_();
+        const rows = info.rows;
         const sub = document.getElementById('dashPodArmadaSub');
+        const judul = document.getElementById('dashPodTitle');
+        if (judul) judul.textContent = info.by === 'armada' ? 'POD Belum Kembali per Armada' : 'POD Belum Kembali per SIN';
         const totalPod = rows.reduce((s2, r) => s2 + r.qty, 0);
         if (!rows.length) {
           elP.innerHTML = '<div class="dash-empty" style="color:var(--ok); font-weight:700;">Semua POD sudah kembali.</div>';
@@ -19665,9 +19678,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           const top = rows.slice(0, 6);
           const max = Math.max(1, top[0].qty);
           elP.innerHTML = '<div class="dash-hbars">' + top.map(r =>
-            '<div class="dash-hbar-row"><div class="dash-hbar-top"><span>' + escapeHtml(r.armada) + '</span><span>' + r.qty + ' koli</span></div>' +
+            '<div class="dash-hbar-row"><div class="dash-hbar-top"><span>' + escapeHtml(r.label) + '</span><span>' + r.qty + ' koli</span></div>' +
             '<div class="dash-hbar-track"><div class="dash-hbar-fill pod" style="width:' + Math.round(r.qty / max * 100) + '%"></div></div></div>').join('') + '</div>' +
-            (rows.length > 6 ? '<div class="dash-empty">… dan ' + (rows.length - 6) + ' armada lain</div>' : '');
+            (rows.length > 6 ? '<div class="dash-empty">… dan ' + (rows.length - 6) + ' lainnya</div>' : '') +
+            (info.by === 'sin' ? '<div class="dash-empty">Kolom armada belum terisi di sheet, jadi dikelompokkan per SIN.</div>' : '');
           if (sub) sub.textContent = totalPod + ' koli';
         }
       }
