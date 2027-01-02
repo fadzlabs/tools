@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-583';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-584';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15679,6 +15679,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       const savedSaya = localStorage.getItem('CARGO_DRAFT_SAYA_V1');
       if (savedSaya) DRAFT_SAYA = normalizeDraftMap(JSON.parse(savedSaya));
       else DRAFT_SAYA = JSON.parse(JSON.stringify(DRAFT_COUNTS));
+      /* F79-20261225-584: draft lokal yang belum terkirim tidak boleh ditimpa draft server
+         yang lebih lama — ditandai dengan cap waktu sekarang. */
+      if (Object.keys(DRAFT_SAYA || {}).length) DRAFT_SAYA_AT = Date.now();
 
     } catch(e) {}
 
@@ -15852,6 +15855,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   let DRAFT_PUSH_TIMER = 0;
   let DRAFT_SYNC_JALAN = false;
   let DRAFT_DEV_ID = '';
+  /* F79-20261225-584: cap waktu kiriman terakhir perangkat ini. Dipakai poll untuk tahu
+     kapan draft di server lebih baru (mis. mark sudah dibuang dari perangkat lain) dan
+     boleh dipakai menimpa DRAFT_SAYA. */
+  let DRAFT_SAYA_AT = 0;
 
   function draftDeviceId() {
     if (DRAFT_DEV_ID) return DRAFT_DEV_ID;
@@ -15921,6 +15928,9 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       }
     });
     DRAFT_SAYA = milikku;
+    /* F79-20261225-584: cap waktu perubahan lokal. Harus lebih baru dari draft di server
+       supaya poll tidak menimpa perubahan yang belum terkirim. */
+    DRAFT_SAYA_AT = Date.now();
     try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
   }
 
@@ -15955,8 +15965,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function kirimDraftBongkar(opsi) {
     try {
       if (!getAuthToken()) return;
-      var kirim = { deviceId: draftDeviceId(), draft: DRAFT_SAYA, at: Date.now() };
+      var kirim = { deviceId: draftDeviceId(), draft: DRAFT_SAYA, at: DRAFT_SAYA_AT || Date.now() };
       if (opsi && opsi.buangLama) kirim.buangLama = true;
+      /* F79-20261225-584: buang seluruh antrean akun / buang satu mark dari semua perangkat */
+      if (opsi && opsi.buangSemua) kirim.buangSemua = true;
+      if (opsi && opsi.hapusKey) kirim.hapusKey = String(opsi.hapusKey);
+      DRAFT_SAYA_AT = kirim.at;
       draftApi('bongkarDraftSave', kirim).catch(function () {});
     } catch (e) {}
   }
@@ -15972,6 +15986,15 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         var saya = draftDeviceId();
         var devices = res.devices || {};
         var sayaBelumTerdaftar = !devices[saya];
+        /* F79-20261225-584: draft perangkat ini di server adalah acuan. Kalau isinya lebih
+           baru dari kiriman terakhir kita, pakai itu — mark yang sudah dibuang dari
+           perangkat lain tidak akan dikirim balik oleh perangkat ini. */
+        var recSaya = devices[saya];
+        if (recSaya && Number(recSaya.at || 0) >= DRAFT_SAYA_AT) {
+          DRAFT_SAYA = normalizeDraftMap((recSaya && recSaya.draft) || {});
+          DRAFT_SAYA_AT = Number(recSaya.at || 0);
+          try { localStorage.setItem('CARGO_DRAFT_SAYA_V1', JSON.stringify(DRAFT_SAYA)); } catch (e) {}
+        }
         var lain = {};
         Object.keys(devices).forEach(function (dev) {
           if (dev === saya) return;
@@ -16938,7 +16961,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
       draftGabungUlang();
 
-      kirimDraftBongkar({ buangLama: true });
+      /* F79-20261225-584: dulu { buangLama: true } hanya menghapus draft perangkat ini +
+         LAMA, sedangkan draft perangkat lain / sisa ID perangkat lama tetap di server lalu
+         ditarik lagi poll 10 dtk → antrean seperti tidak mau hilang. Sekarang SEMUA draft
+         akun dihapus. */
+      DRAFT_SAYA_AT = Date.now();
+
+      kirimDraftBongkar({ buangSemua: true });
 
       renderSinChecklistGrid();
 
@@ -24595,7 +24624,17 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
         delete DRAFT_COUNTS[key];
 
+        /* F79-20261225-584: antrean yang tampil = gabungan semua perangkat akun. Kalau
+           bagian perangkat lain tidak ikut dibuang, mark tetap tampil (dan muncul lagi
+           sesudah poll 10 dtk). */
+        Object.keys(DRAFT_LAIN).forEach(function (dev) {
+          var isi = DRAFT_LAIN[dev];
+          if (isi && typeof isi === 'object') delete isi[key];
+        });
+
         persistDraft();
+
+        kirimDraftBongkar({ hapusKey: key });
 
         renderMissingTnPrompt();
 

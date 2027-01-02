@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-583';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-584';
 
 
 
@@ -10911,16 +10911,58 @@ function bongkarDraftSave(payload, token) {
       var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
       var rec = map[uid] || {};
       var devices = rec.devices || {};
+
+      /* F79-20261225-584: "Buang antrean" di tab Bongkar dulu hanya membersihkan draft
+         perangkat ini + LAMA, sedangkan draft perangkat lain (atau sisa ID perangkat lama)
+         tetap di server lalu ditarik lagi oleh poll 10 detik → antrean seolah tidak mau
+         hilang. Sekarang tombol itu mengirim buangSemua:true dan seluruh draft akun
+         dihapus. */
+      if (payload && payload.buangSemua) {
+        delete map[uid];
+        peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
+        return peta_ok_({ at: at, deviceId: dev, semuaDibuang: true });
+      }
+
       /* F79-20261225-579: draft lama (sebelum per-perangkat) tidak diklaim otomatis —
          menghapusnya bisa membuat hitungan hilang kalau pengguna belum mengetuk apa pun.
          Cukup diberi jalan keluar: tombol buang draft mengirim buangLama:true. */
       if (payload && payload.buangLama) delete devices.LAMA;
-      if (devices[dev] && Number(devices[dev].at || 0) > at) {
-        /* kiriman lama yang terlambat — jangan timpa yang lebih baru */
-        return peta_ok_({ at: Number(devices[dev].at), ditolak: true });
+
+      /* F79-20261225-584: tombol "Buang" pada satu mark dulu hanya menghapus di perangkat
+         ini, padahal tampilan antrean adalah GABUNGAN semua perangkat akun → mark tetap
+         muncul (atau muncul lagi setelah poll). Sekarang klien mengirim hapusKey dan
+         mark itu dibuang dari draft SEMUA perangkat. */
+      var hapusKey = String((payload && payload.hapusKey) || '');
+      if (hapusKey) {
+        Object.keys(devices).forEach(function (d) {
+          var isi = devices[d] && devices[d].draft;
+          if (!isi || typeof isi !== 'object' || !Object.prototype.hasOwnProperty.call(isi, hapusKey)) return;
+          delete isi[hapusKey];
+          devices[d].draft = isi;
+          if (!Object.keys(isi).length) delete devices[d];
+        });
       }
-      devices[dev] = { draft: draft, at: at, oleh: String(session.name || session.role || '') };
-      map[uid] = { devices: devices, at: at };
+
+      if (devices[dev] && Number(devices[dev].at || 0) > at) {
+        /* kiriman lama yang terlambat — jangan timpa yang lebih baru, tetapi hapusKey di
+           atas tetap disimpan supaya tombol Buang tidak ikut ditolak. */
+        if (hapusKey) {
+          map[uid] = { devices: devices, at: Number(devices[dev] ? devices[dev].at : at) };
+          peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
+        }
+        return peta_ok_({ at: Number(devices[dev] ? devices[dev].at : at), ditolak: true });
+      }
+
+      /* Draft kosong tidak perlu disimpan — dulu tiap perangkat menulis { } sehingga record
+         akun menumpuk perangkat yang sudah tidak dipakai. */
+      if (Object.keys(draft).length) {
+        devices[dev] = { draft: draft, at: at, oleh: String(session.name || session.role || '') };
+      } else {
+        delete devices[dev];
+      }
+
+      if (Object.keys(devices).length) map[uid] = { devices: devices, at: at };
+      else delete map[uid];
       peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
       return peta_ok_({ at: at, deviceId: dev });
     } finally {
