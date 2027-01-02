@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-599';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-601';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -352,6 +352,21 @@
     .topbar-actions { display: flex; align-items: center; gap: 6px; }
 
     .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
+    /* F79-20261225-601: sapaan pengguna di bar atas */
+    .topbar .brand { flex: 0 0 auto; white-space: nowrap; }
+    .topbar-halo { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 3px; margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--muted, #64748b); white-space: nowrap; overflow: hidden; }
+    .topbar-halo .halo-nama { overflow: hidden; text-overflow: ellipsis; color: var(--text, #0f172a); }
+    .topbar-halo .halo-nama-pendek { display: none; }
+    /* di HP ruang bar atas sempit: sapaan memakai tempat badge versi + nama depan saja */
+    @media (max-width: 520px) {
+      .topbar-halo { margin-left: 2px; font-size: 11px; gap: 2px; }
+      .topbar { gap: 4px; }
+      .brand { gap: 7px; font-size: 14px; }
+      .topbar-actions { gap: 3px; }
+      .topbar-halo .halo-nama-penuh { display: none; }
+      .topbar-halo .halo-nama-pendek { display: inline; }
+      body.cargo-ada-nama .brand-build-mobile { display: none; }
+    }
     .brand-build {
       display: inline-flex;
       align-items: center;
@@ -1281,7 +1296,11 @@
       .kpi-val-xl { font-size: 30px; }
     }
     @media (min-width: 1180px) { .dash-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-    @media (min-width: 1000px) { body:has(#view-dashboard.active) .container { max-width: 1280px; } }
+    /* F79-20261225-601: laptop dashboard penuh (tanpa batas 1280px), HP tetap menyesuaikan */
+    @media (min-width: 1000px) {
+      body:has(#view-dashboard.active) .container { max-width: none; padding-left: 14px; padding-right: 14px; }
+      body:has(#view-dashboard.active) .dash-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); }
+    }
     .dash-chart-card { background: linear-gradient(180deg, var(--surface-2, #f8fafc) 0%, var(--surface) 42%); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 13px 13px 11px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
 
     /* F79-20261225-599: kartu FILTER bisa dilipat (HP default tertutup) */
@@ -1915,6 +1934,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       <span class="brand-build brand-build-mobile" id="buildVersionMobile" title="Versi UI dan backend">v256?</span>
 
     </div>
+
+    <span class="topbar-halo" id="topbarHalo"><span class="halo-kata">Halo</span><span class="halo-nama halo-nama-penuh" id="topbarHaloNama"></span><span class="halo-nama halo-nama-pendek" id="topbarHaloPendek"></span></span>
 
     <div class="topbar-actions">
 
@@ -32097,6 +32118,21 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     var SESSION_KEY = 'CARGO_AUTH_V1';
     var LEGACY_CACHE_KEY = 'CARGO_LAST_DATA_V1';
 
+    /* F79-20261225-601: sapaan "Halo, <nama>" di bar atas */
+    function renderTopbarHalo(nama) {
+      var n = String(nama || '').trim();
+      var kata = document.querySelector('#topbarHalo .halo-kata');
+      if (kata) kata.textContent = n ? 'Halo,' : 'Halo';
+      var el = document.getElementById('topbarHaloNama');
+      if (el) el.textContent = n ? ' ' + n : '';
+      var pk = document.getElementById('topbarHaloPendek');
+      if (pk) pk.textContent = n ? ' ' + (n.split(/\s+/)[0] || '') : '';
+      try { document.body.classList.toggle('cargo-ada-nama', !!n); } catch (e) {}
+      var box = document.getElementById('topbarHalo');
+      if (box) box.title = n ? ('Halo, ' + n) : 'Halo';
+    }
+    window.renderTopbarHalo = renderTopbarHalo;
+
     function readSession() {
       try {
         var s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
@@ -32227,6 +32263,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     var CLIENT_BLOCKED_KEYS = ['CARGO_TALLY_DRAFT_V2', 'CARGO_OUT_QUEUE', 'CARGO_OUT_STEPS_V1', 'CARGO_AI_CHAT_V1', 'CARGO_LAST_EDITED_SIN_V1', 'CARGO_ACTIVE_TAB_V1', 'CARGO_SIN_TN_OVERRIDE_V1', 'CARGO_SIN_BATCH_OVERRIDE_V1', 'CARGO_CUSTOM_MARKS_V1'];
 
     function finishLogin(res) {
+      try { renderTopbarHalo(res && res.name); } catch (e) {}
       var isClient = String(res.role || '').toLowerCase() === 'client';
       window.__cargoClientMode = isClient;
       window.__cargoClientLabel = isClient ? String(res.client || '') : '';
@@ -32258,6 +32295,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     }
 
     function finishLogout() {
+      try { renderTopbarHalo(''); } catch (e) {}
       window.__cargoClientMode = false;
       window.__cargoClientLabel = '';
       /* F79-20261225-537 (B-10): sisa data di memori (APP_DATA, draft, antrean,
@@ -32415,6 +32453,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
       showGate('');
       setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
     } else {
+      try { renderTopbarHalo(session.name); } catch (e) {}
       addLogoutButton(session);
       cargoCekSesi();
     }
