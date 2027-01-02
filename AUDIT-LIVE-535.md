@@ -1579,3 +1579,55 @@ normal. **Deploy**: `@477`, versi live `F79-20261225-604`.
 **Belum diubah (perlu keputusan)**: modal *Laporan* (chip client di `repFilterClient`) masih
 memakai kolom D karena teks laporan memang mencetak `client` (kolom D). Kalau ingin laporan
 juga ikut kolom G, tinggal bilang.
+
+---
+
+## 42. Build 605 — semua grafik dashboard ikut filter + chip client Laporan pakai kolom G
+
+### 42.1 Grafik dashboard yang belum tersaring
+
+Ternyata KPI sudah tersaring sejak build 604, tetapi **lima grafik** (`dashAktivitas7_`,
+`dashStatusPenerimaan_`, `dashAgingStok_`, `dashPodArmada_`, `dashSelisihPenerimaan_`),
+daftar "Stok Terbesar per SIN" di dalam `renderDashboardCharts_`, dan hitungan "mark belum
+masuk" di panel Kendala & Selisih masih membaca `APP_DATA` mentah sehingga memilih filter
+client tidak mengubah angkanya.
+
+Perbaikan: tiga penolong baru `dashCtx_()` / `dashActOk_()` / `dashDetOk_()` (client = kolom G
++ filter SIN) dipakai semua grafik itu:
+- aktivitas & POD disaring lewat `allowedMarks` (mark milik client dari `getMarksForClientFilter`)
+  dan SIN;
+- status penerimaan, aging, stok per SIN, selisih, belum masuk disaring lewat `d.customer`.
+
+### 42.2 Modal Laporan
+
+- Chip client (`REPORT_CLIENT_LIST`, `reportClientList`, `populateReportFilters`) kini memakai
+  kolom G (HAN / HWC / XPS).
+- Penyaringan laporan memakai kolom G, tetapi **isi laporan tetap dirinci per sub-client
+  (kolom D)**: `formatGroupedReport` memetakan chip → himpunan sub-client lewat
+  `laporanSubDariCustomer_`, lalu baris tetap dikelompokkan per sub-client
+  (`*SIN … • P. … • HWC*`). Pemetaan live: HAN ← {ASW, Barry, EV, L8, ORBIT, Orbit, PHC, SK,
+  Shundo, Vanessa}, HWC ← {HWC}, XPS ← {XPS}.
+- Temuan sampingan: saat laporan sudah difilter 1 client, chip hanya menampilkan
+  "Semua Client" (daftar tidak diisi ulang) → sekarang chip selalu memakai daftar lengkap.
+- `buildBongkarFilteredText` / `buildMuatFilteredText` menyaring `d.customer`.
+
+### 42.3 Uji `uji-605.js` — simulasi live, 24 lulus / 0 gagal
+
+| Cek | HAN | HWC | XPS | Total tanpa filter |
+|---|---|---|---|---|
+| Mark (donat status) | 32 | 436 | 36 | 504 |
+| Stok (aging / stok per SIN) | 33 | 456 | 188 | 677 |
+| POD belum kembali | 0 | 164 | 0 | 164 |
+| Selisih penerimaan (mark) | 0 | 3 | 0 | 3 |
+| Aktivitas 7 hari (koli) | 91 | 1977 | 270 | 2164* |
+
+\* angka per client memakai 7 tanggal terakhir milik client itu sendiri, jadi bisa lebih besar
+dari total gabungan — sifat lama grafik, bukan regresi.
+
+Ditambah: chip laporan = `["HAN","HWC","XPS"]`, laporan HWC tidak memuat sub-client HAN,
+laporan HAN memuat sub-client (ASW/EV/ORBIT/…), header menyebut `Client: HWC` / `Client: HAN`.
+
+**Regresi**: `uji-604` 15/15, `uji-603` 10/10, `verif594` normal.
+**Deploy**: `@478`, versi live `F79-20261225-605`. Tangkapan layar:
+`.freepi/screenshots/605-dash-filter-han.png` (filter HAN: 33 Koli, 3 mark siap kirim,
+32 mark, 4 SIN, POD 0, 2 mark belum masuk).
