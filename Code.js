@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-553';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-554';
 
 
 
@@ -11336,6 +11336,12 @@ function peta_lupakanCacheKlop_() {
   var c = CacheService.getScriptCache();
   try { c.remove('PETA_KLOP_SET_V1'); } catch (e) {}
   try { c.remove('PETA_STOK_KLOP_SET_V2'); } catch (e) {}
+  /* F79-20261225-554: naikkan versi klop supaya cache respon peta_getTujuan ikut batal. */
+  try {
+    var pr = PropertiesService.getScriptProperties();
+    var v = Number(pr.getProperty('PETA_KLOP_VER') || '0') || 0;
+    pr.setProperty('PETA_KLOP_VER', String(v + 1));
+  } catch (eKv) {}
 }
 
 // F79-192: Himpunan marking "Siap Kirim" (klop) = masterMarkDetails.isReadyToShip === true
@@ -11978,6 +11984,22 @@ function peta_getTujuan(token) {
   return peta_run_(function () {
     var sessionPeta = requireAuth_(token, 'peta_getTujuan');
     try { peta_pastikanTriggerHarian_(); } catch (eTrg) {}
+    /* F79-20261225-554: cache 30 dtk untuk respon Peta (dulu 3,4–6,5 dtk tiap buka tab).
+       Kunci ikut versi alamat (naik tiap tulis store/alamat) dan versi klop (naik tiap
+       mutasi aktivitas), jadi setiap perubahan data langsung membatalkan cache. */
+    var kunciTujuan = '';
+    try {
+      var verAlamat = peta_alamatVer_();
+      var verKlop = String(PropertiesService.getScriptProperties().getProperty('PETA_KLOP_VER') || '0');
+      var sidTujuan = sessionPeta && sessionPeta.role === 'client'
+        ? hmacHex_(String(sessionPeta.client || ''), getAuthSecret_()).slice(0, 12)
+        : 'ADMIN';
+      kunciTujuan = 'PETA_TUJUAN_V1_' + verAlamat + '_' + verKlop + '_' + String(sessionPeta && sessionPeta.role) + '_' + sidTujuan;
+      var tersimpanTujuan = cacheGetChunks_(kunciTujuan);
+      if (tersimpanTujuan) {
+        try { return peta_ok_(JSON.parse(tersimpanTujuan)); } catch (eJ) {}
+      }
+    } catch (eKunci) { kunciTujuan = ''; }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheets = peta_ensureSheets_(ss);
     /* F79-20261225-539 (S-23): perapian duplikat Address Book (menghapus baris)
@@ -12171,7 +12193,7 @@ function peta_getTujuan(token) {
 
     var counter = peta_readCounter_();
     var routeCounter = peta_readRouteCounter_();
-    return peta_ok_({
+    var isiTujuan = {
       date: counter.date,
       geocodeToday: counter.count,
       geocodeLimit: PETA_GEO_LIMIT_,
@@ -12183,7 +12205,23 @@ function peta_getTujuan(token) {
       addressBook: byMarking,
       contacts: contactsData,
       notes: peta_buildNotesMap_(destinations, notesData)
-    });
+    };
+    /* F79-20261225-554: simpan respon 30 detik (potongan 60.000 char, maks 8). */
+    if (kunciTujuan) {
+      try {
+        var jsTujuan = JSON.stringify(isiTujuan);
+        var nPot = Math.ceil(jsTujuan.length / 60000);
+        if (nPot >= 1 && nPot <= 8) {
+          var objTujuan = {};
+          for (var iPot = 0; iPot < nPot; iPot++) {
+            objTujuan[kunciTujuan + ':' + iPot] = jsTujuan.slice(iPot * 60000, (iPot + 1) * 60000);
+          }
+          objTujuan[kunciTujuan + ':n'] = String(nPot);
+          CacheService.getScriptCache().putAll(objTujuan, 30);
+        }
+      } catch (eSimpanTujuan) {}
+    }
+    return peta_ok_(isiTujuan);
   });
 }
 
