@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-556';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-557';
 
 
 
@@ -323,23 +323,46 @@ function clientPairInScope_(scope, sinVal, markVal) {
    (cartonNos, customerCodes, arrivalDates, goodsDesc, indexCode, totalPackages).
    Hemat ±10% ukuran payload tanpa mengubah tampilan atau perhitungan. */
 const DETAIL_FIELD_KLIEN_ = ['cartonNos', 'customerCodes', 'arrivalDates', 'goodsDesc', 'indexCode'];
+
+/* F79-20261225-557: format padat — array objek dikirim sebagai {__padat, cols, rows}.
+   Nama kunci JSON (15 kunci x 1.157 baris) dulu memakan ±40% ukuran payload;
+   dengan kolom+baris, nama kunci hanya dikirim sekali. Klien membongkarnya di
+   bukaPadat_() sehingga sisa kode tetap memakai objek biasa. */
+function padatArrayPayload_(list) {
+  if (!Array.isArray(list) || !list.length) return list;
+  var cols = [];
+  var terlihat = {};
+  list.forEach(function (o) {
+    if (!o || typeof o !== 'object') return;
+    Object.keys(o).forEach(function (k) {
+      if (!terlihat[k]) { terlihat[k] = true; cols.push(k); }
+    });
+  });
+  if (!cols.length) return list;
+  var rows = list.map(function (o) {
+    if (!o || typeof o !== 'object') return null;
+    return cols.map(function (k) { return Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null; });
+  });
+  return { __padat: 1, cols: cols, rows: rows };
+}
+
 function ringkasDetailPayload_(list) {
   if (!Array.isArray(list)) return list;
-  return list.map(function (d) {
+  return padatArrayPayload_(list.map(function (d) {
     if (!d || typeof d !== 'object') return d;
     var c = {};
     Object.keys(d).forEach(function (k) { if (DETAIL_FIELD_KLIEN_.indexOf(k) === -1) c[k] = d[k]; });
     return c;
-  });
+  }));
 }
 function ringkasActivityPayload_(list) {
   if (!Array.isArray(list)) return list;
-  return list.map(function (a) {
+  return padatArrayPayload_(list.map(function (a) {
     if (!a || typeof a !== 'object') return a;
     var c = {};
     Object.keys(a).forEach(function (k) { if (k !== 'totalPackages') c[k] = a[k]; });
     return c;
-  });
+  }));
 }
 function buildClientPayload_(payload, scope, session, fullActivities) {
   var out = {};
@@ -1055,7 +1078,7 @@ function getInitialData(token, expectedRevision) {
 
       activityAggregates: buildActivityAggregates_(payloadActivities),
 
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
 
       floorplan: floorplan,
 
@@ -4036,7 +4059,7 @@ function saveActivityBatch(payload, token) {
 
             summary: getSummaryData_(ss),
 
-            tracking: tracking,
+            tracking: padatArrayPayload_(tracking),
 
             stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
 
@@ -4567,7 +4590,7 @@ function saveActivityBatch(payload, token) {
 
       summary: getSummaryData_(ss),
 
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
 
       stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
 
@@ -4604,7 +4627,7 @@ function buildSyncPayload_(ss, activities, duplicate) {
     activities: ringkasActivityPayload_(trimActivitiesForClient_(acts)),
     activityAggregates: buildActivityAggregates_(acts),
     summary: getSummaryData_(ss),
-    tracking: tracking,
+    tracking: padatArrayPayload_(tracking),
     stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
   };
 }
@@ -4886,7 +4909,7 @@ function editActivityRow(rowNumber, newQty, newRemark, requestId, deviceInfo, ex
 
       summary: getSummaryData_(ss),
 
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
 
       stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
 
@@ -5168,7 +5191,7 @@ function voidActivityRow(rowNumber, reason, requestId, deviceInfo, expected, tok
 
       summary: getSummaryData_(ss),
 
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
 
       stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
 
@@ -5441,7 +5464,7 @@ function markGagalKirim(rowNumber, mode, reason, requestId, deviceInfo, expected
 
       summary: getSummaryData_(ss),
 
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
 
       stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
 
@@ -5627,7 +5650,7 @@ function batalGagalKirim(rowNumber, requestId, deviceInfo, expected, token) {
 
       summary: getSummaryData_(ss),
 
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
 
       stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
 
@@ -6445,7 +6468,7 @@ function markActivityLostQty(rowNumber, lostQty, requestId, deviceInfo, token) {
       activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
       activityAggregates: buildActivityAggregates_(activities),
       summary: getSummaryData_(ss),
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
       stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
     }));
   } finally {
@@ -6606,7 +6629,7 @@ function setSinLostNotIn(sinNum, mark, lostQty, requestId, deviceInfo, token) {
       activities: ringkasActivityPayload_(trimActivitiesForClient_(activities)),
       activityAggregates: buildActivityAggregates_(activities),
       summary: getSummaryData_(ss),
-      tracking: tracking,
+      tracking: padatArrayPayload_(tracking),
       stockCheck: buildStockDiscrepancyCheck_(masterMarkDetails, tracking)
     }));
   } finally {
@@ -12803,13 +12826,13 @@ function peta_backfillWilayah(payload, token) {
         try {
           var cek = sh.getRange(rowTulis, 1, 1, 2).getValues()[0] || [];
           var samaMark = String(cek[0] || '').trim().toUpperCase() === String(t.marking || '').trim().toUpperCase();
-          var samaAlamat = peta_normAlamat_(cek[1] || '') === peta_normAlamat_(t.address);
+          var samaAlamat = peta_normAddress_(cek[1] || '') === peta_normAddress_(t.address);
           if (!samaMark || !samaAlamat) {
             rowTulis = 0;
             var cariBaris = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 2).getValues();
             for (var cb = 0; cb < cariBaris.length; cb++) {
               if (String(cariBaris[cb][0] || '').trim().toUpperCase() !== String(t.marking || '').trim().toUpperCase()) continue;
-              if (peta_normAlamat_(cariBaris[cb][1] || '') !== peta_normAlamat_(t.address)) continue;
+              if (peta_normAddress_(cariBaris[cb][1] || '') !== peta_normAddress_(t.address)) continue;
               rowTulis = cb + 2;
               break;
             }

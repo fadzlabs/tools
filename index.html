@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-556';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-557';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15420,8 +15420,40 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   /* F79-20261225-542 (S-42): hanya timpa field yang benar-benar dikirim balasan.
      Dulu `res.x || []` membuat balasan ringkas / duplicate mengosongkan seluruh
      data tampilan (daftar tally, denah, tracking) sampai sinkron ulang. */
+  /* F79-20261225-557: server mengirim array besar dalam format padat
+     {__padat, cols, rows} (nama kunci hanya sekali). Dibongkar di sini supaya
+     seluruh kode lain tetap memakai objek biasa. */
+  function bukaPadat_(v) {
+    if (!v || typeof v !== 'object' || v.__padat !== 1) return v;
+    var cols = v.cols, rows = v.rows;
+    if (!Array.isArray(cols) || !Array.isArray(rows)) return v;
+    var out = new Array(rows.length);
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var o = {};
+      for (var j = 0; j < cols.length; j++) {
+        var nilai = r ? r[j] : null;
+        /* kolom yang tidak ada di baris aslinya = null → jangan dibuat kunci baru,
+           supaya bentuk objek persis sama seperti sebelum dipadatkan. */
+        if (nilai !== null && nilai !== undefined) o[cols[j]] = nilai;
+      }
+      out[i] = o;
+    }
+    return out;
+  }
+
+  function bukaPadatPayload_(res) {
+    if (!res || typeof res !== 'object') return res;
+    Object.keys(res).forEach(function (k) {
+      var v = res[k];
+      if (v && typeof v === 'object' && v.__padat === 1) res[k] = bukaPadat_(v);
+    });
+    return res;
+  }
+
   window.terapkanDataServer = function (res) {
     if (!res || typeof res !== 'object') return;
+    bukaPadatPayload_(res);
     if (typeof res.trackingBroken === 'boolean') APP_DATA.trackingBroken = res.trackingBroken;
     if (typeof res.summaryBroken === 'boolean') APP_DATA.summaryBroken = res.summaryBroken;
     if (Array.isArray(res.balanceMinus)) APP_DATA.balanceMinus = res.balanceMinus;
@@ -16790,6 +16822,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       return false;
 
     }
+
+    bukaPadatPayload_(res);
 
     APP_DATA = res;
 
