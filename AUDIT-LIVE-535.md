@@ -998,3 +998,27 @@ outQty, balanceQty, isKlop, isReadyToShip, status, tn, partai, lastActivity, las
 
 **Sisa**: pemangkasan lebih dalam butuh perubahan bentuk data (array + peta kolom) atau endpoint
 riwayat aktivitas terpisah — keduanya menyentuh semua pembaca data di klien, jadi belum dikerjakan.
+
+---
+
+## 26. UKUR WARNA HANGAT `getInitialData` (build 555)
+
+| Panggilan (hangat) | Waktu | Ukuran |
+|---|---|---|
+| baseline jaringan (`authStatus`) | 2,58 dtk | — |
+| admin `getInitialData` penuh | 3,1–3,8 dtk | 862 KB |
+| client `getInitialData` penuh | 3,3–3,9 dtk | 705 KB |
+| `getInitialData` + `expectedRevision` (revisi sama) | 1,8–3,3 dtk | 0 KB · `notModified true` |
+
+Artinya kerja server untuk payload penuh kini hanya **±0,5–1,2 dtk** di atas biaya jaringan.
+
+**Temuan tambahan (bukan bug, catatan desain)**: cache payload di `CacheService`
+(`cacheGetChunks_`/`cacheSetChunks_`, `INITIAL_DATA_CACHE_MAX = 8` × 60.000 = **480 KB**) tidak
+pernah terpakai karena payload 862 KB > 480 KB — batas itu sudah terlampaui sejak sebelum
+pemangkasan (dulu ±957 KB). Yang melayani permintaan berulang adalah **cache Drive**
+(`driveCacheReadInitial_`), dan klien yang mengirim `dataRevision` mendapat balasan
+`notModified` 0 KB.
+
+**Kesimpulan**: pemangkasan 10% terasa (KB turun, waktu server turun), tetapi lantai waktunya
+adalah jaringan/Apps Script ±2,6 dtk — bukan lagi ukuran payload. Pemangkasan lebih dalam
+tidak akan banyak menolong tanpa mengubah arsitektur (endpoint riwayat terpisah + paginasi).
