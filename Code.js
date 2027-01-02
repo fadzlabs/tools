@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-587';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-588';
 
 
 
@@ -10876,8 +10876,11 @@ function bongkarDraftGet(payload, token) {
     var session = requireAuth_(token, 'bongkarDraftGet');
     var uid = String((session && session.uid) || '');
     if (!uid) throw new Error('Sesi tidak memuat ID akun.');
-    var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
-    var rec = map[uid] || null;
+    /* F79-20261225-588: tiap poll dulu membaca sheet Peta_Data (±3 dtk script per panggilan).
+       Dengan poll tiap 10 dtk, satu HP yang membiarkan tab Bongkar terbuka 8 jam memakan
+       ±150 menit script — melewati kuota harian dan SEMUA fitur ikut gagal. Sekarang draft
+       akun di-cache 60 dtk (diperbarui tiap ada simpan), jadi poll hanya ±0,3 dtk. */
+    var rec = bongkarDraftRecRead_(uid);
     /* F79-20261225-578: draft disimpan PER PERANGKAT lalu digabung di klien, supaya
        hitungan perangkat lain tidak tertimpa. Data lama (satu draft tanpa 'devices')
        tetap dibaca sebagai perangkat 'LAMA'. */
@@ -10891,6 +10894,37 @@ function bongkarDraftGet(payload, token) {
     });
     return peta_ok_({ devices: devices, at: atMax, uid: uid });
   });
+}
+
+/* F79-20261225-588: baca/tulis draft Bongkar lewat cache supaya poll murah. */
+var BONGKAR_DRAFT_CACHE_SECS_ = 60;
+
+function bongkarDraftCacheKey_(uid) {
+  return 'BONGKAR_DRAFT_' + String(uid || '');
+}
+
+function bongkarDraftRecRead_(uid) {
+  try {
+    var raw = CacheService.getScriptCache().get(bongkarDraftCacheKey_(uid));
+    if (raw) {
+      var isi = JSON.parse(raw);
+      if (isi && typeof isi === 'object') return isi.rec || null;
+    }
+  } catch (eCache) {}
+  var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
+  var rec = map[uid] || null;
+  try {
+    CacheService.getScriptCache().put(bongkarDraftCacheKey_(uid), JSON.stringify({ rec: rec }), BONGKAR_DRAFT_CACHE_SECS_);
+  } catch (eCache2) {}
+  return rec;
+}
+
+function bongkarDraftRecCache_(uid, rec) {
+  try {
+    var key = bongkarDraftCacheKey_(uid);
+    if (rec) CacheService.getScriptCache().put(key, JSON.stringify({ rec: rec }), BONGKAR_DRAFT_CACHE_SECS_);
+    else CacheService.getScriptCache().remove(key);
+  } catch (eCache3) {}
 }
 
 function bongkarDraftSave(payload, token) {
@@ -10920,6 +10954,7 @@ function bongkarDraftSave(payload, token) {
       if (payload && payload.buangSemua) {
         delete map[uid];
         peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
+        bongkarDraftRecCache_(uid, null);
         return peta_ok_({ at: at, deviceId: dev, semuaDibuang: true });
       }
 
@@ -10955,6 +10990,7 @@ function bongkarDraftSave(payload, token) {
         if (hapusKey) {
           map[uid] = { devices: devices, at: Number(devices[dev] ? devices[dev].at : at) };
           peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
+          bongkarDraftRecCache_(uid, map[uid]);
         }
         return peta_ok_({ at: Number(devices[dev] ? devices[dev].at : at), ditolak: true });
       }
@@ -10980,6 +11016,7 @@ function bongkarDraftSave(payload, token) {
       if (Object.keys(devices).length) map[uid] = { devices: devices, at: at };
       else delete map[uid];
       peta_storeWrite_('BONGKAR_DRAFT', map, 'PETA_BONGKAR_DRAFT_V1');
+      bongkarDraftRecCache_(uid, map[uid] || null);
       return peta_ok_({ at: at, deviceId: dev, perangkat: Object.keys(devices) });
     } finally {
       try { lock.releaseLock(); } catch (eKunci) {}

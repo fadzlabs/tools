@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-587';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-588';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -17334,9 +17334,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     AUTO_REFRESH_TIMER = setInterval(autoRefreshTick, 90000);
 
-    /* F79-20261225-575: satu akun dipakai dua perangkat → draft Bongkar (hitungan & catatan)
-       ditarik tiap 5 detik selama halaman terlihat, supaya pekerjaan di perangkat lain
-       langsung terlihat. Tidak jalan untuk sesi client. */
+    /* F79-20261225-575 + 588: satu akun dipakai dua perangkat → draft Bongkar ditarik
+       selama halaman terlihat, supaya pekerjaan di perangkat lain terlihat.
+       588: jarak poll dilonggarkan 10 dtk → 30 dtk supaya kuota harian Apps Script aman.
+       Yang bikin tetap terasa cepat: tarik segera saat tab Bongkar dibuka / layar nyala
+       (lihat switchTab & visibilitychange di bawah). */
     if (!window.__cargoDraftPoll) {
       window.__cargoDraftPoll = setInterval(function () {
         try {
@@ -17346,7 +17348,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
           if (!getAuthToken()) return;
           if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar();
         } catch (e) {}
-      }, 10000);
+      }, 30000);
     }
 
     /* F79-20261225-587: begitu HP dibuka kembali (layar nyala / pindah dari aplikasi lain),
