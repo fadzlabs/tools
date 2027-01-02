@@ -1534,3 +1534,48 @@ sapaan). `uji-601.js` 11/11, `uji-600.js` 8/8, `uji-602.js` 6/6, `verif599.js` t
 `603-halo-laptop.png`.
 
 **Deploy**: `@476`, versi live `F79-20261225-603`; git bersih, HEAD `ff7df7f`.
+
+---
+
+## 41. Build 604 — filter client di dashboard pakai kolom G (Customer), bukan kolom D
+
+**Permintaan**: daftar filter client di dashboard harus diambil dari kolom G sheet
+*Master Data* (Customer), dan login client harus cocok dengan daftar itu.
+
+**Keadaan data live (2 Jan 2027)**
+- Kolom D *Customer Category* (`item.client`): 12 nilai — ASW, Barry, EV, HWC, L8, ORBIT,
+  Orbit, PHC, SK, Shundo, Vanessa, XPS.
+- Kolom G *Customer* (`item.customer`): 3 nilai — **HAN, HWC, XPS** (504/504 baris terisi,
+  tidak ada "Tanpa Client").
+- Sheet Users: client = HWC (436 pasang SIN+mark), HAN (32), XPS (36) → **sama dengan kolom G**,
+  jadi login client memang sudah dicocokkan ke kolom G sejak build 482 — yang salah tinggal
+  daftar filter dashboard yang masih membaca kolom D.
+
+**Perubahan (index.html)**
+1. `populateSummaryFilters()`: pilihan `#globalFilterClient` dari `d.customer`/`m.customer`;
+   untuk akun client daftar dipersempit ke `window.__cargoClientLabel` (kalau tidak ada di
+   daftar, label itu tetap ditampilkan).
+2. Semua titik yang membandingkan nilai filter dengan baris Master/MasterMarkDetails ikut
+   dipindah ke `customer`: `getMarksForClientFilter`, `buildSinDetailHtml` (dua versi),
+   `renderSummarySinTable` (dua versi), `getCtx().clientSins`, `detailOk()`.
+   `activities[].client` (nama mark) tidak berubah — tetap dihubungkan lewat `allowedMarks`.
+
+**Uji `uji-604.js` (simulasi live, baca saja) — 15 lulus, 0 gagal**
+| Asersi | Hasil |
+|---|---|
+| Daftar filter admin | `["HAN","HWC","XPS"]` (persis kolom G) |
+| Kolom D tidak muncul lagi | 12 nama lama hilang kecuali yang memang ada di G (HWC, XPS) |
+| Filter HAN | stok **33 Koli**, siap kirim **3 Mark** — sama dengan hitungan langsung dari payload |
+| Filter HWC | stok **456 Koli**, siap kirim **27 Mark** — cocok |
+| Filter XPS | stok **188 Koli**, siap kirim **14 Mark** — cocok |
+| Chip filter | nama client aktif tampil di chip |
+| Login client (HWC) | daftar filter hanya `["HWC"]`, mode client aktif, KPI stok **456 Koli** (sama dengan filter HWC admin) |
+
+Total tanpa filter: 677 Koli / 44 Mark / 552 Koli klop / 9 SIN / POD 164 Koli.
+
+**Regresi**: `uji-601` 11/11, `uji-602` 6/6, `uji-603` 10/10, `verif594` (grafik dashboard)
+normal. **Deploy**: `@477`, versi live `F79-20261225-604`.
+
+**Belum diubah (perlu keputusan)**: modal *Laporan* (chip client di `repFilterClient`) masih
+memakai kolom D karena teks laporan memang mencetak `client` (kolom D). Kalau ingin laporan
+juga ikut kolom G, tinggal bilang.
