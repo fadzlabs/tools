@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-593';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-594';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -1234,12 +1234,27 @@
     }
 
     .kpi-card:active { transform: scale(0.98); }
+    /* F79-20261225-594: garis warna di puncak kartu KPI supaya tiap kartu mudah dikenali */
+    .kpi-card { position: relative; overflow: hidden; }
+    .kpi-card::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; opacity: .9; }
+    #kpiCardStock::after { background: linear-gradient(90deg, #60a5fa, #2563eb); }
+    #kpiCardReady::after { background: linear-gradient(90deg, #34d399, #059669); }
+    #kpiCardIssue::after { background: linear-gradient(90deg, #fbbf24, #d97706); }
+    #kpiCardSinBatch::after { background: linear-gradient(90deg, #a78bfa, #7c3aed); }
+    .kpi-card { padding-top: 15px; }
 
     /* ===== F79-20261225-592: panel grafik dashboard (CSS/SVG murni, tanpa library) ===== */
     .dash-charts { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
     @media (min-width: 720px) { .dash-charts { grid-template-columns: 1fr 1fr; } }
-    .dash-chart-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px; }
-    .dash-chart-title { font-size: 12px; font-weight: 800; letter-spacing: .01em; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .dash-chart-card { background: linear-gradient(180deg, var(--surface-2, #f8fafc) 0%, var(--surface) 42%); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 13px 13px 11px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+    .dash-chart-title { font-size: 12px; font-weight: 800; letter-spacing: .01em; display: flex; justify-content: flex-start; align-items: center; gap: 7px; }
+    .dash-dot { width: 8px; height: 8px; border-radius: 999px; flex: 0 0 auto; box-shadow: 0 0 0 3px rgba(148, 163, 184, .18); }
+    .dash-chart-title .dash-chart-sub { margin-left: auto; }
+    .dash-bar.age1 { background: linear-gradient(180deg, #34d399, #059669); }
+    .dash-bar.age2 { background: linear-gradient(180deg, #60a5fa, #2563eb); }
+    .dash-bar.age3 { background: linear-gradient(180deg, #fbbf24, #d97706); }
+    .dash-bar.age4 { background: linear-gradient(180deg, #f87171, #dc2626); }
+    .dash-hbar-fill.pod { background: linear-gradient(90deg, #fbbf24, #d97706); }
     .dash-chart-sub { font-size: 10.5px; font-weight: 700; color: var(--muted); }
     .dash-empty { font-size: 11.5px; color: var(--muted); padding: 10px 0; }
 
@@ -2040,19 +2055,27 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
            (tanpa AI). Sumber: APP_DATA.activities & masterMarkDetails. -->
       <div class="dash-charts" id="dashCharts">
         <div class="dash-chart-card">
-          <div class="dash-chart-title">Aktivitas 7 Hari <span class="dash-chart-sub" id="dashAktSub"></span></div>
+          <div class="dash-chart-title"><span class="dash-dot" style="background:#059669"></span>Aktivitas 7 Hari <span class="dash-chart-sub" id="dashAktSub"></span></div>
           <div id="dashChartAktivitas"></div>
         </div>
         <div class="dash-chart-card">
-          <div class="dash-chart-title">Status Penerimaan Mark <span class="dash-chart-sub" id="dashStatusSub"></span></div>
+          <div class="dash-chart-title"><span class="dash-dot" style="background:#2563eb"></span>Status Penerimaan Mark <span class="dash-chart-sub" id="dashStatusSub"></span></div>
           <div id="dashChartStatus"></div>
         </div>
         <div class="dash-chart-card">
-          <div class="dash-chart-title">Stok Terbesar per SIN <span class="dash-chart-sub" id="dashStokSub"></span></div>
+          <div class="dash-chart-title"><span class="dash-dot" style="background:#0ea5e9"></span>Stok Terbesar per SIN <span class="dash-chart-sub" id="dashStokSub"></span></div>
           <div id="dashChartStok"></div>
         </div>
         <div class="dash-chart-card">
-          <div class="dash-chart-title">Selisih Penerimaan <span class="dash-chart-sub">dihitung dari data</span></div>
+          <div class="dash-chart-title"><span class="dash-dot" style="background:#7c3aed"></span>Aging Stok <span class="dash-chart-sub" id="dashAgingSub"></span></div>
+          <div id="dashChartAging"></div>
+        </div>
+        <div class="dash-chart-card">
+          <div class="dash-chart-title"><span class="dash-dot" style="background:#d97706"></span>POD Belum Kembali per Armada <span class="dash-chart-sub" id="dashPodArmadaSub"></span></div>
+          <div id="dashChartPodArmada"></div>
+        </div>
+        <div class="dash-chart-card">
+          <div class="dash-chart-title"><span class="dash-dot" style="background:#ef4444"></span>Selisih Penerimaan <span class="dash-chart-sub">dihitung dari data</span></div>
           <div id="dashSelisihList"></div>
         </div>
       </div>
@@ -19508,6 +19531,45 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     return s;
   }
 
+  /* F79-20261225-594: umur koli di gudang — dihitung dari tanggal IN terakhir tiap mark
+     yang stoknya masih ada. Batas: 0–7, 8–30, 31–60, >60 hari. */
+  function dashAgingStok_() {
+    const det = APP_DATA.masterMarkDetails || [];
+    const now = Date.now();
+    const b = { a1: 0, a2: 0, a3: 0, a4: 0 };
+    det.forEach(d => {
+      const bal = Number(d.balanceQty) || 0;
+      if (bal <= 0) return;
+      const tgl = String(d.lastInDate || '').slice(0, 10);
+      const t = Date.parse(tgl + 'T00:00:00');
+      if (!isFinite(t)) { b.a1 += bal; return; }
+      const hari = Math.max(0, Math.floor((now - t) / 86400000));
+      if (hari <= 7) b.a1 += bal;
+      else if (hari <= 30) b.a2 += bal;
+      else if (hari <= 60) b.a3 += bal;
+      else b.a4 += bal;
+    });
+    return b;
+  }
+
+  /* F79-20261225-594: POD belum kembali perkendaraan — baris OUT yang belum ada bukti
+     kembali, qty > 0, tanpa baris GAGAL/VOID (sama dengan definisi kartu POD). */
+  function dashPodArmada_() {
+    const acts = APP_DATA.activities || [];
+    const map = {};
+    acts.forEach(a => {
+      if (String(a.activity || '').toUpperCase() !== 'OUT') return;
+      if (a.returnProof) return;
+      const q = Number(a.actualPackages) || 0;
+      if (q <= 0) return;
+      if (typeof isGagalRemark === 'function' && isGagalRemark(a.remark)) return;
+      if (typeof isVoidedActivity === 'function' && isVoidedActivity(a)) return;
+      const arm = String(a.armada || '').trim() || 'Tanpa armada';
+      map[arm] = (map[arm] || 0) + q;
+    });
+    return Object.keys(map).map(k => ({ armada: k, qty: map[k] })).sort((x, y) => y.qty - x.qty);
+  }
+
   function dashSelisihPenerimaan_() {
     const det = APP_DATA.masterMarkDetails || [];
     const rows = [];
@@ -19603,7 +19665,55 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         }
       }
 
-      /* 4. Selisih penerimaan (IN vs manifest) — dihitung sendiri, tanpa AI */
+      /* 4. Aging stok (umur koli di gudang) */
+      const elG = document.getElementById('dashChartAging');
+      if (elG) {
+        const b = dashAgingStok_();
+        const total = b.a1 + b.a2 + b.a3 + b.a4;
+        const sub = document.getElementById('dashAgingSub');
+        if (!total) {
+          elG.innerHTML = '<div class="dash-empty">Belum ada stok di gudang.</div>';
+          if (sub) sub.textContent = '';
+        } else {
+          const kolom = [
+            { k: 'a1', c: 'age1', t: '0–7 hr' },
+            { k: 'a2', c: 'age2', t: '8–30 hr' },
+            { k: 'a3', c: 'age3', t: '31–60 hr' },
+            { k: 'a4', c: 'age4', t: '>60 hr' }
+          ];
+          const max = Math.max(1, b.a1, b.a2, b.a3, b.a4);
+          elG.innerHTML = '<div class="dash-bars">' + kolom.map(x =>
+            '<div class="dash-bar-col" title="' + x.t + ': ' + b[x.k] + ' koli">' +
+              '<div class="dash-bar-pair"><div class="dash-bar ' + x.c + '" style="height:' + Math.round(b[x.k] / max * 100) + '%"></div></div>' +
+              '<div class="dash-bar-label" style="font-weight:800; color:var(--text);">' + b[x.k] + '</div>' +
+              '<div class="dash-bar-label">' + x.t + '</div>' +
+            '</div>').join('') + '</div>' +
+            '<div class="dash-legend"><span>' + total + ' koli di gudang</span><span>' + b.a4 + ' koli &gt; 60 hari</span></div>';
+          if (sub) sub.textContent = total + ' koli';
+        }
+      }
+
+      /* 5. POD belum kembali per armada */
+      const elP = document.getElementById('dashChartPodArmada');
+      if (elP) {
+        const rows = dashPodArmada_();
+        const sub = document.getElementById('dashPodArmadaSub');
+        const totalPod = rows.reduce((s2, r) => s2 + r.qty, 0);
+        if (!rows.length) {
+          elP.innerHTML = '<div class="dash-empty" style="color:var(--ok); font-weight:700;">Semua POD sudah kembali.</div>';
+          if (sub) sub.textContent = '0 koli';
+        } else {
+          const top = rows.slice(0, 6);
+          const max = Math.max(1, top[0].qty);
+          elP.innerHTML = '<div class="dash-hbars">' + top.map(r =>
+            '<div class="dash-hbar-row"><div class="dash-hbar-top"><span>' + escapeHtml(r.armada) + '</span><span>' + r.qty + ' koli</span></div>' +
+            '<div class="dash-hbar-track"><div class="dash-hbar-fill pod" style="width:' + Math.round(r.qty / max * 100) + '%"></div></div></div>').join('') + '</div>' +
+            (rows.length > 6 ? '<div class="dash-empty">… dan ' + (rows.length - 6) + ' armada lain</div>' : '');
+          if (sub) sub.textContent = totalPod + ' koli';
+        }
+      }
+
+      /* 6. Selisih penerimaan (IN vs manifest) — dihitung sendiri, tanpa AI */
       const elL = document.getElementById('dashSelisihList');
       if (elL) {
         const rows = dashSelisihPenerimaan_();
