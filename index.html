@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-578';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-579';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15920,12 +15920,13 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   /* F79-20261225-577: endpoint peta_* membungkus hasil di {ok, data, message}, jadi
      WAJIB lewat callApi() yang sudah membongkar .data. */
-  function kirimDraftBongkar() {
+  function kirimDraftBongkar(opsi) {
     try {
       if (typeof callApi !== 'function') return;
       if (!getAuthToken()) return;
-      callApi('bongkarDraftSave', { deviceId: draftDeviceId(), draft: DRAFT_SAYA, at: Date.now() })
-        .catch(function () {});
+      var kirim = { deviceId: draftDeviceId(), draft: DRAFT_SAYA, at: Date.now() };
+      if (opsi && opsi.buangLama) kirim.buangLama = true;
+      callApi('bongkarDraftSave', kirim).catch(function () {});
     } catch (e) {}
   }
 
@@ -16890,6 +16891,20 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
       try { localStorage.removeItem('CARGO_CUSTOM_MARKS_V1'); } catch (e) {}
 
       persistSinTnOverride();
+
+      /* F79-20261225-579: hanya bagian perangkat ini yang dibuang; hitungan perangkat
+         lain tetap ada. */
+      DRAFT_SAYA = {};
+
+      try { localStorage.removeItem('CARGO_DRAFT_SAYA_V1'); } catch (e) {}
+
+      DRAFT_LAIN = {};
+
+      DRAFT_ATRIB = {};
+
+      draftGabungUlang();
+
+      kirimDraftBongkar({ buangLama: true });
 
       renderSinChecklistGrid();
 

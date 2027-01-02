@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-578';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-579';
 
 
 
@@ -10911,6 +10911,10 @@ function bongkarDraftSave(payload, token) {
       var map = peta_storeRead_('BONGKAR_DRAFT', 'PETA_BONGKAR_DRAFT_V1') || {};
       var rec = map[uid] || {};
       var devices = rec.devices || {};
+      /* F79-20261225-579: draft lama (sebelum per-perangkat) tidak diklaim otomatis —
+         menghapusnya bisa membuat hitungan hilang kalau pengguna belum mengetuk apa pun.
+         Cukup diberi jalan keluar: tombol buang draft mengirim buangLama:true. */
+      if (payload && payload.buangLama) delete devices.LAMA;
       if (devices[dev] && Number(devices[dev].at || 0) > at) {
         /* kiriman lama yang terlambat — jangan timpa yang lebih baru */
         return peta_ok_({ at: Number(devices[dev].at), ditolak: true });
