@@ -4,13 +4,16 @@
 <html lang="id">
 
 <head>
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate, max-age=0">
+  <meta http-equiv="Pragma" content="no-cache">
+
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='7'%20fill='%230f172a'/%3E%3Cpath%20d='M16%206l8%204.5v9L16%2024l-8-4.5v-9L16%206z'%20fill='none'%20stroke='%23fff'%20stroke-width='2'/%3E%3C/svg%3E">
 <script>
 /* Fase 10: jembatan google.script.run -> API JSON Apps Script.
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-573';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-574';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -17033,6 +17036,27 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (mobile) {
       mobile.textContent = matches ? uiLabel : uiLabel + '!';
       mobile.title = detail;
+    }
+    /* F79-20261225-574: halaman lama yang tertahan di cache browser bisa tidak cocok
+       dengan bentuk data server yang baru (pernah bikin layar berhenti di
+       "Memuat data..."). Bila versi UI != versi server, muat ulang sekali dengan URL
+       ber-query versi supaya browser mengambil halaman baru, bukan dari cache. */
+    if (server && !matches) {
+      try {
+        var kunciMuatUlang = 'CARGO_RELOAD_V1';
+        var sudah = '';
+        try { sudah = sessionStorage.getItem(kunciMuatUlang) || ''; } catch (eS) {}
+        if (sudah !== server) {
+          try { sessionStorage.setItem(kunciMuatUlang, server); } catch (eS2) {}
+          showToast('Versi aplikasi baru tersedia \u2014 memuat ulang...');
+          setTimeout(function () {
+            try {
+              var dasar = String(location.href).split('#')[0].split('?')[0];
+              location.replace(dasar + '?v=' + encodeURIComponent(server));
+            } catch (eR) {}
+          }, 1200);
+        }
+      } catch (eReload) {}
     }
   }
 
