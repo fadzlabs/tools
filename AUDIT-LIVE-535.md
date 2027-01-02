@@ -1473,3 +1473,29 @@ terlihat di bar atas (tempatnya dipakai sapaan). Versi tetap tampil di layar leb
 `cek-versi.js`.
 
 **Masih terbuka:** toast "Gagal memuat data. AUTH_REQUIRED…" sebelum login (§36).
+
+---
+
+## 39. Build 602 — toast "Gagal memuat data. AUTH_REQUIRED…" sebelum login (temuan §36 ditutup)
+
+**Penyebab**: `initializeApp()` (index.html) memanggil `loadData()` tanpa melihat ada sesi
+atau tidak. Tanpa token, server menjawab `AUTH_REQUIRED`, lalu `fail()` menulis status
+"Gagal memuat data: AUTH_REQUIRED…" + toast merah menumpuk di panel PIN — padahal pengguna
+memang belum login. Selain membingungkan, tiap buka halaman tanpa sesi tetap memakan satu
+panggilan server.
+
+**Perbaikan (602)**
+1. `initializeApp()`: hanya memanggil `loadData()` bila `CARGO_AUTH_V1` punya `token`;
+   kalau belum, status bar diisi netral: *"Belum masuk — masukkan PIN untuk memuat data."*
+   Setelah login, panel auth tetap memanggil `window.loadData()` (dicek: `typeof window.loadData
+   === 'function'`), jadi alur masuk tidak berubah.
+2. `fail()` pada `loadData`: bila tidak ada sesi **dan** pesannya `AUTH_REQUIRED`, cukup status
+   netral tanpa toast (pagar kedua bila kelak ada jalur lain memanggil loadData tanpa sesi).
+
+**Uji `uji-602.js` — 6 lulus, 0 gagal** (halaman disajikan lokal, `fetch` dicegat):
+belum login → 0 panggilan ke server, tidak ada toast "Gagal memuat data", status bar
+"Belum masuk — …", panel PIN tetap terbuka; dengan sesi → `loadData` tetap memanggil server
+dan status bar tidak lagi "Belum masuk".
+
+**Regresi**: `uji-601.js` 11 lulus / 0 gagal. **Deploy**: `@475`, versi live
+`F79-20261225-602` (`cek-versi.js`). Git bersih, HEAD `ffdd25b`.
