@@ -1104,3 +1104,36 @@ masih memanggil `payload.master.filter`), karena itu build 559–560 memindahkan
 live: `verif-live-540` LULUS · `verif-client-540` LULUS · `verif-semua-baca` 18/18 ·
 `verif-tulis-reversibel` LULUS (seksi dispatch dilewati karena memang tidak ada marking klop) ·
 `stockCheck []`, `balanceMinus []`, activities 1157 (admin) / 974 (client), detail 504, tracking 504.
+
+---
+
+## 29. TOMBOL ADMIN PETA + SATUKAN HITUNGAN KLOP (build 561–562)
+
+### Tombol admin baru di toolbar Peta (561)
+Tiga endpoint yang dulu hanya bisa dipanggil lewat skrip kini punya tombol, disembunyikan
+otomatis untuk sesi client (`window.__cargoClientMode`):
+
+| Tombol | Endpoint | Hasil |
+|---|---|---|
+| **Rapikan alamat** | `peta_rapikanAlamat` | hapus alamat ganda di Address Book → toast jumlah baris dihapus |
+| **Hitung harian** | `peta_hitungHarian` | hitung ulang jadwal kirim besok → toast tanggal + jumlah trip |
+| **Tracking** | `adminTrackingJaga_` (aksi `status`) | status sheet Mark Tracking + kapan cadangan terakhir dibuat |
+
+`adminTrackingJaga_` kini menerima dua bentuk panggilan: `(payload, token)` untuk UI dan
+`(token, aksi)` untuk skrip lama — tidak ada pemanggil yang rusak.
+
+**Verifikasi live**: bentuk lama `{rusak:false, cadanganAda:true, cadanganAt:"2027-01-01 22:42"}` ·
+bentuk baru hasil sama · `peta_rapikanAlamat → {dihapus:0, sisa:108}` · `uji-561.js` 12 asersi LULUS.
+
+### Hitungan klop tidak lagi dobel (562)
+`peta_klopMarkSet_` dan `peta_stokKlopSet_` sama-sama membangun `masterMarkDetails`
+(baca Master Data + Activity Entri + agregasi) padahal himpunannya identik
+(`isReadyToShip`, normalisasi kunci sama). Sekarang `peta_klopMarkSet_` menumpang hasil
+`peta_stokKlopSet_`; `paksa` cukup membuang cache `PETA_STOK_KLOP_SET_V2`.
+
+**Ukur live (peta_getTujuan)**: dingin 3,9–5,8 dtk · hangat 1,9–2,4 dtk
+(baseline jaringan `login` ±2,3 dtk → panggilan hangat sudah didominasi jaringan).
+
+**Verifikasi**: `uji-562.js` 6 asersi LULUS · `uji-546.js` (pola tanda tangan lama) diperbarui ·
+20 suite lain tanpa regresi · `verif-live-540` LULUS · `verif-client-540` LULUS ·
+`verif-semua-baca` 18/18.
