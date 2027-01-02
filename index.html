@@ -10,7 +10,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-570';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-571';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -17272,6 +17272,12 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   }
 
+  /* F79-20261225-571: getAutoTnForSin dipanggil per item (sampai 504x saat mencari di tab
+     Bongkar) dan tiap panggilan memfilter + menyalin SELURUH 1.157 aktivitas lalu
+     mencari di tracking/floorplan/masterMarkDetails — tab jadi berat. Sekarang hasil per
+     SIN disimpan, dan cache dibuang otomatis begitu array APP_DATA berganti. */
+  let _autoTnCache = { acts: null, trk: null, fp: null, md: null, map: new Map() };
+
   function getAutoTnForSin(sinNum) {
 
     const cleanSin = normalizeSinNum(sinNum);
@@ -17280,6 +17286,32 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     /* F79-20261225-527: override kosong jangan menutupi TN asli dari Activity/Tracking. */
     if (SIN_TN_OVERRIDE[cleanSin] !== undefined && String(SIN_TN_OVERRIDE[cleanSin]).trim() !== '') return SIN_TN_OVERRIDE[cleanSin];
+
+    const acts = APP_DATA.activities || [];
+
+    const trk = APP_DATA.tracking || [];
+
+    const fp = APP_DATA.floorplan || [];
+
+    const md = APP_DATA.masterMarkDetails || [];
+
+    if (acts !== _autoTnCache.acts || trk !== _autoTnCache.trk || fp !== _autoTnCache.fp || md !== _autoTnCache.md) {
+
+      _autoTnCache = { acts: acts, trk: trk, fp: fp, md: md, map: new Map() };
+
+    }
+
+    if (_autoTnCache.map.has(cleanSin)) return _autoTnCache.map.get(cleanSin);
+
+    const hasilTn = hitungAutoTnUntukSin_(cleanSin);
+
+    _autoTnCache.map.set(cleanSin, hasilTn);
+
+    return hasilTn;
+
+  }
+
+  function hitungAutoTnUntukSin_(cleanSin) {
 
     const revActs = (APP_DATA.activities || []).filter(a => a.activity !== 'OUT').slice().reverse();
 
