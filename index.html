@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-589';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-590';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -15882,7 +15882,10 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function draftJadwalKirim() {
     if (DRAFT_PUSH_TIMER) return;
-    DRAFT_PUSH_TIMER = setTimeout(function () { DRAFT_PUSH_TIMER = 0; kirimDraftBongkar(); }, 1500);
+    /* F79-20261225-590: kalau jatah harian hampir habis, kirim dijarangkan (5 dtk) supaya
+       sisa jatah cukup untuk perubahan-perubahan penting. */
+    var jedaKirim = draftJatah_sisa_() < 80 ? 5000 : 1500;
+    DRAFT_PUSH_TIMER = setTimeout(function () { DRAFT_PUSH_TIMER = 0; kirimDraftBongkar(); }, jedaKirim);
   }
 
   /* Gabungkan kontribusi saya + perangkat lain ke DRAFT_COUNTS (dipakai seluruh tampilan). */
@@ -15970,9 +15973,44 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     });
   }
 
+  /* F79-20261225-590 (PAGAR KUOTA): satu panggilan Apps Script ±2 dtk script, kuota harian
+     akun Gmail 90 menit untuk SELURUH fitur. Jadi jumlah panggilan draft per HP per hari
+     dibatasi. Kalau jatah habis, poll berhenti dan kirim dijarangkan (5 dtk) — simpan ke
+     sheet tetap jalan karena jalur itu tidak dihitung di sini. */
+  var DRAFT_JATAH_HARIAN = 400;
+
+  function draftHariIni_() {
+    var d = new Date();
+    return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+  }
+
+  function draftJatah_sisa_() {
+    try {
+      var raw = localStorage.getItem('CARGO_DRAFT_JATAH_V1');
+      var b = raw ? JSON.parse(raw) : null;
+      var hari = draftHariIni_();
+      if (!b || b.hari !== hari) b = { hari: hari, n: 0 };
+      return Math.max(0, DRAFT_JATAH_HARIAN - (Number(b.n) || 0));
+    } catch (e) { return DRAFT_JATAH_HARIAN; }
+  }
+
+  function draftPakaiJatah_() {
+    try {
+      var raw = localStorage.getItem('CARGO_DRAFT_JATAH_V1');
+      var b = raw ? JSON.parse(raw) : null;
+      var hari = draftHariIni_();
+      if (!b || b.hari !== hari) b = { hari: hari, n: 0 };
+      if ((Number(b.n) || 0) >= DRAFT_JATAH_HARIAN) return false;
+      b.n = (Number(b.n) || 0) + 1;
+      localStorage.setItem('CARGO_DRAFT_JATAH_V1', JSON.stringify(b));
+      return true;
+    } catch (e) { return true; }
+  }
+
   function kirimDraftBongkar(opsi) {
     try {
       if (!getAuthToken()) return;
+      draftPakaiJatah_();
       var kirim = { deviceId: draftDeviceId(), draft: DRAFT_SAYA, at: DRAFT_SAYA_AT || Date.now() };
       if (opsi && opsi.buangLama) kirim.buangLama = true;
       /* F79-20261225-584: buang seluruh antrean akun / buang satu mark dari semua perangkat */
@@ -16052,6 +16090,8 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     try {
       if (!getAuthToken()) return;
       if (DRAFT_SYNC_JALAN) return;
+      if (draftJatah_sisa_() <= 0) return;   /* F79-20261225-590: jatah harian habis → berhenti menarik */
+      if (!draftPakaiJatah_()) return;
       DRAFT_SYNC_JALAN = true;
       draftApi('bongkarDraftGet', null).then(function (res) {
         DRAFT_SYNC_JALAN = false;
