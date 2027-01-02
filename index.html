@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-575';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-576';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -17081,10 +17081,11 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         try {
           if (window.__cargoClientMode) return;
           if (document.visibilityState && document.visibilityState !== 'visible') return;
+          if (typeof ACTIVE_TAB !== 'undefined' && ACTIVE_TAB !== 'bongkar') return;
           if (!getAuthToken()) return;
           if (typeof tarikDraftBongkar === 'function') tarikDraftBongkar();
         } catch (e) {}
-      }, 5000);
+      }, 10000);
     }
 
   }
