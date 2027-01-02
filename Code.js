@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-563';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-564';
 
 
 
@@ -14997,6 +14997,10 @@ function adminProfPeta_(token) {
   var t = Date.now();
   peta_getTujuan(token);
   out['7_peta_getTujuan_setelah_semua_hangat'] = Date.now() - t;
+  ukur("A_getMasterSummary", function () { return getMasterSummary_(ss); });
+  var actsA = ukur("B_getActivitiesData", function () { return getActivitiesData_(ss); });
+  var idxA = ukur("C_buildActivityIndex", function () { var a = getActivitiesData_(ss); return buildActivityIndex_(a); });
+  ukur("D_buildMasterMarkDetails", function () { var m = getMasterSummary_(ss); var a = getActivitiesData_(ss); return buildMasterMarkDetails_(m, a, buildActivityIndex_(a)); });
   out.count_klop = Object.keys((stok || {}).klop || {}).length;
   out.count_stok = Object.keys((stok || {}).stok || {}).length;
   out.count_dest = 0;
