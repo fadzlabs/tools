@@ -18,7 +18,7 @@
 
 
 const AI_MODEL = 'gemini-2.5-flash';
-const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-607';
+const CARGO_BACKEND_BUILD_VERSION = 'F79-20261225-609';
 
 
 
@@ -1111,7 +1111,8 @@ function getInitialData(token, expectedRevision) {
 
       floorplan: floorplan,
 
-      jadwalKirim: peta_saringKirimKadaluarsa_(peta_storeRead_('KIRIM', 'PETA_KIRIM_V1') || {}).map,
+      /* F79-20261225-609: jadwal kedaluwarsa / barang sudah terkirim tidak ikut dikirim */
+      jadwalKirim: peta_saringKirimKadaluarsa_(peta_storeRead_('KIRIM', 'PETA_KIRIM_V1') || {}, peta_terkirimSet_(ss)).map,
 
       dimensionMap: dimInfo.map,
 
@@ -11189,12 +11190,13 @@ function peta_stokKlopSet_(ss) {
       if (parsed && typeof parsed === 'object' && parsed.klop && parsed.stok) return parsed;
     }
   } catch (e) {}
-  var out = { klop: {}, stok: {} };
+  var out = { klop: {}, stok: {}, terkirim: {} };
   try {
     var masterList = getMasterSummary_(ss);
     var activities = getActivitiesData_(ss);
     var activityIndex = buildActivityIndex_(activities);
     var details = buildMasterMarkDetails_(masterList, activities, activityIndex);
+    var adaOut = {};
     (details || []).forEach(function (d) {
       if (!d || !d.mark) return;
       var k = peta_normMarkKey_(d.mark);
@@ -11202,7 +11204,10 @@ function peta_stokKlopSet_(ss) {
       if (d.isReadyToShip === true) out.klop[k] = true;
       /* stok gudang = sisa koli masih ada (dipakai untuk bucket "Belum klop"). */
       if (Number(d.balanceQty) > 0) out.stok[k] = true;
+      if (Number(d.outQty) > 0) adaOut[k] = true;
     });
+    /* F79-20261225-609: sudah ada OUT dan sisa gudang 0 -> barangnya terkirim semua. */
+    Object.keys(adaOut).forEach(function (k) { if (!out.stok[k]) out.terkirim[k] = true; });
   } catch (e2) {
     throw new Error('Gagal membaca stok Master Data/Activity Entri: ' + (e2 && e2.message ? e2.message : e2));
   }
@@ -11671,30 +11676,46 @@ function peta_klopMarkSet_(ss, paksa) {
   }
 }
 
-/* F79-20261225-607: jadwal "cara kirim" (Ambil sendiri / Dikirim + tanggal) tidak pernah
+/* F79-20261225-609: jadwal "cara kirim" (Ambil sendiri / Dikirim + tanggal) tidak pernah
    kedaluwarsa. Jadwal untuk tanggal yang sudah lewat tetap menempel di Peta Pengiriman dan
    halaman Alamat walau kirimannya sudah selesai — itulah sebabnya marking masih terlihat
    "terjadwal" padahal sebelumnya sudah terkirim. Sekarang entri bertanggal yang sudah lewat
    dibuang; entri tanpa tanggal (hanya preferensi cara kirim) dipertahankan. */
-function peta_saringKirimKadaluarsa_(kirimData) {
-  var today = peta_dateKey_();
+function peta_saringKirimKadaluarsa_(kirimData, terkirimSet) {
   var out = {};
   var buang = [];
+  var sudah = terkirimSet || {};
   Object.keys(kirimData || {}).forEach(function (k) {
     var rec = kirimData[k];
     if (!rec || typeof rec !== 'object') { buang.push(k); return; }
-    var tgl = String(rec.tanggal || '').trim().slice(0, 10);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(tgl) && tgl < today) { buang.push(k); return; }
+    /* F79-20261225-609: jadwal yang tanggalnya sudah lewat TIDAK dibuang — itu penanda
+       "terlewat" untuk marking itu dan membuatnya urgent (keputusan pemilik). Yang
+       dibuang hanya jadwal milik marking yang barangnya SUDAH terkirim semua
+       (sisa gudang 0 dan ada OUT) — F79-20261225-609. */
+    var nk = peta_normMarkKey_(k);
+    if (nk && sudah[nk]) { buang.push(k); return; }
     out[k] = rec;
   });
   return { map: out, buang: buang, changed: buang.length > 0 };
+}
+
+/* F79-20261225-609: himpunan marking yang barangnya SUDAH terkirim semua
+   (ada OUT, sisa gudang 0). Dipakai untuk membuang jadwal yang sudah tidak relevan.
+   Berbasis peta_stokKlopSet_ yang di-cache 10 menit, jadi tidak menambah beban. */
+function peta_terkirimSet_(ss) {
+  try {
+    var s = peta_stokKlopSet_(ss);
+    return (s && s.terkirim) || {};
+  } catch (e) {
+    return {};
+  }
 }
 
 // F79-192: Membuang dispatch kadaluarsa secara otomatis:
 // (i) marking sudah tidak klop (bukan Siap Kirim), atau
 // (ii) status 'urgent' dengan tanggal "at" sudah lewat hari ini (WIB, CARGO_TZ).
 // Mengembalikan { map, changed } — pemanggil menyimpan perubahan lewat peta_writeDispatch_.
-function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
+function peta_saringDispatchKadaluarsa_(dispatchData, ss, kirimData) {
   var today = peta_dateKey_();
   /* F79-20261225-286 + C-1/C-11: klop set hanya dihitung bila memang ada dispatch
      yang perlu diperiksa (urgent/ready/siap/pickup). Dulu setiap buka tab Peta
@@ -11721,7 +11742,22 @@ function peta_saringDispatchKadaluarsa_(dispatchData, ss) {
     if (klopSet && !klopSet[norm]) buang = true;
     if (!buang && rec.status === 'urgent') {
       var atDate = String(rec.at || '').slice(0, 10);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(atDate) || atDate < today) buang = true;
+      /* F79-20261225-609: urgent yang berasal dari jadwal yang sudah lewat TIDAK
+         dibuang selama jadwalnya masih ada (marking itu memang terlewat). */
+      var jadwalLewat = false;
+      if (kirimData) {
+        var krCari = kirimData[peta_contactsKey_(k)] || kirimData[String(k).toUpperCase()] || null;
+        if (!krCari) {
+          var nkCari = peta_normMarkKey_(k);
+          Object.keys(kirimData).forEach(function (kk) {
+            if (krCari) return;
+            if (peta_normMarkKey_(kk) === nkCari) krCari = kirimData[kk];
+          });
+        }
+        var tglKr = String((krCari && krCari.tanggal) || '').trim().slice(0, 10);
+        if (krCari && krCari.metode && /^\d{4}-\d{2}-\d{2}$/.test(tglKr) && tglKr <= today) jadwalLewat = true;
+      }
+      if (!jadwalLewat && (!/^\d{4}-\d{2}-\d{2}$/.test(atDate) || atDate < today)) buang = true;
     }
     if (buang) changed = true;
     else out[k] = {
@@ -12327,9 +12363,32 @@ function peta_getTujuan(a, b) {
     var confirmData = peta_readConfirmMap_();
     var storeRows = peta_readStoreRows_();
     var dispatchData = peta_readDispatch_(storeRows);
+    var contactsData = peta_readContacts_(storeRows);
+    var notesData = peta_readNotes_(storeRows);
+    /* F79-20261225-493: cara kirim (Ambil sendiri / Dikirim) ikut dikirim ke Peta
+       supaya marking pickup bisa tampil dengan penanda + chip filter sendiri. */
+    var kirimData = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
+    if (!kirimData || typeof kirimData !== 'object') kirimData = {};
+    /* F79-20261225-609/609: buang jadwal milik marking yang sudah terkirim semua
+       (pegang lock, hanya kunci itu). Jadwal yang lewat tanggal TIDAK dibuang. */
+    var kirimSaring = peta_saringKirimKadaluarsa_(kirimData, peta_terkirimSet_(ss));
+    if (kirimSaring.changed) {
+      try {
+        var lockKir = LockService.getScriptLock();
+        var siapLockKir = false;
+        try {
+          lockKir.waitLock(15000); siapLockKir = true;
+          var kirBaru = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', peta_readStoreRows_());
+          if (!kirBaru || typeof kirBaru !== 'object') kirBaru = {};
+          kirimSaring.buang.forEach(function (kKir) { delete kirBaru[kKir]; });
+          peta_storeWrite_('KIRIM', kirBaru, 'PETA_KIRIM_V1');
+        } finally { if (siapLockKir) { try { lockKir.releaseLock(); } catch (eLkKir) {} } }
+      } catch (eKir) {}
+    }
+    kirimData = kirimSaring.map;
     // F79-192: Buang otomatis dispatch kadaluarsa (marking tidak lagi klop / 'urgent'
     // lewat tanggalnya), lalu bersihkan hasil buang di sheet Peta_Data agar tidak menumpuk.
-    var dispSaring = peta_saringDispatchKadaluarsa_(dispatchData, ss);
+    var dispSaring = peta_saringDispatchKadaluarsa_(dispatchData, ss, kirimData);
     var dispHapus = {};
     if (dispSaring.changed) {
       Object.keys(dispatchData).forEach(function (k) {
@@ -12354,28 +12413,6 @@ function peta_getTujuan(a, b) {
       }
     }
     dispatchData = dispSaring.map;
-    var contactsData = peta_readContacts_(storeRows);
-    var notesData = peta_readNotes_(storeRows);
-    /* F79-20261225-493: cara kirim (Ambil sendiri / Dikirim) ikut dikirim ke Peta
-       supaya marking pickup bisa tampil dengan penanda + chip filter sendiri. */
-    var kirimData = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
-    if (!kirimData || typeof kirimData !== 'object') kirimData = {};
-    /* F79-20261225-607: buang jadwal kedaluwarsa dari store (pegang lock, hanya kunci itu) */
-    var kirimSaring = peta_saringKirimKadaluarsa_(kirimData);
-    if (kirimSaring.changed) {
-      try {
-        var lockKir = LockService.getScriptLock();
-        var siapLockKir = false;
-        try {
-          lockKir.waitLock(15000); siapLockKir = true;
-          var kirBaru = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', peta_readStoreRows_());
-          if (!kirBaru || typeof kirBaru !== 'object') kirBaru = {};
-          kirimSaring.buang.forEach(function (kKir) { delete kirBaru[kKir]; });
-          peta_storeWrite_('KIRIM', kirBaru, 'PETA_KIRIM_V1');
-        } finally { if (siapLockKir) { try { lockKir.releaseLock(); } catch (eLkKir) {} } }
-      } catch (eKir) {}
-    }
-    kirimData = kirimSaring.map;
 
     var custSheet = ss.getSheetByName(SHEET_NAMES.CUSTOMER);
     if (!custSheet) throw new Error('Sheet "Customer Database" tidak ditemukan.');
@@ -13457,8 +13494,8 @@ function peta_clientAlamat(payload, token) {
     var contacts = peta_readContacts_(storeRows);
     var kirimMap = peta_storeRead_('KIRIM', 'PETA_KIRIM_V1', storeRows);
     if (!kirimMap || typeof kirimMap !== 'object') kirimMap = {};
-    /* F79-20261225-607: jadwal kedaluwarsa tidak ikut tampil di halaman Alamat */
-    kirimMap = peta_saringKirimKadaluarsa_(kirimMap).map;
+    /* F79-20261225-609: jadwal kedaluwarsa tidak ikut tampil di halaman Alamat */
+    kirimMap = peta_saringKirimKadaluarsa_(kirimMap, peta_terkirimSet_(ss)).map;
     /* F79-20261225-516: teks alamat DB yang sudah diabaikan client (tidak diminta lagi). */
     var dismissMap = {};
     try { dismissMap = peta_storeRead_('DBDISMISS', 'PETA_DBDISMISS_V1', storeRows) || {}; } catch (eDm) { dismissMap = {}; }
@@ -15101,7 +15138,8 @@ function peta_urgentHariHMap_(dispatchMap, kirimMap, klopSet, markingList) {
     var mark = String(m || '').trim();
     if (!mark) return;
     var kr = (kirimMap || {})[peta_contactsKey_(mark)] || {};
-    if (!kr.tanggal || String(kr.tanggal) !== today || !kr.metode) return;
+    /* F79-20261225-609: jadwal hari ini ATAU yang sudah lewat -> urgent (terlewat). */
+    if (!kr.tanggal || String(kr.tanggal) > today || !kr.metode) return;
     var nm = peta_normMarkKey_(mark);
     if (klopSet && !klopSet[nm]) return;
     var keyD = mark.toUpperCase();

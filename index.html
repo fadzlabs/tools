@@ -13,7 +13,7 @@
    Transport: URL /exec Apps Script langsung (hosting statis GitHub Pages).
    Di halaman yang tetap disajikan Google (HtmlService) shim ini tidak aktif. */
 (function () {
-  window.CARGO_BUILD_VERSION = 'F79-20261225-607';
+  window.CARGO_BUILD_VERSION = 'F79-20261225-609';
   if (window.google && window.google.script && window.google.script.run) return;
   var ENDPOINTS = ['https://script.google.com/macros/s/AKfycbwLd89aMH7NKiOAVaIyXrNJgh2vbB7AkfWMToSNFXP_YUQg2wGALyGkTNrSlYvVIjcyIw/exec'];
   var READ_RETRYABLE_FUNCTIONS = {
@@ -352,11 +352,11 @@
     .topbar-actions { display: flex; align-items: center; gap: 6px; }
 
     .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -0.2px; }
-    /* F79-20261225-607: sapaan pengguna di bar atas */
+    /* F79-20261225-609: sapaan pengguna di bar atas */
     .topbar .brand { flex: 0 0 auto; white-space: nowrap; }
     .topbar-halo { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 3px; margin-left: 6px; font-size: 13px; font-weight: 700; color: var(--muted, #64748b); white-space: nowrap; overflow: hidden; }
     .topbar-halo .halo-nama { overflow: hidden; text-overflow: ellipsis; color: var(--text, #0f172a); }
-    /* F79-20261225-607: di HP ruang bar atas sempit (sisa < 10px) -> sapaan pindah ke
+    /* F79-20261225-609: di HP ruang bar atas sempit (sisa < 10px) -> sapaan pindah ke
        strip status di bawah bar atas lewat ::before, supaya badge versi tetap tampil. */
     @media (max-width: 520px) {
       .topbar-halo { display: none; }
@@ -1298,7 +1298,7 @@
       .kpi-val-xl { font-size: 30px; }
     }
     @media (min-width: 1180px) { .dash-charts { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-    /* F79-20261225-607: laptop dashboard penuh (tanpa batas 1280px), HP tetap menyesuaikan */
+    /* F79-20261225-609: laptop dashboard penuh (tanpa batas 1280px), HP tetap menyesuaikan */
     @media (min-width: 1000px) {
       body:has(#view-dashboard.active) .container { max-width: none; padding-left: 14px; padding-right: 14px; }
       body:has(#view-dashboard.active) .dash-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); }
@@ -15859,7 +15859,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     restorePodPending();
 
-    /* F79-20261225-607: sebelum login jangan panggil server. Dulu loadData() tetap jalan
+    /* F79-20261225-609: sebelum login jangan panggil server. Dulu loadData() tetap jalan
        tanpa token -> AUTH_REQUIRED -> toast "Gagal memuat data…" muncul menumpuk di
        panel PIN. Setelah login, panel auth sendiri yang memanggil window.loadData(). */
     var adaSesiAwal = false;
@@ -17632,7 +17632,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
         showToast('Mode Lokal: tanpa server. Untuk data tim, buka URL deployment Apps Script /exec.');
         return;
       }
-      /* F79-20261225-607: kalau memang belum ada sesi, jangan tampilkan toast merah
+      /* F79-20261225-609: kalau memang belum ada sesi, jangan tampilkan toast merah
          AUTH_REQUIRED — cukup status netral (panel PIN sudah tampil). */
       var tanpaSesi = false;
       try { var ss2 = JSON.parse(localStorage.getItem('CARGO_AUTH_V1') || 'null'); tanpaSesi = !(ss2 && ss2.token); } catch (e) {}
@@ -19087,7 +19087,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const master = APP_DATA.master || [];
 
-    /* F79-20261225-607: daftar filter client diambil dari kolom G (Customer) pada sheet
+    /* F79-20261225-609: daftar filter client diambil dari kolom G (Customer) pada sheet
        Master Data, bukan kolom D (Customer Category) — sama dengan identitas login client. */
     const customers = Array.from(new Set([
 
@@ -19532,7 +19532,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   /* ===== F79-20261225-592: GRAFIK DASHBOARD — semua dihitung sendiri dari data.
      Tidak ada AI yang menghitung apa pun. Baris netral (PENYEIMBANG pengimbang Re-Del,
      RETUR, GAGAL armada, VOID) dibuang lebih dulu, sama seperti aturan stok resmi. ===== */
-  /* F79-20261225-607: grafik dashboard ikut filter global (client = kolom G + SIN).
+  /* F79-20261225-609: grafik dashboard ikut filter global (client = kolom G + SIN).
      Dulu kelima grafik membaca APP_DATA mentah sehingga filter tidak berpengaruh. */
   function dashCtx_() {
     const raw = (typeof getGlobalClientFilter === 'function') ? getGlobalClientFilter() : '';
@@ -19565,7 +19565,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   function dashAktivitas7_() {
     const _dc = dashCtx_();
     const acts = (APP_DATA.activities || []).filter(a => dashActOk_(_dc, a));
-    /* F79-20261225-607: sumbu X = 7 hari KALENDER terakhir (hari tanpa aktivitas tetap tampil
+    /* F79-20261225-609: sumbu X = 7 hari KALENDER terakhir (hari tanpa aktivitas tetap tampil
        sebagai 0). Dulu diambil 7 tanggal yang kebetulan ada datanya, sehingga tiap client
        mendapat rentang tanggal berbeda dan jumlahnya tidak bisa dibandingkan. */
     const map = {};
@@ -20134,7 +20134,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
   function getMarksForClientFilter(clientKey) {
     const out = new Set();
-    /* F79-20261225-607: nilai filter = kolom G (Customer) */
+    /* F79-20261225-609: nilai filter = kolom G (Customer) */
     (APP_DATA.master || []).forEach(m => {
       if (getMarkKeyRincian(m.customer) !== clientKey) return;
       const mk = getMarkKeyRincian(m.mark);
@@ -21587,7 +21587,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
   /* F79-20261222-265: pilihan client di modal Laporan. Chip aktif = client yang dipakai laporan. */
   let REPORT_CLIENT_LIST = [];
 
-  /* F79-20261225-607: chip client di modal Laporan = kolom G (Customer); isi laporan tetap
+  /* F79-20261225-609: chip client di modal Laporan = kolom G (Customer); isi laporan tetap
      dirinci per sub-client (kolom D / Customer Category). */
   function laporanPetaSubCustomer_() {
     var map = {};
@@ -21625,7 +21625,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     if (!box) return;
     const fClient = document.getElementById('repFilterClient');
     const aktif = String((fClient && fClient.value) || '').trim().toUpperCase();
-    /* F79-20261225-607: kalau laporan sedang difilter 1 client, daftar chip tetap lengkap
+    /* F79-20261225-609: kalau laporan sedang difilter 1 client, daftar chip tetap lengkap
        (sebelumnya hanya "Semua Client" karena REPORT_CLIENT_LIST tidak diisi ulang). */
     const list = [''].concat(REPORT_CLIENT_LIST.length ? REPORT_CLIENT_LIST : reportClientList());
     box.innerHTML = list.map(function (c) {
@@ -21801,7 +21801,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     const master = APP_DATA.master || [];
 
-    /* F79-20261225-607: pilihan client di modal Laporan = kolom G (Customer) */
+    /* F79-20261225-609: pilihan client di modal Laporan = kolom G (Customer) */
     const clients = Array.from(new Set([
 
       ...details.map(d => d.customer).filter(Boolean),
@@ -21840,7 +21840,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     var _fClientAktif = String((document.getElementById('repFilterClient') || {}).value || '').trim().toUpperCase();
 
     /* daftar client = client yang benar-benar ada di data laporan ini; jangan dihitung ulang saat laporan sudah difilter 1 client */
-    /* F79-20261225-607: nama chip = kolom G (Customer) hasil pemetaan sub-client (kolom D) */
+    /* F79-20261225-609: nama chip = kolom G (Customer) hasil pemetaan sub-client (kolom D) */
     var _petaSub = laporanPetaSubCustomer_();
     if (!_fClientAktif) REPORT_CLIENT_LIST = Array.from(new Set((_semuaEntries.map(e => _petaSub[String((e && e.client) || '').trim().toUpperCase()] || '')).filter(c => c && c !== '-')));
 
@@ -22125,7 +22125,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
 
     let rows = (APP_DATA.masterMarkDetails || []).filter(d => d.inQty > 0);
 
-    /* F79-20261225-607: chip client = kolom G (Customer) */
+    /* F79-20261225-609: chip client = kolom G (Customer) */
     if (fClient) rows = rows.filter(d => String(d.customer || '').toUpperCase() === fClient);
 
     if (fSin) rows = rows.filter(d => String(d.sin || '').toUpperCase() === fSin);
@@ -22345,7 +22345,7 @@ body:has(.floating-save-bar.visible) .ai-fab-btn { bottom: calc(172px + env(safe
     /* F79-20261222-270: hanya yang sudah benar-benar dikirim (punya OUT) */
     let rows = (APP_DATA.masterMarkDetails || []).filter(d => d.outQty > 0);
 
-    /* F79-20261225-607: chip client = kolom G (Customer) */
+    /* F79-20261225-609: chip client = kolom G (Customer) */
     if (fClient) rows = rows.filter(d => String(d.customer || '').toUpperCase() === fClient);
 
     if (fSin) rows = rows.filter(d => String(d.sin || '').toUpperCase() === fSin);
@@ -32235,7 +32235,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
     var SESSION_KEY = 'CARGO_AUTH_V1';
     var LEGACY_CACHE_KEY = 'CARGO_LAST_DATA_V1';
 
-    /* F79-20261225-607: sapaan "Halo, <nama>" di bar atas */
+    /* F79-20261225-609: sapaan "Halo, <nama>" di bar atas */
     function renderTopbarHalo(nama) {
       var n = String(nama || '').trim();
       var kata = document.querySelector('#topbarHalo .halo-kata');
@@ -32244,7 +32244,7 @@ digulir lepas dari tombol chat melayang (tidak pernah tertutup permanen). */
       if (el) el.textContent = n ? ' ' + n : '';
       var box = document.getElementById('topbarHalo');
       if (box) box.title = n ? ('Halo, ' + n) : 'Halo';
-      /* F79-20261225-607: di HP sapaan tampil di strip status (::before dari atribut ini). */
+      /* F79-20261225-609: di HP sapaan tampil di strip status (::before dari atribut ini). */
       var bar = document.getElementById('dataStatusBar');
       if (bar) bar.setAttribute('data-halo', n ? ('Halo, ' + n) : '');
     }
